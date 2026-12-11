@@ -1,0 +1,304 @@
+{
+  "actions": [
+    {
+      "form": {
+        "call": {
+          "method": 2,
+          "set": [
+            {
+              "from": {
+                "input": []
+              },
+              "to": [
+                0
+              ]
+            }
+          ]
+        },
+        "emphasis": "primary",
+        "fields": [
+          {
+            "label": "Branch or tag",
+            "path": [
+              1
+            ]
+          }
+        ],
+        "icon": "play",
+        "id": "start",
+        "label": "Start a build",
+        "present": "dialog",
+        "result": {
+          "fields": [
+            [
+              0
+            ],
+            [
+              3
+            ]
+          ]
+        },
+        "write": [
+          {
+            "from": {
+              "item": [
+                0
+              ]
+            },
+            "state": "build"
+          }
+        ]
+      }
+    }
+  ],
+  "body": [
+    {
+      "grid": {
+        "body": [
+          {
+            "metric": {
+              "call": {
+                "method": 6,
+                "set": [
+                  {
+                    "from": {
+                      "input": []
+                    },
+                    "to": [
+                      0
+                    ]
+                  }
+                ]
+              },
+              "id": "total",
+              "label": "Builds",
+              "path": [
+                0
+              ]
+            }
+          },
+          {
+            "metric": {
+              "call": {
+                "method": 6,
+                "set": [
+                  {
+                    "from": {
+                      "input": []
+                    },
+                    "to": [
+                      0
+                    ]
+                  }
+                ]
+              },
+              "id": "passed",
+              "label": "Passed",
+              "of": [
+                0
+              ],
+              "path": [
+                1
+              ]
+            }
+          },
+          {
+            "metric": {
+              "call": {
+                "method": 6,
+                "set": [
+                  {
+                    "from": {
+                      "input": []
+                    },
+                    "to": [
+                      0
+                    ]
+                  }
+                ]
+              },
+              "id": "median",
+              "label": "Median time",
+              "path": [
+                2
+              ]
+            }
+          }
+        ],
+        "columns": 3,
+        "density": "compact",
+        "id": "stats"
+      }
+    },
+    {
+      "split": {
+        "id": "runs",
+        "panes": [
+          {
+            "body": [
+              {
+                "collection": {
+                  "actions": [
+                    {
+                      "action": {
+                        "call": {
+                          "method": 3,
+                          "set": [
+                            {
+                              "from": {
+                                "item": [
+                                  0
+                                ]
+                              },
+                              "to": [
+                                0
+                              ]
+                            }
+                          ]
+                        },
+                        "icon": "circle-stop",
+                        "id": "cancel",
+                        "label": "Cancel",
+                        "when": {
+                          "compare": {
+                            "source": {
+                              "item": [
+                                3
+                              ]
+                            },
+                            "value": {
+                              "text": "running"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  ],
+                  "call": {
+                    "method": 0,
+                    "set": [
+                      {
+                        "from": {
+                          "input": []
+                        },
+                        "to": [
+                          0
+                        ]
+                      }
+                    ]
+                  },
+                  "empty": "No builds yet: start one.",
+                  "filters": [
+                    {
+                      "label": "State",
+                      "path": [
+                        1
+                      ]
+                    }
+                  ],
+                  "id": "builds",
+                  "item": {
+                    "badges": [
+                      [
+                        7
+                      ]
+                    ],
+                    "status": [
+                      3
+                    ],
+                    "time": [
+                      4
+                    ],
+                    "title": [
+                      2
+                    ]
+                  },
+                  "key": [
+                    0
+                  ],
+                  "layout": "timeline",
+                  "page": {
+                    "next": [
+                      1
+                    ],
+                    "token": [
+                      3
+                    ]
+                  },
+                  "path": [
+                    0
+                  ],
+                  "query": [
+                    2
+                  ],
+                  "search": true,
+                  "select": {
+                    "state": "build"
+                  }
+                }
+              }
+            ],
+            "id": "list",
+            "width": "medium"
+          },
+          {
+            "body": [
+              {
+                "show": {
+                  "call": {
+                    "method": 5,
+                    "set": [
+                      {
+                        "from": {
+                          "state": {
+                            "name": "build"
+                          }
+                        },
+                        "to": [
+                          0
+                        ]
+                      }
+                    ]
+                  },
+                  "display": {
+                    "fields": [
+                      [
+                        0
+                      ],
+                      [
+                        1
+                      ]
+                    ],
+                    "key": [
+                      0
+                    ]
+                  },
+                  "id": "log-lines",
+                  "when": {
+                    "holds": {
+                      "state": {
+                        "name": "build"
+                      }
+                    }
+                  }
+                }
+              }
+            ],
+            "id": "log",
+            "title": "Log"
+          }
+        ]
+      }
+    }
+  ],
+  "icon": "workflow",
+  "input": 64,
+  "state": [
+    {
+      "name": "build",
+      "type": 65
+    }
+  ],
+  "title": "Pipeline",
+  "width": "wide"
+}

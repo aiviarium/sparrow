@@ -1,0 +1,364 @@
+// The projects service and the builds service beside it: the fixtures the
+// renderers draw, which between them use every element, state, place and
+// change of sparrow.views 3.0. acme.projects keeps projects and their tasks
+// and authors its views and places; acme.builds keeps builds and stands its
+// places under each project of acme.projects, by the project's key. The hub
+// derives the rest: the view of a project, of a task and of a build.
+// `heron generate sparrow` writes them as the facets `acme.projects` and
+// `acme.builds`.
+import(
+  "std/apis@3",
+  "std/sparrow@3",
+)
+
+include("./builds.spar")
+
+/// Projects people work on together.
+@display("Projects")
+@icon("folder-kanban")
+projects: service {
+  | Lists, finds, writes and removes projects, and follows what happens in
+  | one. A project's key never changes.
+
+  /// Lists the projects, those that mention the query where one is given.
+  list_projects(query?: String): call(List(Project))
+  get_project(id: ProjectId): call(Project)
+  create_project(name: String, summary?: String, cover?: Link): call(Project)
+  update_project(id: ProjectId, name?: String, summary?: String, readme?: Markdown): call(Project)
+  archive_project(id: ProjectId): call
+  restore_project(id: ProjectId): call
+  delete_project(id: ProjectId): call
+  /// What happens in a project, as it happens.
+  @display("Activity")
+  watch_activity(project: ProjectId): call(Stream(Activity))
+}
+
+/// The tasks of each project.
+@display("Tasks")
+@icon("square-check")
+tasks: service {
+  /// Lists a project's tasks, those that mention the query where one is given.
+  @display("Tasks")
+  list_tasks(project: ProjectId, query?: String): call(List(Task))
+  get_task(id: TaskId): call(Task)
+  create_task(project: ProjectId, title: String, state?: TaskState, assignee?: String, parent?: TaskId): call(Task)
+  move_task(id: TaskId, state: TaskState): call(Task)
+  delete_task(id: TaskId): call
+  restore_task(id: TaskId): call
+  /// How many of a project's tasks are still to do.
+  @effect(read)
+  count_open_tasks(project: ProjectId): call(Int)
+}
+
+/// Which project, a key that never changes.
+ProjectId = String
+
+/// Which task, a key that never changes.
+TaskId = String
+
+/// Text in CommonMark.
+@media_type("text/markdown")
+Markdown = String
+
+/// Where a resource is on the web.
+@format(uri)
+Link = String
+
+/// Where a project stands.
+ProjectState: enum {
+  @tone(positive)
+  active: Self
+  @tone(caution)
+  paused: Self
+  @tone(neutral)
+  archived: Self
+}
+
+/// Where a task stands, the columns of a board.
+TaskState: enum {
+  @tone(neutral)
+  todo: Self
+  @tone(info)
+  doing: Self
+  @tone(positive)
+  done: Self
+}
+
+/// A project as the service keeps it.
+Project: type {
+  id: ProjectId
+  name: String
+  summary: String
+  @role(image)
+  cover?: Link
+  state: ProjectState
+  readme: Markdown
+  open_tasks: Int
+  done_tasks: Int
+  members: Int
+  updated_at: Timestamp
+}
+
+/// A task of a project.
+Task: type {
+  id: TaskId
+  project: ProjectId
+  title: String
+  state: TaskState
+  @role(person)
+  assignee?: String
+  @role(parent)
+  parent?: TaskId
+  updated_at: Timestamp
+}
+
+/// One thing that happened in a project.
+Activity: type {
+  id: String
+  @role(person)
+  who: String
+  @role(title)
+  what: String
+  at: Timestamp
+}
+
+/// Projects people work on together, with their tasks.
+@display("Projects")
+acme_projects: sparrow.facet("acme.projects", version = "1.0.0", case = camel) {
+  service(projects) {
+    list_projects = method<idempotent>()
+    get_project = method<idempotent>()
+    create_project = method()
+    update_project = method()
+    archive_project = method()
+    restore_project = method()
+    delete_project = method()
+    watch_activity = method<idempotent>()
+  }
+  service(tasks) {
+    list_tasks = method<idempotent>()
+    get_task = method<idempotent>()
+    create_task = method()
+    move_task = method()
+    delete_task = method()
+    restore_task = method()
+    count_open_tasks = method<idempotent>()
+  }
+
+  // The landing page: the projects beside the one picked, its numbers,
+  // activity, tasks and readme, a wizard for a new one, and what to do with
+  // the one picked.
+  view("overview", {
+    title = "Overview",
+    summary = "What moves across your projects.",
+    icon = "layout-dashboard",
+    width = wide,
+    fill = true,
+    state = [
+      {name = "picked", type = ProjectId},
+      {name = "query", type = String, initial = ""},
+      {name = "tab", type = String, initial = "activity"},
+      {name = "chosen", type = TaskId, many = true},
+    ],
+    actions = [
+      {form = {
+        id = "new-project", call = {method = create_project}, label = "New project", icon = "plus", emphasis = primary,
+        present = dialog, summary = "A project starts with a name; its cover can wait.", submit = "Create",
+        steps = [
+          {title = "Name it", fields = [
+            {path = [name], placeholder = "Garden planner"},
+            {path = [summary], control = multiline, help = "One sentence on what it's for."},
+          ]},
+          {title = "Cover", summary = "An image drawn at the head of its card.", fields = [
+            {path = [cover], placeholder = "https://example.com/cover.png"},
+          ]},
+        ],
+        write = [{state = "picked", from = {item = [id]}}],
+      }},
+      {menu = {id = "more", label = "More", icon = "ellipsis", items = [
+        {link = {id = "workspace", view = "workspace", label = "Workspace", icon = "folder-tree"}},
+        {link = {id = "docs", url = "https://example.com/docs/projects", label = "Docs", icon = "book-open"}},
+      ]}},
+    ],
+    body = [
+      {notice = {
+        id = "pick", tone = info, title = "Pick a project", text = "Its numbers, activity and tasks show here.",
+        when = {not = {holds = {state = {name = "picked"}}}},
+      }},
+      {split = {id = "main", panes = [
+        {id = "list", title = "Projects", width = narrow, body = [
+          {input = {id = "search", state = "query", placeholder = "Find a project", control = text}},
+          {collection = {
+            id = "projects",
+            call = {method = list_projects, set = [{to = [query], from = {state = {name = "query"}}}]},
+            select = {state = "picked"},
+            item = {title = [name], subtitle = [summary], status = [state], image = [cover], time = [updated_at]},
+            sort = [{path = [updated_at], label = "Recently updated", descending = true}, {path = [name], label = "Name"}],
+            empty = "No projects yet: make the first.",
+            density = compact,
+          }},
+        ]},
+        {id = "detail", when = {holds = {state = {name = "picked"}}}, body = [
+          {show = {
+            id = "head",
+            call = {method = get_project, set = [{to = [id], from = {state = {name = "picked"}}}]},
+            display = {fields = [], each = [
+              {card = {
+                id = "project-card", icon = "folder-kanban",
+                open = {view = "project", input = {type = ProjectId, set = [{to = [], from = {item = [id]}}]}, label = "Open"},
+                actions = [
+                  {link = {id = "settings", view = "settings", input = {type = ProjectId, set = [{to = [], from = {item = [id]}}]}, label = "Settings", icon = "settings", present = sheet}},
+                  {action = {
+                    id = "archive", call = {method = archive_project, set = [{to = [id], from = {item = [id]}}]}, label = "Archive", icon = "archive",
+                    menu = true, enabled = {not = {compare = {source = {item = [state]}, value = "archived"}}},
+                    undo = {method = restore_project, set = [{to = [id], from = {item = [id]}}]},
+                  }},
+                  {action = {
+                    id = "delete", call = {method = delete_project, set = [{to = [id], from = {item = [id]}}]}, label = "Delete", icon = "trash-2",
+                    emphasis = danger, menu = true, confirm = "Delete this project and all its tasks?", write = [{state = "picked"}],
+                  }},
+                ],
+                body = [
+                  {record = {id = "facts", item = {title = [name], subtitle = [summary], time = [updated_at]}, groups = []}},
+                  {grid = {id = "numbers", columns = 3, tile = narrow, body = [
+                    {metric = {id = "open", path = [open_tasks], label = "Open tasks"}},
+                    {metric = {id = "done", path = [done_tasks], label = "Done", of = [open_tasks]}},
+                    {metric = {id = "members", path = [members], label = "Members"}},
+                  ]}},
+                ],
+              }},
+            ]},
+          }},
+          {divider = {id = "cut", label = "This week"}},
+          {tabs = {id = "detail-tabs", state = "tab", tabs = [
+            {id = "activity", title = "Activity", icon = "activity", body = [
+              {collection = {
+                id = "activity-log",
+                call = {method = watch_activity, set = [{to = [project], from = {state = {name = "picked"}}}]},
+                key = [id], layout = timeline, item = {title = [what], person = [who], time = [at]},
+                empty = "Nothing has happened yet.",
+              }},
+            ]},
+            {id = "tasks", title = "Tasks", icon = "square-check", body = [
+              {collection = {
+                id = "task-tree",
+                call = {method = list_tasks, set = [{to = [project], from = {state = {name = "picked"}}}]},
+                query = [query], search = true, layout = tree, parent = [parent],
+                columns = [[title], [state], [assignee]],
+                select = {state = "chosen", many = true},
+                bulk = [
+                  {action = {id = "finish", call = {method = move_task, set = [{to = [id], from = {item = [id]}}, {to = [state], from = "done"}]}, label = "Mark done", icon = "check"}},
+                ],
+                open = {view = "task", input = {type = TaskId, set = [{to = [], from = {item = [id]}}]}},
+              }},
+            ]},
+            {id = "readme", title = "Readme", icon = "book-open", body = [
+              {content = {
+                id = "readme-text", call = {method = get_project, set = [{to = [id], from = {state = {name = "picked"}}}]},
+                path = [readme], media_type = "text/markdown",
+              }},
+              {embed = {id = "burndown", web = "burndown", height = 240, fallback = [
+                {text = {text = "The burndown chart draws where the facet's web assets run.", role = quote}},
+              ]}},
+            ]},
+          ]}},
+        ]},
+      ]}},
+    ],
+  })
+
+  // A project's tasks as a board, a column for each state.
+  view("board", {
+    title = "Board",
+    icon = "kanban",
+    input = ProjectId,
+    width = wide,
+    body = [
+      {collection = {
+        id = "board",
+        call = {method = list_tasks, set = [{to = [project], from = {input = []}}]},
+        query = [query], search = true, key = [id], layout = board, group = [state],
+        item = {title = [title], person = [assignee], status = [state], time = [updated_at]},
+        actions = [
+          {form = {id = "move", call = {method = move_task, set = [{to = [id], from = {item = [id]}}]}, label = "Move", icon = "move-right", present = sheet,
+            fields = [{path = [state], control = choice, choices = [
+              {value = "todo", label = "To do", icon = "circle"},
+              {value = "doing", label = "Doing", icon = "circle-dot"},
+              {value = "done", label = "Done", icon = "circle-check"},
+            ]}]}},
+          {action = {id = "delete-task", call = {method = delete_task, set = [{to = [id], from = {item = [id]}}]}, label = "Delete", icon = "trash-2",
+            emphasis = danger, menu = true, undo = {method = restore_task, set = [{to = [id], from = {item = [id]}}]}}},
+        ],
+        group_actions = [
+          {form = {id = "add-here", call = {method = create_task, set = [{to = [project], from = {input = []}}, {to = [state], from = {item = []}}]},
+            label = "Add", icon = "plus", emphasis = quiet, fields = [{path = [title]}, {path = [assignee]}]}},
+        ],
+        commands = [
+          {link = {id = "to-overview", view = "overview", label = "Overview", icon = "layout-dashboard", emphasis = secondary}},
+        ],
+        add = {id = "new-task", call = {method = create_task, set = [{to = [project], from = {input = []}}]}, label = "New task",
+          fields = [{path = [title]}, {path = [assignee], label = "Who does it"},
+            {path = [parent], label = "Under", options = {call = {method = list_tasks, set = [{to = [project], from = {input = []}}]}}}]},
+        empty = "No tasks: add one to a column.",
+      }},
+    ],
+  })
+
+  // A project's settings: its own fields, loaded first.
+  view("settings", {
+    title = "Settings",
+    icon = "settings",
+    input = ProjectId,
+    width = narrow,
+    body = [
+      {form = {
+        id = "edit", call = {method = update_project, set = [{to = [id], from = {input = []}}]},
+        load = {method = get_project, set = [{to = [id], from = {input = []}}]},
+        present = inline, submit = "Save",
+        fields = [
+          {path = [name]},
+          {path = [summary], control = multiline},
+          {path = [readme], control = markdown, help = "Shown on the project's Readme tab."},
+        ],
+        result = {fields = [[name], [updated_at]]},
+      }},
+      {section = {id = "danger", title = "Danger zone", icon = "triangle-alert", emphasis = danger, collapsed = true, body = [
+        {action = {id = "delete", call = {method = delete_project, set = [{to = [id], from = {input = []}}]}, label = "Delete project",
+          emphasis = danger, confirm = "Delete this project and all its tasks?", then = {view = "overview"}}},
+      ]}},
+    ],
+  })
+
+  // The files shared by every project, opened beside the page.
+  view("workspace", {
+    title = "Workspace",
+    icon = "folder-tree",
+    state = [{name = "zoom", type = Int, initial = 2}],
+    body = [
+      {text = {text = "Shared files", role = heading}},
+      {text = {text = "Templates and assets every project starts from.", role = subheading}},
+      {input = {id = "zoom", state = "zoom", label = "Thumbnail size", control = slider, min = 1, max = 4, step = 1}},
+      {media = {id = "banner", url = "https://example.com/workspace.png", alt = "The shared workspace", size = banner,
+        when = {compare = {source = {state = {name = "zoom"}}, op = greater, value = 2}}}},
+    ],
+  })
+
+  nav("home", {kind = page, title = "Overview", icon = "layout-dashboard", purpose = home,
+    open = {view = "overview"}, keywords = ["dashboard", "summary"]})
+  nav("projects", {kind = collection, icon = "folder-kanban", purpose = browse, summary = "Every project, by name.",
+    collection = {call = {method = list_projects}, query = [query], search = true, layout = grid,
+      item = {title = [name], subtitle = [summary], status = [state], image = [cover]},
+      open = {view = "project", input = {type = ProjectId, set = [{to = [], from = {item = [id]}}]}}},
+    keywords = ["repositories"]})
+  nav("board", {kind = page, for = {kind = "project"}, title = "Board", icon = "kanban", purpose = browse, opens = keep,
+    open = {view = "board", input = {type = ProjectId, set = [{to = [], from = {item = []}}]}},
+    badge = {call = {method = count_open_tasks, set = [{to = [project], from = {item = []}}]}}})
+  nav("settings", {kind = page, for = {kind = "project"}, icon = "settings", purpose = configure, order = 10,
+    open = {view = "settings", input = {type = ProjectId, set = [{to = [], from = {item = []}}]}}})
+  nav("workspace", {kind = page, icon = "folder-tree", purpose = browse, group = "Files", opens = split,
+    open = {view = "workspace"},
+    files = [
+      {facet = "acme.files", label = "Shared"},
+      {facet = "acme.files", path = "/templates", label = "Templates"},
+    ]})
+}

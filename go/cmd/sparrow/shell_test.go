@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/hex"
 	"encoding/json"
+	"maps"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -16,11 +17,14 @@ import (
 	"github.com/aiviarium/sparrow/go/viewsiface"
 )
 
-// The shell's own tests (shell/test, run with `scripts/check shell`) read what
-// the language writes for the examples: the OpenAPI document of each, which
-// carries the ids a view names, the view `track` the parcels example authors,
-// and the views the hub derives for the notes example, its main view and the
-// view of a note, all in their JSON form. Regenerate them with
+// The renderers' own tests (shell/test, run with `scripts/check shell`, and
+// VS Code's) read what the language writes for the examples: the OpenAPI
+// document of each, which carries the ids a view names, the view `track` the
+// parcels example authors, the views the hub derives for the notes example,
+// its main view and the view of a note, and for the projects example, whose
+// two facets use every element, state and place of sparrow.views, the views
+// they author, the views the hub derives for them and the navigation it
+// merges of both, all in their JSON form. Regenerate them with
 // UPDATE_SHELL_FIXTURES=1.
 func TestShellFixtures(t *testing.T) {
 	t.Parallel()
@@ -29,12 +33,17 @@ func TestShellFixtures(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// generate writes the OpenAPI document and the facet of the example in dir.
-	generate := func(dir, name string) (openapi []byte, f *schema.Facet) {
+	// generate writes the OpenAPI documents and the facets of the example in
+	// dir; facet reads one of them.
+	generate := func(dir string) string {
 		t.Helper()
 		if out, errOut, code := langRun(t, dir, "generate", "openapi", "sparrow"); code != 0 {
 			t.Fatalf("generate: exit %d\n%s\n%s", code, out, errOut)
 		}
+		return dir
+	}
+	facet := func(dir, name string) (openapi []byte, f *schema.Facet) {
+		t.Helper()
 		openapi, err := os.ReadFile(filepath.Join(dir, ".spar", "openapi", name+".json"))
 		if err != nil {
 			t.Fatal(err)
@@ -71,16 +80,55 @@ func TestShellFixtures(t *testing.T) {
 	}
 	all := func(*schema.Method) bool { return true }
 
-	parcels, parcelsFacet := generate(parcelsDir(t), "acme.parcels")
-	notes, notesFacet := generate(notesDir(t), "acme.notes")
+	parcels, parcelsFacet := facet(generate(parcelsDir(t)), "acme.parcels")
+	notes, notesFacet := facet(generate(notesDir(t)), "acme.notes")
 	if got := viewsiface.ThingViews(notesFacet, all); !slices.Equal(got, []string{"note"}) {
 		t.Fatalf("the views of the things of acme.notes are %q", got)
 	}
 	main, note := viewsiface.Derive(notesFacet, nil, all), viewsiface.DeriveThing(notesFacet, "note", all)
-	for name, got := range map[string][]byte{
+	fixtures := map[string][]byte{
 		"parcels.openapi.json": parcels, "parcels.track.json": viewJSON(viewsiface.Authored(parcelsFacet.Annotations)["track"]),
 		"notes.openapi.json": notes, "notes.main.json": derived(main), "notes.note.json": derived(note),
-	} {
+	}
+
+	// The projects example: each facet's OpenAPI document, the views it
+	// authors and the views the hub derives, by name, and the navigation.
+	dir := generate(projectsDir(t))
+	var nav []viewsiface.NavFacet
+	for _, name := range []string{"projects", "builds"} {
+		openapi, f := facet(dir, "acme."+name)
+		fixtures[name+".openapi.json"] = openapi
+		authored := viewsiface.Authored(f.Annotations)
+		inputs := map[string]uint64{}
+		for view, raw := range authored {
+			fixtures[name+"."+view+".json"] = viewJSON(raw)
+			v, err := viewsiface.Decode(raw)
+			if err != nil {
+				t.Fatal(err)
+			}
+			inputs[view] = v.Input
+		}
+		fixtures[name+".main.json"] = derived(viewsiface.Derive(f, slices.Sorted(maps.Keys(authored)), all))
+		for _, thing := range viewsiface.ThingViews(f, all) {
+			fixtures[name+"."+thing+".json"] = derived(viewsiface.DeriveThing(f, thing, all))
+		}
+		nav = append(nav, viewsiface.NavFacet{Facet: f, Views: inputs, Allowed: all})
+	}
+	raw, err := viewsiface.EncodeNavigation(viewsiface.Merge(nav))
+	if err != nil {
+		t.Fatal(err)
+	}
+	navigation, err := codec.Decode(schema.Named(viewsiface.TypeNavigation), raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, err := json.MarshalIndent(value.ToJSON(views, schema.Named(viewsiface.TypeNavigation), navigation), "", "  ")
+	if err != nil {
+		t.Fatal(err)
+	}
+	fixtures["projects.navigation.json"] = append(b, '\n')
+
+	for name, got := range fixtures {
 		path := filepath.Join("shell", "test", name)
 		if os.Getenv("UPDATE_SHELL_FIXTURES") != "" {
 			if err := os.WriteFile(path, got, 0o644); err != nil {
@@ -100,7 +148,7 @@ func TestHubServesTheShell(t *testing.T) {
 	a := runHub(t, cfg)
 	hash, _ := hex.DecodeString(a.CertHash)
 	c := &http.Client{Transport: &http.Transport{TLSClientConfig: clientTLS(hash)}}
-	for path, want := range map[string]string{"/": "text/html", "/style.css": "text/css", "/view.js": "text/javascript", "/signin.js": "text/javascript", "/code.js": "text/javascript", "/app.js": "text/javascript"} {
+	for path, want := range map[string]string{"/": "text/html", "/style.css": "text/css", "/view.js": "text/javascript", "/signin.js": "text/javascript", "/code.js": "text/javascript", "/app.js": "text/javascript", "/nav.js": "text/javascript", "/icons.js": "text/javascript", "/dom.js": "text/javascript", "/forms.js": "text/javascript", "/values.js": "text/javascript", "/data.js": "text/javascript", "/draw.js": "text/javascript", "/embed.js": "text/javascript", "/chrome.js": "text/javascript"} {
 		r, err := c.Get(a.Web + path)
 		if err != nil {
 			t.Fatal(err)

@@ -1,0 +1,270 @@
+{
+  "body": [
+    {
+      "record": {
+        "actions": [
+          {
+            "form": {
+              "call": {
+                "method": 3,
+                "set": [
+                  {
+                    "from": {
+                      "input": []
+                    },
+                    "to": [
+                      0
+                    ]
+                  }
+                ]
+              },
+              "id": "update-project",
+              "load": {
+                "method": 1,
+                "set": [
+                  {
+                    "from": {
+                      "input": []
+                    },
+                    "to": [
+                      0
+                    ]
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "action": {
+              "call": {
+                "method": 4,
+                "set": [
+                  {
+                    "from": {
+                      "input": []
+                    },
+                    "to": [
+                      0
+                    ]
+                  }
+                ]
+              },
+              "id": "archive-project"
+            }
+          },
+          {
+            "action": {
+              "call": {
+                "method": 5,
+                "set": [
+                  {
+                    "from": {
+                      "input": []
+                    },
+                    "to": [
+                      0
+                    ]
+                  }
+                ]
+              },
+              "id": "restore-project"
+            }
+          },
+          {
+            "action": {
+              "call": {
+                "method": 6,
+                "set": [
+                  {
+                    "from": {
+                      "input": []
+                    },
+                    "to": [
+                      0
+                    ]
+                  }
+                ]
+              },
+              "id": "delete-project",
+              "menu": true,
+              "then": {}
+            }
+          },
+          {
+            "form": {
+              "call": {
+                "method": 10,
+                "set": [
+                  {
+                    "from": {
+                      "input": []
+                    },
+                    "to": [
+                      0
+                    ]
+                  }
+                ]
+              },
+              "id": "create-task"
+            }
+          },
+          {
+            "action": {
+              "call": {
+                "method": 14,
+                "set": [
+                  {
+                    "from": {
+                      "input": []
+                    },
+                    "to": [
+                      0
+                    ]
+                  }
+                ]
+              },
+              "id": "count-open-tasks"
+            }
+          }
+        ],
+        "call": {
+          "method": 1,
+          "set": [
+            {
+              "from": {
+                "input": []
+              },
+              "to": [
+                0
+              ]
+            }
+          ]
+        },
+        "id": "get-project"
+      }
+    },
+    {
+      "section": {
+        "body": [
+          {
+            "collection": {
+              "actions": [
+                {
+                  "action": {
+                    "call": {
+                      "method": 12,
+                      "set": [
+                        {
+                          "from": {
+                            "item": [
+                              0
+                            ]
+                          },
+                          "to": [
+                            0
+                          ]
+                        }
+                      ]
+                    },
+                    "id": "delete-task",
+                    "menu": true
+                  }
+                },
+                {
+                  "action": {
+                    "call": {
+                      "method": 13,
+                      "set": [
+                        {
+                          "from": {
+                            "item": [
+                              0
+                            ]
+                          },
+                          "to": [
+                            0
+                          ]
+                        }
+                      ]
+                    },
+                    "id": "restore-task"
+                  }
+                }
+              ],
+              "add": {
+                "call": {
+                  "method": 10
+                },
+                "id": "create-task-2"
+              },
+              "call": {
+                "method": 8,
+                "set": [
+                  {
+                    "from": {
+                      "input": []
+                    },
+                    "to": [
+                      0
+                    ]
+                  }
+                ]
+              },
+              "id": "list-tasks",
+              "layout": "tree",
+              "open": {
+                "input": {
+                  "set": [
+                    {
+                      "from": {
+                        "item": [
+                          0
+                        ]
+                      },
+                      "to": []
+                    }
+                  ],
+                  "type": 65
+                },
+                "view": "task"
+              },
+              "query": [
+                1
+              ]
+            }
+          }
+        ],
+        "id": "task",
+        "title": "Tasks"
+      }
+    },
+    {
+      "section": {
+        "body": [
+          {
+            "collection": {
+              "call": {
+                "method": 7,
+                "set": [
+                  {
+                    "from": {
+                      "input": []
+                    },
+                    "to": [
+                      0
+                    ]
+                  }
+                ]
+              },
+              "id": "watch-activity",
+              "search": true
+            }
+          }
+        ],
+        "id": "activity",
+        "title": "Activity"
+      }
+    }
+  ],
+  "input": 64
+}

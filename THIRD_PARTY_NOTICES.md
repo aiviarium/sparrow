@@ -39,7 +39,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ## Lucide icons
 
-The SVG files in `heron/std/site/icons` are icons from Lucide (https://lucide.dev), used by the documentation sites `heron` builds. Lucide is under the ISC license. The same text is in `heron/std/site/icons/LICENSE`.
+The SVG files in `heron/std/site/icons` are icons from Lucide (https://lucide.dev), used by the documentation sites `heron` builds. Lucide is under the ISC license. The hub's web shell draws a curated subset of them from `go/cmd/sparrow/shell/icons.js`, which holds their SVG markup. The same text is in `heron/std/site/icons/LICENSE`.
 
 ```
 ISC License

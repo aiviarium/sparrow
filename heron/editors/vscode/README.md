@@ -39,6 +39,7 @@ npm run package   # writes heron.vsix
 | `heron.path` | empty   | A `heron` binary to run as the language server in place of the one the extension carries, and for the commands; empty runs the carried server, and `heron` from `PATH` for the commands. Changing it restarts the server. |
 | `sparrow.hubs` | none  | The web addresses of the hubs the Sparrow side bar lists, in your user settings. `Sparrow: Add Hub…` and `Sparrow: Remove Hub` change it. |
 | `sparrow.code.approve` | `ask` | Whether to run the code facets bring: `ask` before each new build, `always`, or `never`. |
+| `sparrow.window` | none  | Set in the workspace file of a window that was opened on a place of a hub (`{ "hub": "…", "at": "…" }`): the hub and location the window belongs to. The extension writes it; **Sparrow: Open Files in New Window** makes such a window. |
 
 When the carried server can't start, or `heron.path` names a binary that can't be found, the
 extension says so with a button that opens the setting, and stays stopped until you run
@@ -65,21 +66,31 @@ extension says so with a button that opens the setting, and stays stopped until 
 - **Commands.** **Heron: Check**, **Heron: Lint**, **Heron: Generate Docs** and
   **Heron: Generate…** (pick the targets; none runs them all) run `heron` as a task in the
   terminal. **Heron: Restart Language Server** restarts the server.
-- **Hubs.** The **Sparrow** view of the activity bar lists the hubs you added (**Sparrow: Add
-  Hub…**) and their facets, by title, with their versions and icons. Under a facet are the
-  collections of its main view, and in them the things, drawn as tree items: the title, the
-  subtitle or else the status and time, the summary as the tooltip, and an icon coloured by the
-  status's tone. They stay up to date while the node is expanded. A thing's commands are
-  inline buttons (the primary and the destructive one) and the **Actions…** menu; a
-  confirmation is a modal, a form of one text or choice entry an input box or a quick pick.
-  A facet, a thing or a link opens the view as an editor (the view's `actions` are in the
-  editor's title); forms of more entries, records, content, metrics and notices are drawn in
-  it with VS Code's colours, fonts and codicons. The editors are webviews under a strict content
+- **Hubs.** Use **Sparrow: Add Hub…** to add a hub to the Sparrow sidebar. Expand its
+  navigation to browse places and collections. **Facets** lists the services you can open,
+  grouped by interface. The entries under an expanded collection update as its data changes.
+  Use an entry's inline buttons or **Actions…** to act on it. Open a place to see its views
+  in an editor, with the trail at the top and the view's commands beside the title. A simple
+  dialog uses an input box or a quick pick. Longer forms open in the editor and can have
+  several steps.
+  The editors are webviews under a strict content
   security policy: no network, only their own script and style; every call is made by the
   extension, over the hub's HTTP bridge, never by the webview. **Sparrow: Sign In** signs in as
   `sparrow login` does, with the hub's identity provider in your browser; the tokens stay in
   the editor's secret storage and are renewed before they run out, and **Sparrow: Sign Out**
   revokes the refresh token and forgets both. A hub that offers no sign-in is used without one.
+- **Files.** A facet that implements `sparrow.files` is a file system, `sparrow://<hub>/<facet>/<path>`,
+  and VS Code opens it as any folder: the explorer, search, editors, saving, creating, renaming
+  and deleting, and watching, so an open file follows a change made elsewhere. A facet's files
+  are in the Sparrow view too: **Open Files in New Window** opens a window on them with the
+  facet's name, **Add Facet Files to Workspace** adds them to the folders you have. A hub that
+  needs a login asks to sign in on the first use, and one you haven't added asks to be added.
+- **Links and windows.** **Open as Workspace** opens a workspace with its own sidebar and folders.
+  **Switch Workspace…** moves between sibling workspaces in the same window.
+  **Sparrow: Go to…** finds a place or a loaded collection entry.
+  **Sparrow: Copy Link** copies `vscode://aiviarium.heron/open?hub=…&at=…` for a facet or the
+  view in the editor, and **Sparrow: Open Link…** (or opening that link anywhere) takes you to
+  the place: the view opens in the editor, after asking to add a hub the settings don't list.
 - **Code facets bring.** A facet can bring its own editor, which a view embeds, and a module
   for VS Code. The extension asks before it runs either, for each hub and build (`Run`, or
   `Always`, which sets `sparrow.code.approve`). An editor runs in a sandboxed frame of the view's

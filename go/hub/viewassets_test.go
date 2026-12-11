@@ -25,10 +25,14 @@ func assetFacet(name string, manifest []byte, ann map[string][]byte) *nd.Facet {
 	return b.MustBuild()
 }
 
-func viewAction() viewsiface.Element { return form(viewsiface.ElementAction, 0) }
-
-func viewLink(name string) viewsiface.Element {
-	return viewsiface.Element{Tag: viewsiface.ElementLink, Link: viewsiface.ViewLink{View: name}}
+// pingView is the derived main view of a facet with the method ping, and
+// links to the views it authors.
+func pingView(links ...string) *viewsiface.View {
+	v := viewOfCmds(els(action("ping", 0)))
+	for _, n := range links {
+		v.Body = append(v.Body, viewsiface.El(viewsiface.ViewLink{Common: id("view-" + n), View: n}))
+	}
+	return v
 }
 
 // sparrow.views.serving.view_assets: the hub's views facet serves the views a
@@ -93,14 +97,14 @@ func TestViewAssets(t *testing.T) {
 	// and the derived main view links to every name of either.
 	openView(t, cli, "acme.mixed", "detail").wantView(want("from the annotation"))
 	openView(t, cli, "acme.mixed", "extra").wantView(want("extra"))
-	openView(t, cli, "acme.mixed", "").wantView(body(viewLink("detail"), viewLink("extra"), viewAction()))
+	openView(t, cli, "acme.mixed", "").wantView(pingView("detail", "extra"))
 
 	// What the hub cannot use: entries that are skipped, a manifest that is not
 	// valid, and where it cannot get the bytes or they are not a View.
 	openView(t, cli, "acme.media", "detail").wantEnd(status.NotFound)
-	openView(t, cli, "acme.media", "").wantView(body(viewAction()))
+	openView(t, cli, "acme.media", "").wantView(pingView())
 	openView(t, cli, "acme.invalid", "detail").wantEnd(status.NotFound)
-	openView(t, cli, "acme.invalid", "").wantView(body(viewAction()))
+	openView(t, cli, "acme.invalid", "").wantView(pingView())
 	openView(t, cli, "acme.size", "detail").wantEnd(status.Unavailable)
 	openView(t, cli, "acme.broken", "detail").wantEnd(status.Internal)
 	openView(t, cli, "acme.late", "detail").wantEnd(status.Unavailable)

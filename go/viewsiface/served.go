@@ -1,6 +1,10 @@
 package viewsiface
 
-import "github.com/aiviarium/sparrow/go/schema"
+import (
+	"reflect"
+
+	"github.com/aiviarium/sparrow/go/schema"
+)
 
 // Served is an authored view of a facet as the hub's views facet serves it to
 // a caller (sparrow.views.serving.authored_served): without the elements whose
@@ -11,23 +15,22 @@ import "github.com/aiviarium/sparrow/go/schema"
 // call. v is changed in place, and returned.
 func Served(f *schema.Facet, v *View, allowed func(*schema.Method) bool) *View {
 	named := map[uint64]bool{}
-	walkCalls(v, func(c *Call) { named[c.Method] = true })
-	s := &server{d: newDeriver(f, allowed), methods: map[uint64]*schema.Method{}}
-	for i := range f.Services {
-		for j := range f.Services[i].Methods {
-			m := &f.Services[i].Methods[j]
-			s.methods[m.ID] = m
+	walk(v, func(x any) bool {
+		if c, ok := x.(*Call); ok {
+			named[c.Method] = true
 		}
-	}
+		return true
+	})
+	s := newServer(f, allowed)
 	v.Actions = s.elements(v.Actions)
 	v.Body = s.elements(v.Body)
 	if v.Body == nil {
 		v.Body = []Element{}
 	}
 	if v.Rest != "" { // sparrow.views.serving.authored_served.rest_appended
-		rest := Derive(f, nil, func(m *schema.Method) bool { return allowed(m) && !named[m.ID] }).Body
-		if len(rest) > 0 {
-			v.Body = append(v.Body, Element{Tag: ElementSection, Section: Section{Title: v.Rest, Collapsed: true, Body: rest}})
+		rest := Derive(f, nil, func(m *schema.Method) bool { return allowed(m) && !named[m.ID] })
+		if len(rest.Body) > 0 || len(rest.Actions) > 0 {
+			v.Body = append(v.Body, El(Section{Title: v.Rest, Collapsed: true, Actions: rest.Actions, Body: rest.Body}))
 		}
 	}
 	return v
@@ -38,9 +41,23 @@ type server struct {
 	methods map[uint64]*schema.Method
 }
 
+func newServer(f *schema.Facet, allowed func(*schema.Method) bool) *server {
+	s := &server{d: newDeriver(f, allowed), methods: map[uint64]*schema.Method{}}
+	for i := range f.Services {
+		for j := range f.Services[i].Methods {
+			m := &f.Services[i].Methods[j]
+			s.methods[m.ID] = m
+		}
+	}
+	return s
+}
+
 // may reports whether the caller may make a call: a method the facet doesn't
 // have is left to the renderer, which notes it.
 func (s *server) may(c *Call) bool {
+	if c == nil {
+		return true
+	}
 	m := s.methods[c.Method]
 	return m == nil || s.d.allowed(m)
 }
@@ -53,194 +70,151 @@ func (s *server) elements(es []Element) []Element {
 	}
 	out := []Element{}
 	for _, e := range es {
-		if s.element(&e) {
+		if s.keep(&e) {
 			out = append(out, e)
 		}
 	}
 	return out
 }
 
-// element filters what e holds and reports whether it is kept.
-func (s *server) element(e *Element) bool {
-	if e.Tag > ElementEmbed {
-		return false // a variant this version doesn't know: its calls can't be told
+// keep filters what e holds and reports whether e is kept: not where its own
+// calls aren't allowed, where it's of a variant this version doesn't know,
+// or where it's a container that held elements and holds none after.
+func (s *server) keep(e *Element) bool {
+	x := e.Variant()
+	if x == nil {
+		return false
 	}
 	for _, c := range ownCalls(e) {
 		if !s.may(c) {
 			return false
 		}
 	}
-	keep := func(b []Element) ([]Element, bool) {
-		had := len(b) > 0
-		b = s.elements(b)
-		return b, !had || len(b) > 0
-	}
-	ok := true
-	switch e.Tag {
-	case ElementShow:
-		s.display(e.Show.Display)
-	case ElementForm:
-		s.action(&e.Form.Action)
-		for i := range e.Form.Fields {
-			e.Form.Fields[i].Options = s.collection(e.Form.Fields[i].Options)
+	held := func() int {
+		switch e.Tag {
+		case ElementSection:
+			return len(e.Section.Body)
+		case ElementCard:
+			return len(e.Card.Body)
+		case ElementStack:
+			return len(e.Stack.Body)
+		case ElementGrid:
+			return len(e.Grid.Body)
+		case ElementMenu:
+			return len(e.Menu.Items)
+		case ElementSplit:
+			return len(e.Split.Panes)
+		case ElementTabs:
+			return len(e.Tabs.Tabs)
 		}
-	case ElementAction:
-		s.action(&e.Action)
-	case ElementSection:
-		e.Section.Body, ok = keep(e.Section.Body)
-	case ElementCollection:
-		ok = s.collection(&e.Collection) != nil
-	case ElementRecord:
-		e.Record.Actions = s.elements(e.Record.Actions)
-	case ElementContent:
-		e.Content.Actions = s.elements(e.Content.Actions)
-	case ElementTabs:
-		had := len(e.Tabs) > 0
-		var tabs []Section
-		for _, t := range e.Tabs {
-			if b, kept := keep(t.Body); kept {
-				t.Body = b
-				tabs = append(tabs, t)
+		return -1
+	}
+	before := held()
+	s.prune(reflect.ValueOf(x).Elem())
+	return before <= 0 || held() > 0
+}
+
+var (
+	elementsType = reflect.TypeFor[[]Element]()
+	panesType    = reflect.TypeFor[[]Pane]()
+	tabsType     = reflect.TypeFor[[]Section]()
+)
+
+// prune filters what v holds: its elements, a pane or tab that held
+// elements and holds none after, a collection whose call isn't allowed, an
+// add that isn't kept and an undo that isn't allowed.
+func (s *server) prune(v reflect.Value) {
+	switch v.Kind() {
+	case reflect.Pointer:
+		if v.IsNil() {
+			return
+		}
+		switch p := v.Interface().(type) {
+		case *Collection:
+			if !s.may(p.Call) {
+				v.SetZero()
+				return
+			}
+		case *Form:
+			e := El(*p)
+			if !s.keep(&e) {
+				v.SetZero()
+				return
+			}
+			*p = e.Form
+			return
+		}
+		s.prune(v.Elem())
+	case reflect.Slice:
+		switch v.Type() {
+		case elementsType:
+			v.Set(reflect.ValueOf(s.elements(v.Interface().([]Element))))
+		case panesType, tabsType:
+			if v.IsNil() {
+				return
+			}
+			out := reflect.MakeSlice(v.Type(), 0, v.Len())
+			for i := range v.Len() {
+				body := v.Index(i).FieldByName("Body")
+				had := body.Len()
+				s.prune(body)
+				if had == 0 || body.Len() > 0 {
+					out = reflect.Append(out, v.Index(i))
+				}
+			}
+			v.Set(out)
+		default:
+			for i := range v.Len() {
+				s.prune(v.Index(i))
 			}
 		}
-		e.Tabs, ok = tabs, !had || len(tabs) > 0
-	case ElementEmbed:
-		e.Embed.Fallback = s.elements(e.Embed.Fallback)
-	}
-	return ok
-}
-
-func (s *server) action(a *Action) { s.display(a.Result) }
-
-func (s *server) display(d *Display) {
-	if d != nil {
-		d.Each = s.elements(d.Each)
-	}
-}
-
-// collection is c as the caller gets it, nil where it is left out: its
-// actions, its add and its filters' options filtered, and the page of its
-// call's paging fields where it has none
-// (sparrow.views.serving.authored_served.authored_pages).
-func (s *server) collection(c *Collection) *Collection {
-	if c == nil || c.Call != nil && !s.may(c.Call) {
-		return nil
-	}
-	c.Actions = s.elements(c.Actions)
-	if c.Add != nil {
-		e := Element{Tag: ElementForm, Form: *c.Add}
-		if c.Add = nil; s.element(&e) {
-			c.Add = &e.Form
+	case reflect.Struct:
+		if v.Type() == dynamicType {
+			return
+		}
+		for i := range v.NumField() {
+			s.prune(v.Field(i))
+		}
+		switch x := v.Addr().Interface().(type) {
+		case *Action:
+			if !s.may(x.Undo) {
+				x.Undo = nil
+			}
+		case *Collection:
+			s.paging(x)
 		}
 	}
-	for i := range c.Filters {
-		c.Filters[i].Options = s.collection(c.Filters[i].Options)
-	}
+}
+
+// paging gives a collection with a call and a path and no page the page of
+// its call's paging fields
+// (sparrow.views.serving.authored_served.authored_pages).
+func (s *server) paging(c *Collection) {
 	if c.Page == nil && c.Call != nil && len(c.Path) > 0 {
 		if m := s.methods[c.Call.Method]; m != nil {
 			c.Page = s.d.pagingIn(m, c.Path[:len(c.Path)-1])
 		}
 	}
-	return c
 }
 
 // ownCalls is the calls an element makes itself: its call and, for a form,
 // its load.
 func ownCalls(e *Element) []*Call {
-	var out []*Call
-	add := func(c *Call) {
-		if c != nil {
-			out = append(out, c)
-		}
-	}
 	switch e.Tag {
 	case ElementShow:
-		add(e.Show.Call)
+		return []*Call{e.Show.Call}
 	case ElementForm:
-		add(&e.Form.Call)
-		add(e.Form.Load)
+		return []*Call{e.Form.Call, e.Form.Load}
 	case ElementAction:
-		add(&e.Action.Call)
+		return []*Call{e.Action.Call}
 	case ElementCollection:
-		add(e.Collection.Call)
+		return []*Call{e.Collection.Call}
 	case ElementRecord:
-		add(e.Record.Call)
+		return []*Call{e.Record.Call}
 	case ElementContent:
-		add(e.Content.Call)
+		return []*Call{e.Content.Call}
 	case ElementMetric:
-		add(e.Metric.Call)
+		return []*Call{e.Metric.Call}
 	}
-	return out
-}
-
-// walkCalls calls f with every call of a view
-// (sparrow.views.serving.authored_served.named_method).
-func walkCalls(v *View, f func(*Call)) {
-	var els func([]Element)
-	var coll func(*Collection)
-	display := func(d *Display) {
-		if d != nil {
-			els(d.Each)
-		}
-	}
-	fields := func(fs []FormField) {
-		for i := range fs {
-			coll(fs[i].Options)
-		}
-	}
-	form := func(x *Form) {
-		display(x.Result)
-		fields(x.Fields)
-	}
-	coll = func(c *Collection) {
-		if c == nil {
-			return
-		}
-		if c.Call != nil {
-			f(c.Call)
-		}
-		els(c.Actions)
-		if c.Add != nil {
-			f(&c.Add.Call)
-			if c.Add.Load != nil {
-				f(c.Add.Load)
-			}
-			form(c.Add)
-		}
-		fields(c.Filters)
-	}
-	els = func(es []Element) {
-		for i := range es {
-			e := &es[i]
-			if e.Tag != ElementCollection {
-				for _, c := range ownCalls(e) {
-					f(c)
-				}
-			}
-			switch e.Tag {
-			case ElementShow:
-				display(e.Show.Display)
-			case ElementForm:
-				form(&e.Form)
-			case ElementAction:
-				display(e.Action.Result)
-			case ElementSection:
-				els(e.Section.Body)
-			case ElementCollection:
-				coll(&e.Collection)
-			case ElementRecord:
-				els(e.Record.Actions)
-			case ElementContent:
-				els(e.Content.Actions)
-			case ElementTabs:
-				for _, t := range e.Tabs {
-					els(t.Body)
-				}
-			case ElementEmbed:
-				els(e.Embed.Fallback)
-			}
-		}
-	}
-	els(v.Actions)
-	els(v.Body)
+	return nil
 }

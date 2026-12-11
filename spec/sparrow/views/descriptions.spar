@@ -45,7 +45,7 @@ descriptions: section {
   }
 
   descriptions_are_text: rule(parts.owner) {
-    must {{ write `sparrow.title`, `sparrow.doc`, `sparrow.icon`, `sparrow.role`, `sparrow.tone`, `sparrow.unit`, `sparrow.media_type` and `sparrow.effect` as text strings, `sparrow.examples` as a list of `Example` maps, `sparrow.constraints` as a `Constraints` map and `sparrow.ref` as a `Ref` map or a list of them, in the shapes the `description_annotations` format gives }}
+    must {{ write `sparrow.title`, `sparrow.doc`, `sparrow.icon`, `sparrow.role`, `sparrow.tone`, `sparrow.unit`, `sparrow.media_type`, `sparrow.effect` and `sparrow.category` as text strings, `sparrow.examples` as a list of `Example` maps, `sparrow.constraints` as a `Constraints` map and `sparrow.ref` as a `Ref` map or a list of them, in the shapes the `description_annotations` format gives }}
   }
 
   malformed_descriptions: rule(parts.renderer) {
@@ -278,12 +278,8 @@ descriptions: section {
       any other.
     }}
 
-    effect_intent: rule(parts.renderer) {
-      must {{ give an `action` or a `form` with no `intent` the intent `destructive` where its method's [effect](#views.descriptions.effects.effect) is `delete`, and `normal` otherwise }}
-    }
-
-    destructive_confirmed: rule(parts.renderer) {
-      should {{ ask a person before the call of a `destructive` command that has no `confirm`, naming the command and the thing it's on }}
+    danger_confirmed: rule(parts.renderer) {
+      should {{ ask a person before the call of a `danger` command that has no `confirm` and no `undo`, naming the command and the thing it's on }}
     }
   }
 }

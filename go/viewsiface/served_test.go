@@ -54,14 +54,19 @@ func useOnly(m *schema.Method) bool { return m.Annotations["sparrow.level"] == n
 // the facet's methods, which it names nowhere, in a section of its own
 // (sparrow.views.serving.authored_served).
 func TestServed(t *testing.T) {
-	item := Source{Tag: SourceItem, Path: []uint64{0}}
-	del := Element{Tag: ElementAction, Action: Action{Call: Call{Method: 3, Set: []Assign{{To: []uint64{0}, From: item}}}}}
+	item := Source{Tag: SourceItem, Item: []uint64{0}}
+	del := El(Action{Command: Command{Call: &Call{Method: 3, Set: []Assign{{To: []uint64{0}, From: item}}}}})
+	undone := El(Action{Command: Command{Call: &Call{Method: 4}}, Undo: &Call{Method: 3}})
 	authored := func() *View {
 		return &View{Title: "Machines", Rest: "More",
 			Actions: []Element{del},
 			Body: []Element{
-				{Tag: ElementCollection, Collection: Collection{Call: &Call{Method: 0}, Path: []uint64{0}, Actions: []Element{del}}},
-				{Tag: ElementSection, Section: Section{Title: "Danger", Body: []Element{del}}},
+				El(Collection{Call: &Call{Method: 0}, Path: []uint64{0}, Actions: []Element{del}}),
+				El(Section{Title: "Danger", Body: []Element{del}}),
+				El(Split{Panes: []Pane{{Body: []Element{del}}, {Body: []Element{}}}}),
+				El(Card{Title: "Gone", Body: []Element{El(Menu{Label: "m", Items: []Element{del}})}}),
+				El(Input{State: "s", Options: &Collection{Call: &Call{Method: 3}}}),
+				undone,
 				{Tag: 99}, // a variant of a later version
 			}}
 	}
@@ -69,15 +74,20 @@ func TestServed(t *testing.T) {
 	opens := &ViewLink{View: "machine", Input: &ViewInput{Type: 64, Set: []Assign{{To: []uint64{}, From: item}}}}
 	want := &View{Title: "Machines", Rest: "More", Actions: []Element{},
 		Body: []Element{
-			{Tag: ElementCollection, Collection: Collection{Call: &Call{Method: 0}, Path: []uint64{0}, Actions: []Element{},
-				Page: &Paging{Token: []uint64{0}, Next: []uint64{1}}}},
+			El(Collection{Call: &Call{Method: 0}, Path: []uint64{0}, Actions: []Element{},
+				Page: &Paging{Token: []uint64{0}, Next: []uint64{1}}}),
+			El(Split{Panes: []Pane{{Body: []Element{}}}}),
+			El(Input{State: "s"}),
+			El(Action{Command: Command{Call: &Call{Method: 4}}}),
 			// The rest: the getter opens a machine by its key, as no method the
-			// view leaves lists one, and the maker and the probe are forms.
-			{Tag: ElementSection, Section: Section{Title: "More", Collapsed: true, Body: []Element{
-				{Tag: ElementForm, Form: Form{Action: Action{Call: Call{Method: 1}, Then: opens}}},
-				{Tag: ElementForm, Form: Form{Action: Action{Call: Call{Method: 2}}}},
-				{Tag: ElementForm, Form: Form{Action: Action{Call: Call{Method: 4}}}},
-			}}},
+			// view leaves lists one; the maker is a command, and the probe too.
+			El(Section{Title: "More", Collapsed: true,
+				Actions: []Element{
+					El(Form{Command: Command{Common: Common{ID: "create-machine"}, Call: &Call{Method: 2}}}),
+				},
+				Body: []Element{
+					El(Form{Command: Command{Common: Common{ID: "get-machine"}, Call: &Call{Method: 1}, Then: opens}, Present: PresentInline}),
+				}}),
 		}}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("served\n%+v\nwant\n%+v", got, want)
@@ -89,11 +99,14 @@ func TestServed(t *testing.T) {
 	// A manager keeps the delete, and the rest holds what the view names
 	// nowhere only: no section where that is nothing.
 	v := authored()
-	v.Body = append(v.Body, Element{Tag: ElementForm, Form: Form{Action: Action{Call: Call{Method: 2}},
-		Load: &Call{Method: 1}}}, Element{Tag: ElementAction, Action: Action{Call: Call{Method: 4}}})
+	v.Body = append(v.Body, El(Form{Command: Command{Call: &Call{Method: 2}}, Load: &Call{Method: 1}}))
 	got = Served(machines(), v, func(*schema.Method) bool { return true })
-	if n := len(got.Body); n != 4 || got.Body[1].Tag != ElementSection || len(got.Actions) != 1 || len(got.Body[0].Collection.Actions) != 1 {
-		t.Fatalf("served to a manager: %+v", got)
+	if n := len(got.Body); n != 7 || got.Body[1].Tag != ElementSection || len(got.Actions) != 1 || len(got.Body[0].Collection.Actions) != 1 || got.Body[5].Action.Undo == nil {
+		var tags []uint64
+		for _, e := range got.Body {
+			tags = append(tags, e.Tag)
+		}
+		t.Fatalf("served to a manager: body %v, %d actions", tags, len(got.Actions))
 	}
 }
 
@@ -108,7 +121,7 @@ func TestServedNestedPage(t *testing.T) {
 	}})
 	f.Services[0].Methods[0].Output = schema.Named(found)
 	v := &View{Title: "Machines", Body: []Element{
-		{Tag: ElementCollection, Collection: Collection{Call: &Call{Method: 0}, Path: []uint64{1, 0}}},
+		El(Collection{Call: &Call{Method: 0}, Path: []uint64{1, 0}}),
 	}}
 	got := Served(f, v, useOnly).Body[0].Collection.Page
 	if want := (&Paging{Token: []uint64{0}, Next: []uint64{1, 1}}); !reflect.DeepEqual(got, want) {

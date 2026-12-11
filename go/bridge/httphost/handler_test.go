@@ -607,7 +607,7 @@ func TestOpenAPIForRenderers(t *testing.T) {
 		t.Fatal(err)
 	}
 	crates := nd.NewFacet("acme.crates", "2.1.0").Annotation("sparrow.title", text("Crates")).Annotation("sparrow.icon", text("package")).
-		Annotation(viewsiface.Annotation, views)
+		Annotation("sparrow.category", text("Shipping")).Annotation(viewsiface.Annotation, views)
 	state, sigils := crates.Enum("State", "packed", "on_the_way")
 	svc := crates.Service("crates")
 	svc.Method("get", nd.Unit, state, nil, nd.Idempotent())
@@ -671,7 +671,7 @@ func TestOpenAPIForRenderers(t *testing.T) {
 		tags[tag.(map[string]any)["name"].(string)] = tag.(map[string]any)
 	}
 	if got, want := tags["acme.crates"], map[string]any{"name": "acme.crates", "x-sparrow-version": "2.1.0", "x-sparrow-title": "Crates",
-		"x-sparrow-icon": "package", "x-sparrow-views": []any{"audit", "summary", "track"}, "x-sparrow-interface": "acme.crate"}; !reflect.DeepEqual(got, want) {
+		"x-sparrow-icon": "package", "x-sparrow-category": "Shipping", "x-sparrow-views": []any{"audit", "summary", "track"}, "x-sparrow-interface": "acme.crate"}; !reflect.DeepEqual(got, want) {
 		t.Fatalf("the tag of acme.crates is %v, want %v", got, want)
 	}
 	if got, want := tags["acme.plain"], map[string]any{"name": "acme.plain", "x-sparrow-version": "1.0.0", "x-sparrow-title": "acme.plain", "x-sparrow-code": []any{

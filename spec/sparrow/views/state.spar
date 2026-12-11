@@ -1,0 +1,179 @@
+@display("State, conditions and patches")
+state: section {
+  | A view holds values while it's shown, its [state](#views.state.view_state): the entry a
+  | person chose in a list, the tab they're on, a value they set at the head of the page. Its
+  | elements read them as they read the item at hand, with a `state` source, and write them:
+  | a collection's choice, a tab, an `input`, a form's entry bound to one, and an action's
+  | `write`. Conditions on them show and hide elements and enable commands, so a list and the
+  | thing chosen from it stand side by side without a call of the facet's to say which:
+  |
+  | ```json
+  | {"state": [{"name": "picked", "type": 64}],
+  |  "body": [{"split": {"panes": [
+  |    {"width": "narrow", "body": [{"collection": {"call": {"method": 0}, "select": {"state": "picked"}}}]},
+  |    {"body": [
+  |      {"record": {"when": {"holds": {"state": {"name": "picked"}}},
+  |        "call": {"method": 1, "set": [{"to": [0], "from": {"state": {"name": "picked"}}}]}}},
+  |      {"text": {"when": {"not": {"holds": {"state": {"name": "picked"}}}}, "text": "Choose a note."}}]}
+  |  ]}}]}
+  | ```
+  |
+  | State is a view's own: a renderer keeps it while the view is shown, and a facet that builds
+  | its views sets it with a [patch](#views.state.patches). Nothing of it reaches a facet but
+  | as the input of a call the person makes.
+
+  @display("View state")
+  view_state: term {{
+    The values a view's `state` declares, each by its name, of its type, or a list of its
+    type with `many`: what its elements read with a `state` source and write.
+  }}
+
+  @display("Declaring state")
+  declaring: section {
+    state_names: rule(parts.owner) {
+      must {{ name each value of a view's state with a name of the grammar `[a-z][a-z0-9_]*`, once in the view, and give it a `type` that is a built-in type or a type of the facet }}
+    }
+
+    state_unresolved: rule(parts.renderer) {
+      if {{ a state's name breaks the grammar or is declared twice, its `type` is no type of the facet nor a built-in type, or its `initial` reaches a value of another type, after aliases and optionals }}
+      must {{ draw a note that the view's state doesn't resolve in place of the view }}
+    }
+
+    state_initial: rule(parts.renderer) {
+      must {{ give each value of the state, when the view is drawn, the value its `initial` gives, read as an `Assign`'s source is, from the view's input or as a literal, and leave it unset where there is no `initial` or it reaches no value }}
+    }
+
+    state_kept: rule(parts.renderer) {
+      must {{ keep a view's state while the view is shown, across new views its `open` call yields with a state of the same name and type, and drop it once the view is closed }}
+      then {{ a facet that sends its view again doesn't undo what a person chose }}
+    }
+
+    state_address: rule(parts.renderer) {
+      should {{ keep the values of a view's state in the address it's opened at, as its [location text](#views.navigation.location_text) holds them, and start them from it when the address is opened again }}
+      then {{ a link to a page opens it on the same tab, with the same entry chosen }}
+    }
+  }
+
+  @display("Writing state")
+  writing: section {
+    writes: rule(parts.renderer) {
+      must {{ write a view's state as its elements say: a collection's `select` with the key of the entry a person chooses, or with `many` the keys of those chosen in the order the entries stand; a `tabs`' `state` with the `id` of the section chosen; an `input` and a form's entry with a `state` with the value as the person sets it; and each `Write` of an action or a form, in order, with the value its `from` gives, or unset without one }}
+    }
+
+    write_timing: rule(parts.renderer) {
+      must {{ make the `write` of an action without a `call` when it's pressed, and of an action or a form with one only once its call succeeds, with the result as the item at hand }}
+      then {{ a form that makes a thing chooses it in the list beside, and a button that only switches what's shown makes no call }}
+    }
+
+    write_types: rule(parts.renderer) {
+      if {{ a write, a `select`, a `tabs`' or an entry's `state` names a state the view doesn't declare, or one whose type isn't that of the value it writes after aliases and optionals, a `String` for a tabs', the key type of the things for a `select`, and a list for `many` }}
+      must {{ count the element as unresolved ([references](#views.model.references)) }}
+    }
+
+    redrawn_on_write: rule(parts.renderer) {
+      must {{ draw again, whenever a value of the state changes, every element that reads it: its conditions, and the calls whose input it sets, which it makes again with the new input }}
+      then {{ the record beside a list shows the entry chosen as soon as it's chosen }}
+    }
+
+    choice_follows_state: rule(parts.renderer) {
+      must {{ mark as chosen the entries of a collection with a `select`, the section of a `tabs` with a `state`, and the value of an `input`, that the state holds, whoever wrote it }}
+    }
+  }
+
+  @display("Conditions")
+  conditions: section {
+    | A condition tests values at hand: the view's state, its input, and the item at hand of
+    | the element it's on. It holds no expression: it compares a value with a literal, says
+    | whether a value is there, and joins those with `not`, `all` and `any`.
+
+    @display("Holds a value")
+    holds_value: term {{
+      A value that is present and is none of `false`, empty text, an empty list, an empty
+      set and an empty map.
+    }}
+
+    condition_values: rule(parts.renderer) {
+      must {{ read a condition as true where: for `holds`, its source reaches a value that [holds a value](#views.state.conditions.holds_value); for `compare`, its source reaches a value that equals, is less than or is greater than the literal, converted to the value's type as a `Literal` is, numbers by their value, text and enum values by their order of Unicode code points and of their sigils, and other values only for `equals`; for `not`, its condition is false; for `all`, each of its conditions is true, an empty list being true; and for `any`, one of them is, an empty list being false }}
+      example {{ `{"compare": {"source": {"state": {"name": "tab"}}, "value": {"text": "logs"}}}` is true while the tab `logs` is shown }}
+    }
+
+    condition_unresolved: rule(parts.renderer) {
+      if {{ a condition's source doesn't resolve, as a path into a type that doesn't lead through it, or its literal can't be converted to the type of the value it compares with }}
+      must {{ count the element it's on as unresolved }}
+    }
+
+    when_shown: rule(parts.renderer) {
+      must {{ draw an element only while its `when` is true, a form's entry only while its `when` is, and leave out the others, with every element they hold, making none of their calls }}
+      then {{ a record of the chosen entry is called only once an entry is chosen }}
+    }
+
+    enabled_commands: rule(parts.renderer) {
+      must {{ draw an action or a form whose `enabled` is false as a command that can't be pressed or sent, and make none of its calls }}
+    }
+  }
+
+  @display("Patches")
+  patches: section {
+    | An `open` call yields [`ViewUpdate`](#ViewUpdate)s: first a whole view, then whole views
+    | or patches. A patch names the elements it changes by their [id](#views.model.element_id):
+    | it inserts elements into the place an element holds them, replaces an element, removes
+    | one, or sets a value of the view's state. A facet that builds a page as it works, as an
+    | agent does, sends a view once and patches after it, and a renderer applies each without
+    | redrawing the rest.
+    |
+    | ```json
+    | {"patch": [
+    |   {"insert": {"into": "steps", "elements": [{"notice": {"id": "step-3", "tone": "info", "text": "Copying the files…"}}]}},
+    |   {"replace": {"metric": {"id": "done", "call": {"method": 2}, "path": [0], "of": [1]}}},
+    |   {"set": {"name": "step", "value": {"type": 3, "value": 3}}}
+    | ]}
+    | ```
+
+    view_first: rule(parts.node) {
+      must {{ yield a whole `view` as the first item of every `open` call it answers }}
+    }
+
+    patch_first: rule(parts.renderer) {
+      if {{ the first item of an `open` call is a `patch` }}
+      must {{ draw a note that the view can't be drawn, and draw nothing of it until a whole view comes }}
+    }
+
+    patch_order: rule(parts.renderer) {
+      must {{ apply the patches of a `patch` in order, each to the view as the patches before it left it, and draw the view once all of them are applied }}
+    }
+
+    patch_insert: rule(parts.renderer) {
+      must {{ add an `insert`'s elements, in their order, to the `body` of the stack, grid, card, section or pane, the `tabs` of the tabs or the `panes` of the split whose `id` its `into` names, or to the view's `body` without `into`, before the element its `before` names there, or after the last without `before` }}
+    }
+
+    patch_replace: rule(parts.renderer) {
+      must {{ put a `replace`'s element in place of the element of the view with its `id`, where it stands }}
+    }
+
+    patch_remove: rule(parts.renderer) {
+      must {{ take the element whose `id` a `remove` names out of the view, with every element it holds }}
+    }
+
+    patch_set: rule(parts.renderer) {
+      must {{ give the value of the state a `set` names the value it carries, read as a value of the state's type, or unset it where it carries none }}
+    }
+
+    patch_unresolved: rule(parts.renderer) {
+      if {{ a patch names an `id` no element of the view outside a [template](#views.model.template) has, an `into` that holds no such place, a `before` that stands elsewhere, a `replace` whose element has no `id`, or a state the view doesn't declare, or carries a value of another type than the state's }}
+      must {{ skip that patch and apply the others }}
+      then {{ a patch that comes after the element it named was removed changes nothing }}
+    }
+
+    patched_input_kept: rule(parts.renderer) {
+      must {{ keep what a person entered, chose, folded and scrolled in every element a patch leaves in place, and in an element a `replace` puts in place of one of the same variant, and make again only the calls of the elements a patch adds or replaces }}
+    }
+
+    patched_ids: rule(parts.owner) {
+      must {{ give every element a patch names, and every element a patch inserts that a later patch will name, an `id`, and keep each [element id](#views.model.element_id) of a view once in it after each patch }}
+    }
+
+    patch_or_view: rule(parts.node) {
+      may {{ send either a whole view or a patch for any change, as long as the view the patches leave is the one it means }}
+    }
+  }
+}

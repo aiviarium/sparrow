@@ -7,9 +7,11 @@
 // one test of the heron.path override.
 import { downloadAndUnzipVSCode, resolveCliArgsFromVSCodeExecutablePath, runTests } from "@vscode/test-electron";
 import { execFileSync } from "node:child_process";
-import { cpSync, mkdtempSync } from "node:fs";
+import { cpSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { workspaceOf } from "../../src/hub/windows";
+import { filesHub } from "../fileshub";
 
 function hasVale(): boolean {
   try {
@@ -17,6 +19,52 @@ function hasVale(): boolean {
     return true;
   } catch {
     return false;
+  }
+}
+
+/**
+ * A window that opens straight onto a facet's files, with nothing of the hub but the setting that names it: a hub of
+ * this process that keeps a project's files, and a VS Code of its own opened onto a workspace of the place or onto a folder.
+ */
+async function cold(root: string, kind: "workspace" | "folder", vscodeExecutablePath: string, launchArgs: string[]) {
+  let hub: Awaited<ReturnType<typeof filesHub>> | undefined;
+  hub = await filesHub(
+    "acme.projects.files",
+    { "/README.md": "# Alpha\n", "/src/main.go": "package main\n", "/src/util/x.go": "package util\n", "/docs/guide.md": "Guide\n" },
+    {
+      call: (r) => {
+        const o = JSON.parse(r.body || "{}") as { path: string; text: string };
+        if (r.path === "/e2e/put") hub!.served.files.put(o.path, o.text);
+        else if (r.path === "/e2e/delete") hub!.served.files.delete(o.path, true);
+        else return undefined;
+        return {};
+      },
+    },
+  );
+  const dir = mkdtempSync(join(tmpdir(), `heron-vscode-${kind}-`));
+  mkdirSync(join(dir, "user", "User"), { recursive: true });
+  writeFileSync(join(dir, "user", "User", "settings.json"), JSON.stringify({ "sparrow.hubs": [hub.url], "workbench.startupEditor": "none" }, null, 2));
+  const args = [...launchArgs, `--user-data-dir=${join(dir, "user")}`];
+  if (kind === "folder") args.push("--folder-uri", `sparrow://${new URL(hub.url).host}/acme.projects.files`);
+  else {
+    const place = {
+      hub: hub.url, at: "/acme.projects:main", title: "Alpha",
+      roots: [{ facet: "acme.projects.files", path: "/src", label: "Source" }, { facet: "acme.projects.files", path: "/docs", label: "Docs" }],
+    };
+    const file = join(dir, "Alpha.code-workspace");
+    writeFileSync(file, workspaceOf(place).content);
+    args.push(file);
+  }
+  try {
+    await runTests({
+      vscodeExecutablePath,
+      extensionDevelopmentPath: root,
+      extensionTestsPath: join(__dirname, "suite.js"),
+      extensionTestsEnv: { HERON_E2E: "1", SPARROW_E2E_COLD: kind, SPARROW_E2E_HUB: hub.url },
+      launchArgs: args,
+    });
+  } finally {
+    await hub.close();
   }
 }
 
@@ -38,6 +86,10 @@ async function main() {
     extensionTestsEnv: env,
     launchArgs: [tree, ...profile, "--disable-workspace-trust", "--skip-welcome", "--skip-release-notes", "--disable-gpu"],
   });
+  // The windows of a facet's files have the editor's extensions (the WASI host the manifest depends on) and a user's folder of their own.
+  const window = ["--extensions-dir", profile[3], "--disable-workspace-trust", "--skip-welcome", "--skip-release-notes", "--disable-gpu"];
+  await cold(root, "workspace", vscodeExecutablePath, window);
+  await cold(root, "folder", vscodeExecutablePath, window);
 }
 
 main().catch((e) => {

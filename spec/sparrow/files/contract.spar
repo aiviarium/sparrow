@@ -1,0 +1,106 @@
+// sparrow.files v1 (files/index.spar) as a contract, then the sparrow.interface
+// binding that gives every id. Its interface hash is the one the published test
+// vectors give.
+
+/// What a path names.
+FileType: enum {
+  /// Bytes.
+  file: Self
+  /// A folder of files and folders.
+  directory: Self
+}
+
+/// What a path names, and its size and times.
+FileStat: type {
+  type: FileType
+  /// Its length in bytes; 0 for a folder.
+  size: u64
+  /// When its content last changed.
+  modified: Timestamp
+  /// When it was made, where the facet knows.
+  created?: Timestamp
+  /// Whether the caller can't write it.
+  readonly?: Bool
+  /// Whether its path is a symbolic link to what it names.
+  link?: Bool
+  /// Its media type, where the facet knows.
+  media_type?: String
+}
+
+/// One entry of a folder.
+FileEntry: type {
+  /// Its name in the folder, with no `/`.
+  name: String
+  type: FileType
+  /// Its length in bytes, where the facet knows; 0 for a folder.
+  size?: u64
+  /// When its content last changed, where the facet knows.
+  modified?: Timestamp
+  link?: Bool
+}
+
+FileEntries = List(FileEntry)
+
+/// What changed at a path.
+ChangeKind: enum {
+  created: Self
+  changed: Self
+  deleted: Self
+}
+
+/// One change of a watched folder or file.
+FileChange: type {
+  kind: ChangeKind
+  /// The path that changed.
+  path: String
+}
+
+/// The files and folders a facet keeps, by their paths.
+sparrow_files: service {
+  /// What a path names.
+  stat(path: String): call(FileStat)
+
+  /// The entries of a folder, in ascending order of name.
+  list(path: String): call(FileEntries)
+
+  /// The bytes of a file, from `offset`, at most `length` of them.
+  read(path: String, offset?: u64, length?: u64): call(sparrow.ByteStream)
+
+  /// Writes a file whole: makes it where `create` is set and it isn't there,
+  /// and replaces it where `overwrite` is set and it is.
+  write(path: String, data: sparrow.ByteStream, create?: Bool, overwrite?: Bool): call(FileStat)
+
+  /// Makes a folder, in a folder that is there.
+  make_directory(path: String): call
+
+  /// Removes a file, or a folder, with what it holds where `recursive` is set.
+  delete(path: String, recursive?: Bool): call
+
+  /// Moves a file or a folder to another path, over what is there where
+  /// `overwrite` is set.
+  rename(from: String, to: String, overwrite?: Bool): call
+
+  /// Each change at a path, or under a folder where `recursive` is set, as
+  /// it happens.
+  watch(path: String, recursive?: Bool): call(Stream(FileChange))
+}
+
+files_v1: sparrow.interface("sparrow.files", version = "1.0.0", case = camel) {
+  service(sparrow_files, id = 0, name = "Files") {
+    stat           = method<idempotent>(0)
+    list           = method<idempotent>(1)
+    read           = method<idempotent>(2)
+    write          = method(3)
+    make_directory = method(4)
+    delete         = method(5)
+    rename         = method(6)
+    watch          = method(7)
+  }
+
+  FileType    = enum(64, sigils = [64, 65])
+  FileStat    = struct(65)
+  FileEntry   = struct(66)
+  FileEntries = alias(67)
+  ChangeKind  = enum(68, sigils = [66, 67, 68])
+  FileChange  = struct(69)
+}

@@ -1,18 +1,16 @@
 // Views across facets, and bytes, as messages (sparrow.views 2.3): a failing
 // call stays in its element, a reference opens the other facet's view, an
 // entry of a key asks the facet that keeps the keys once a person turns to it,
-// a download is saved, and the tree lists the facets of one interface together.
+// a download is saved, and the Facets node lists the facets of one interface together.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { planView, words, type ViewJson } from "../../../../../go/cmd/sparrow/shell/view.js";
 import { entryFields } from "../../src/hub/blocks";
-import { Hubs } from "../../src/hub/hub";
-import { itemOf } from "../../src/hub/items";
-import { Outline } from "../../src/hub/outline";
 import { fromWebview, type Block, type Page, type ToWebview } from "../../src/hub/protocol";
 import { Session } from "../../src/hub/session";
 import { fakeHub, withViews } from "../fakehub";
 import { fakeCalls, fakeHost, modelOf, settle, type Answer } from "../harness";
+import { child, treeOf } from "../navtree";
 
 const ref = (f: string, n: string) => ({ $ref: `#/components/schemas/${f}.${n}` });
 const struct = (type: number, props: Record<string, unknown>, required: string[]) => ({
@@ -72,10 +70,10 @@ async function open(view: ViewJson, answers: Record<string, Answer>) {
     { hub: "https://hub.example", facet: "acme.machine", host, delay: 0, main: async (f) => (mains.push(f), f === "acme.jobs" ? jobsMain : undefined) },
     (x) => sent.push(x), "Machine",
   );
-  session.show(calls, planView(m, m.facets["acme.machine"], view));
-  await settle();
+  session.update({ calls, view });
   await session.receive({ t: "ready" });
-  const page = (sent.shift() as { t: "page"; page: Page }).page;
+  await settle();
+  const page = sent.splice(0).filter((m) => m.t === "page").at(-1)!.page;
   return { session, calls, seen, sent, page, mains };
 }
 
@@ -119,7 +117,7 @@ test("an entry of a key inside a list asks with the steps to it, and is offered 
   await v.session.receive(fromWebview({ t: "lookup", id: form.id, entry: "members/*", text: "" })!);
   assert.deepEqual(v.sent.filter((x) => x.t === "options"), [{ t: "options", id: form.id, entry: "members/*", options: [{ title: "Backup", value: "j_1" }], search: false }]);
   // Options a view gives a list are chosen several at a time.
-  assert.deepEqual(entryFields(m, { entries: [{ ...(planView(m, m.facets["acme.machine"], { body: [{ form: { call: { method: 4 } } }] }).body[0] as any).entries[1] }], f: m.facets["acme.machine"] }, {}, { members: [{ title: "Backup", value: "j_1" }] })[0].spec,
+  assert.deepEqual(entryFields(m, m.facets["acme.machine"], [{ ...(planView(m, m.facets["acme.machine"], { body: [{ form: { call: { method: 4 } } }] }).body[0] as any).entries[1] }], {}, { members: [{ title: "Backup", value: "j_1" }] })[0].spec,
     { k: "choice", options: [{ title: "Backup", value: "j_1" }], many: true });
   v.session.dispose();
 });
@@ -133,57 +131,53 @@ test("a number is drawn with its unit, an optional field's too", async () => {
 
 test("a download whose result is a struct saves its file and shows the rest of the result", async () => {
   const v = await open({ body: [{ action: { call: { method: 5 } } }] }, { backup: () => ({ type: "application/zip", bytes: Uint8Array.of(1), rest: { name: "nightly" } }) });
-  const action = v.page.body[0] as Extract<Block, { t: "action" }>;
-  await v.session.receive({ t: "submit", id: action.id, entered: {} });
+  const action = v.page.body[0] as Extract<Block, { t: "command" }>;
+  await v.session.receive({ t: "run", id: action.cmd.id });
   await settle();
   assert.deepEqual(v.seen.saved, ["Backup.zip"]);
-  const last = v.sent.filter((x) => x.t === "block").at(-1) as { block: Extract<Block, { t: "action" }> };
-  assert.equal(last.block.out?.kind, "result");
-  assert.match(JSON.stringify(last.block.out), /nightly/);
+  assert.match(JSON.stringify(v.session.page.overlays), /nightly/);
   v.session.dispose();
 });
 
 test("a download is saved under the method's title and the extension of its media type", async () => {
   const v = await open({ body: [{ action: { call: { method: 3 } } }] }, { exportLogs: () => ({ type: "text/csv", bytes: new TextEncoder().encode("a,b\n") }) });
-  const action = v.page.body[0] as Extract<Block, { t: "action" }>;
-  await v.session.receive({ t: "submit", id: action.id, entered: {} });
+  const action = v.page.body[0] as Extract<Block, { t: "command" }>;
+  await v.session.receive({ t: "run", id: action.cmd.id });
   await settle();
   assert.deepEqual(v.seen.saved, ["Export logs.csv"]);
-  const last = v.sent.filter((x) => x.t === "block").at(-1) as { block: Extract<Block, { t: "action" }> };
-  assert.deepEqual(last.block.out, { kind: "done", text: "Saved Export logs.csv." });
+  assert.equal(v.seen.infos.length, 1);
   v.session.dispose();
 });
 
-test("the tree lists the facets of one interface under it, each by its title, and leaves the hub's views facet out", async () => {
+test("the Facets node lists the facets of one interface under it, each by its title, and leaves the hub's views facet out", async () => {
   const hub = await fakeHub({ openapi: withViews(doc) });
+  const t = treeOf([hub.url]);
   try {
-    const secrets = { get: async () => undefined, store: async () => undefined, delete: async () => undefined };
-    const outline = new Outline(new Hubs(secrets), () => undefined);
-    const [h] = await outline.roots([hub.url]);
-    const top = await outline.children(h);
-    assert.deepEqual(top.map((n) => [n.kind, itemOf(n).label]), [["iface", "acme.host"], ["facet", "Jobs"], ["facet", "Machine"]]);
-    assert.deepEqual((await outline.children(top[0])).map((n) => itemOf(n).label), ["east-2", "north-1"]);
-    outline.dispose();
+    const [h] = await t.roots();
+    const facets = await child(t, h, "Facets");
+    const top = await t.outline.children(facets);
+    assert.deepEqual(top.map((n) => [n.kind, t.item(n).label]), [["iface", "acme.host"], ["facet", "Jobs"], ["facet", "Machine"]]);
+    assert.deepEqual(await t.labels(top[0]), ["east-2", "north-1"]);
   } finally {
+    t.dispose();
     await hub.close();
   }
 });
 
-test("the tree names a group by the title its facets share, with their number beside it, and leaves out a facet a client works through", async () => {
+test("the Facets node names a group by the title its facets share, with their number beside it, and leaves out a facet a client works through", async () => {
   const tags = [
     { name: "n1/acme.host", "x-sparrow-title": "Host", "x-sparrow-interface": "acme.host" }, { name: "n2/acme.host", "x-sparrow-title": "Host", "x-sparrow-interface": "acme.host" },
     { name: "n3/acme.host", "x-sparrow-title": "n3/acme.host", "x-sparrow-interface": "acme.host" }, { name: "acme.pipe", "x-sparrow-title": "acme.pipe", "x-sparrow-unlisted": true },
     { name: "acme.jobs", "x-sparrow-title": "Jobs" },
   ];
   const hub = await fakeHub({ openapi: withViews({ ...doc, tags }) });
+  const t = treeOf([hub.url]);
   try {
-    const secrets = { get: async () => undefined, store: async () => undefined, delete: async () => undefined };
-    const outline = new Outline(new Hubs(secrets), () => undefined);
-    const [h] = await outline.roots([hub.url]);
-    const top = await outline.children(h);
-    assert.deepEqual(top.map((n) => [itemOf(n).label, itemOf(n).description]), [["Host", "3"], ["Jobs", undefined]]);
-    outline.dispose();
+    const [h] = await t.roots();
+    const top = await t.outline.children(await child(t, h, "Facets"));
+    assert.deepEqual(top.map((n) => [t.item(n).label, t.item(n).description]), [["Host", "3"], ["Jobs", undefined]]);
   } finally {
+    t.dispose();
     await hub.close();
   }
 });

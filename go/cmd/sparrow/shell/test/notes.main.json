@@ -19,7 +19,8 @@
                     ]
                   }
                 ]
-              }
+              },
+              "id": "archive-note"
             }
           },
           {
@@ -38,18 +39,22 @@
                     ]
                   }
                 ]
-              }
+              },
+              "id": "delete-note",
+              "menu": true
             }
           }
         ],
         "add": {
           "call": {
             "method": 2
-          }
+          },
+          "id": "create-note"
         },
         "call": {
           "method": 0
         },
+        "id": "list-notes",
         "open": {
           "input": {
             "set": [

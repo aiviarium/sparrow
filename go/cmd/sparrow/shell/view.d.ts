@@ -11,9 +11,16 @@ export type Schema = { [keyword: string]: any }
 export type Path = number[]
 export type Tone = 'neutral' | 'info' | 'positive' | 'caution' | 'critical'
 export type Effect = 'read' | 'create' | 'update' | 'delete' | 'run'
-export type Intent = 'normal' | 'primary' | 'destructive'
+/** How much a command weighs among those beside it. */
+export type Emphasis = 'primary' | 'secondary' | 'quiet' | 'danger'
+/** How a form, or a view a link opens, is presented. */
+export type Present = 'page' | 'inline' | 'dialog' | 'sheet'
+export type Width = 'narrow' | 'medium' | 'wide'
+export type Density = 'compact' | 'regular' | 'spacious'
+export type TextRole = 'heading' | 'subheading' | 'body' | 'caption' | 'quote'
+export type MediaSize = 'icon' | 'avatar' | 'small' | 'medium' | 'large' | 'banner'
 export type Role = 'id' | 'title' | 'subtitle' | 'summary' | 'body' | 'media_type' | 'status' | 'progress' | 'created' | 'updated' | 'time' | 'person' | 'image' | 'url' | 'tag' | 'parent' | 'facet'
-export type Control = 'text' | 'multiline' | 'markdown' | 'code' | 'secret' | 'choice' | 'toggle' | 'number' | 'date' | 'time' | 'date_time' | 'file' | 'hex'
+export type Control = 'text' | 'multiline' | 'markdown' | 'code' | 'secret' | 'choice' | 'toggle' | 'number' | 'date' | 'time' | 'date_time' | 'file' | 'hex' | 'slider'
 export type Layout = 'list' | 'table' | 'grid' | 'tree' | 'timeline' | 'board' | 'log'
 /** The kind of a type, as `kind` gives it. */
 export type Kind = 'unit' | 'bool' | 'number' | 'text' | 'bytes' | 'enum' | 'union' | 'struct' | 'list' | 'map' | 'dynamic' | 'any'
@@ -70,7 +77,8 @@ export interface Facet {
   /** The code assets of its manifest. */
   code: CodeEntry[]
   methods: { [id: number]: Method }
-  types: { [id: number]: { name: string; schema: Schema } }
+  /** `schema` is the type's own schema, `ref` a reference to it, as a view's elements and state name it. */
+  types: { [id: number]: { name: string; schema: Schema; ref: Schema } }
 }
 
 /** What the document says of the facets the caller sees. */
@@ -78,32 +86,65 @@ export interface Model {
   title?: string
   schemas: { [name: string]: Schema }
   facets: { [name: string]: Facet }
+  /** The titles of the views that navigation nodes open, `facet:view` (the main view's name empty), which a renderer fills as it reads them; `titleOf` of nav.js uses them. */
+  viewTitles?: Map<string, string | undefined>
 }
 
 // -- A view, in its JSON form.
 
 export interface CallJson { method: number; set?: AssignJson[] }
 export interface AssignJson { to: Path; from: SourceJson }
-export type SourceJson = { item: Path } | { input: Path } | { value: LiteralJson }
+export type SourceJson = { item: Path } | { input: Path } | { value: LiteralJson } | { state: { name: string; path?: Path } }
 export type LiteralJson = { bool: boolean } | { int: number } | { text: string }
+export type ConditionJson =
+  | { holds: SourceJson }
+  | { compare: { source: SourceJson; op?: 'equals' | 'less' | 'greater'; value: LiteralJson } }
+  | { not: ConditionJson }
+  | { all: ConditionJson[] }
+  | { any: ConditionJson[] }
+export interface WriteJson { state: string; from?: SourceJson }
+export interface StateJson { name: string; type: number; many?: boolean; initial?: SourceJson }
+/** What every element may say of itself. */
+export interface Common { id?: string; when?: ConditionJson }
 export interface DisplayJson { path?: Path; fields?: Path[]; latest?: boolean; each?: ElementJson[]; key?: Path; remove?: Path }
-export interface ShowJson { call?: CallJson; display?: DisplayJson }
-export interface FormFieldJson { path: Path; label?: string; help?: string; control?: Control; options?: CollectionJson }
-export interface ActionJson { call: CallJson; label?: string; icon?: string; intent?: Intent; confirm?: string; result?: DisplayJson; then?: ViewLinkJson }
-export interface FormJson extends ActionJson { fields?: FormFieldJson[]; load?: CallJson; initial?: AssignJson[] }
-export interface ViewLinkJson { view: string; label?: string; icon?: string; facet?: SourceJson; input?: { type?: number; set: AssignJson[] } }
-export interface SectionJson { title?: string; summary?: string; icon?: string; collapsed?: boolean; body: ElementJson[] }
-export interface ItemJson { title?: Path; subtitle?: Path; summary?: Path; status?: Path; time?: Path; person?: Path; image?: Path; badges?: Path[] }
-export interface CollectionJson {
-  call?: CallJson; path?: Path; key?: Path; remove?: Path; item?: ItemJson; columns?: Path[]; layout?: Layout; parent?: Path; group?: Path
-  open?: ViewLinkJson; actions?: ElementJson[]; add?: FormJson; query?: Path; filters?: FormFieldJson[]; page?: { token: Path; next: Path }; empty?: string
+export interface ShowJson extends Common { call?: CallJson; from?: SourceJson; display?: DisplayJson }
+export interface ChoiceJson { value: LiteralJson; label?: string; icon?: string }
+export interface FormFieldJson {
+  path: Path; label?: string; help?: string; control?: Control; options?: CollectionJson; choices?: ChoiceJson[]
+  state?: string; placeholder?: string; when?: ConditionJson
 }
-export interface RecordJson { call?: CallJson; path?: Path; item?: ItemJson; groups?: { title?: string; fields: Path[] }[]; actions?: ElementJson[] }
-export interface ContentJson { call?: CallJson; path?: Path; mediaType?: string; actions?: ElementJson[] }
-export interface MetricJson { call?: CallJson; path?: Path; label?: string; of?: Path }
-export interface NoticeJson { tone: Tone; title?: string; text: string }
+export interface ActionJson extends Common {
+  call?: CallJson; label?: string; icon?: string; emphasis?: Emphasis; menu?: boolean; enabled?: ConditionJson; confirm?: string
+  result?: DisplayJson; then?: ViewLinkJson; write?: WriteJson[]; undo?: CallJson
+}
+export interface StepJson { title?: string; summary?: string; fields: FormFieldJson[] }
+export interface FormJson extends Omit<ActionJson, 'call' | 'undo'> {
+  call: CallJson; fields?: FormFieldJson[]; load?: CallJson; initial?: AssignJson[]; present?: Present; steps?: StepJson[]; summary?: string; submit?: string
+}
+export interface ViewLinkJson extends Common {
+  view?: string; label?: string; icon?: string; facet?: SourceJson; input?: { type?: number; set: AssignJson[] }
+  emphasis?: Emphasis; menu?: boolean; present?: Present; url?: SourceJson
+}
+export interface SectionJson extends Common { title?: string; summary?: string; icon?: string; collapsed?: boolean; actions?: ElementJson[]; emphasis?: Emphasis; body: ElementJson[] }
+export interface ItemJson { title?: Path; subtitle?: Path; summary?: Path; status?: Path; time?: Path; person?: Path; image?: Path; badges?: Path[] }
+export interface SortJson { path: Path; label?: string; descending?: boolean }
+export interface CollectionJson extends Common {
+  call?: CallJson; path?: Path; key?: Path; remove?: Path; item?: ItemJson; columns?: Path[]; layout?: Layout; parent?: Path; group?: Path
+  open?: ViewLinkJson; actions?: ElementJson[]; commands?: ElementJson[]; bulk?: ElementJson[]; group_actions?: ElementJson[]; add?: FormJson
+  query?: Path; filters?: FormFieldJson[]; page?: { token: Path; next: Path }; empty?: string; select?: { state: string; many?: boolean }
+  each?: ElementJson[]; sort?: SortJson[]; search?: boolean; density?: Density
+}
+export interface RecordJson extends Common { call?: CallJson; path?: Path; item?: ItemJson; groups?: { title?: string; fields: Path[]; columns?: number }[]; actions?: ElementJson[] }
+export interface ContentJson extends Common { call?: CallJson; path?: Path; media_type?: string; actions?: ElementJson[] }
+export interface MetricJson extends Common { call?: CallJson; path?: Path; label?: string; of?: Path }
+export interface NoticeJson extends Common { tone: Tone; title?: string; text: string; actions?: ElementJson[] }
+export interface PaneJson extends Common { title?: string; width?: Width; body: ElementJson[] }
+export interface InputJson extends Common {
+  state: string; label?: string; help?: string; control?: Control; options?: CollectionJson; choices?: ChoiceJson[]; placeholder?: string
+  min?: LiteralJson; max?: LiteralJson; step?: LiteralJson
+}
 export type ElementJson =
-  | { text: string }
+  | { text: Common & { text: string; role?: TextRole } }
   | { show: ShowJson }
   | { form: FormJson }
   | { action: ActionJson }
@@ -114,23 +155,56 @@ export type ElementJson =
   | { content: ContentJson }
   | { metric: MetricJson }
   | { notice: NoticeJson }
-  | { tabs: { tabs: SectionJson[] } }
-export interface ViewJson { title?: string; summary?: string; icon?: string; input?: number; actions?: ElementJson[]; body: ElementJson[] }
+  | { tabs: Common & { tabs: SectionJson[]; state?: string } }
+  | { embed: Common & { web: string; height?: number; fallback?: ElementJson[] } }
+  | { stack: Common & { axis?: 'vertical' | 'horizontal'; wrap?: boolean; align?: 'start' | 'center' | 'end' | 'stretch'; justify?: 'start' | 'center' | 'end' | 'between'; density?: Density; body: ElementJson[] } }
+  | { grid: Common & { columns?: number; tile?: Width; density?: Density; body: ElementJson[] } }
+  | { card: Common & { title?: string; summary?: string; icon?: string; actions?: ElementJson[]; emphasis?: Emphasis; open?: ViewLinkJson; body: ElementJson[] } }
+  | { split: Common & { panes: PaneJson[] } }
+  | { divider: Common & { label?: string } }
+  | { input: InputJson }
+  | { media: Common & { url: SourceJson; media_type?: string; alt?: string; size?: MediaSize } }
+  | { icon: Common & { name: string; tone?: Tone; label?: string } }
+  | { menu: Common & { label: string; icon?: string; emphasis?: Emphasis; items: ElementJson[] } }
+export interface ViewJson {
+  title?: string; summary?: string; icon?: string; input?: number; state?: StateJson[]; actions?: ElementJson[]; body: ElementJson[]
+  width?: Width; fill?: boolean; rest?: string
+}
+export type PatchJson =
+  | { insert: { into?: string; before?: string; elements: ElementJson[] } }
+  | { replace: ElementJson }
+  | { remove: string }
+  | { set: { name: string; value?: { type: number; value: any } } }
+/** What an `open` call yields: a whole view, or changes to the one drawn. */
+export type ViewUpdateJson = { view: ViewJson } | { patch: PatchJson[] }
+
+// -- State: the values a view's elements read and write.
+
+/** One value of a view's state, with its type; `many` for a list of them. */
+export interface StateValue { schema: Schema; many: boolean; value?: any }
+/** The state of a view, by name. */
+export interface State { [name: string]: StateValue }
 
 // -- Nodes: what to draw.
 
-/** What is at hand for the elements of a view: the item an entry or a record is for, and the view's input. */
-export interface At { item?: Typed; input?: Typed }
+/** What is at hand for the elements of a view: the item an entry or a record is for, the view's input and its state. */
+export interface At { item?: Typed; input?: Typed; state?: State; ids?: Set<string>; purpose?: object }
+
+/** What every node says of itself, once planned: its `slot` among its siblings, by which the next plan's node of it is found, and its `sig`, which changes with the node apart from the elements it holds. */
+export interface Planned { slot: string; sig: string; /** The element's `id`, where it has one that is valid and no other element's. */ id?: string }
 
 /** An element that doesn't resolve, in its place. */
 export interface NoteNode { t: 'note'; text: string }
-export interface TextNode { t: 'text'; text: string }
-export interface NoticeNode { t: 'notice'; tone: Tone; title?: string; text: string }
-export interface SectionNode { t: 'section'; title?: string; summary?: string; icon?: string; collapsed: boolean; body: Node[] }
-export interface TabsNode { t: 'tabs'; tabs: SectionNode[] }
-/** A way to another view, of the same facet or of `facet`, a listed name; `input` is what the view takes, typed by it where it has no `type`. */
-export interface LinkNode { t: 'link'; facet?: string; view: string; label: string; icon?: string; input?: { type?: number; schema?: Schema; value: any } }
-/** Where the things an entry of a key chooses among are: a facet, and the view a reference names or the alias that keys the things. */
+export interface TextNode { t: 'text'; text: string; role: TextRole }
+export interface NoticeNode { t: 'notice'; tone: Tone; title?: string; text: string; actions: Node[] }
+export interface SectionNode { t: 'section'; title?: string; summary?: string; icon?: string; collapsed: boolean; emphasis?: Emphasis; actions: Node[]; body: Node[] }
+/** Sections of which one is shown at a time; `state` is the text of the view's state that holds which, where there is one. */
+export interface TabsNode { t: 'tabs'; state?: { name: string; value?: string }; tabs: SectionNode[] }
+/** A way to another view, of the same facet or of `facet`, a listed name, or to a web address (`url`); `input` is what the view takes, typed by it where it has no `type`. */
+export interface LinkNode {
+  t: 'link'; facet?: string; view: string; label: string; icon?: string; emphasis: Emphasis; menu: boolean; present: Present; url?: string
+  input?: { type?: number; schema?: Schema; value: any }
+}
 /** One place an entry of a key finds things: a facet's view of a reference, with the prefix of its keys and the facet's title where there are several, or the facet's own things of a key alias. */
 export interface LookupTarget { facet: string; view?: string; alias?: number; prefix?: string; title?: string }
 /** Where an entry of a key finds the things it chooses among (key_options). */
@@ -139,6 +213,21 @@ export interface Lookup { targets: LookupTarget[] }
 export interface Ref { facet: string; view: string; prefix?: string }
 /** A value as it is: of a call, or of the item at hand (`value`, with no `me`). */
 export interface ShowNode { t: 'show'; me?: Method; input?: any; value?: any; schema: Schema; display?: DisplayJson; f: Facet; at: At }
+export interface DividerNode { t: 'divider'; label?: string }
+export interface IconNode { t: 'icon'; name: string; tone?: Tone; label?: string }
+export interface StackNode { t: 'stack'; axis: 'vertical' | 'horizontal'; wrap: boolean; align?: string; justify?: string; density: Density; body: Node[] }
+export interface GridNode { t: 'grid'; columns?: number; tile: Width; density: Density; body: Node[] }
+export interface CardNode { t: 'card'; title?: string; summary?: string; icon?: string; emphasis?: Emphasis; open?: LinkNode | NoteNode | TextNode; actions: Node[]; body: Node[] }
+export interface PaneNode { t: 'pane'; title?: string; width?: Width; body: Node[] }
+export interface SplitNode { t: 'split'; panes: PaneNode[] }
+export interface MenuNode { t: 'menu'; label: string; icon?: string; emphasis: Emphasis; items: Node[] }
+/** An image, a video or a sound; `url` is none where it isn't an `https` or a `data` URL (draw its `alt`). */
+export interface MediaNode { t: 'media'; url?: string; kind: 'image' | 'video' | 'audio'; alt: string; size: MediaSize }
+/** One value of the view's state a person sets. */
+export interface InputNode {
+  t: 'input'; f: Facet; at: At; name: string; schema: Schema; value?: any; label?: string; help?: string; placeholder?: string
+  control?: Control; options?: CollectionNode | NoteNode; choices?: { value: any; label: string; icon?: string }[]; min?: any; max?: any; step?: any
+}
 
 /** One entry of a form, for a field of the call's input. */
 export interface FormEntry {
@@ -149,33 +238,54 @@ export interface FormEntry {
   required: boolean
   label: string
   help?: string
+  placeholder?: string
   /** How it asks; none for a struct, a union, a list or a map, which are drawn entry by entry. */
   control?: Control
   /** The things to choose from, where the view names them. */
   options?: CollectionNode | NoteNode
+  /** The values to choose from. */
+  choices?: { value: any; label: string; icon?: string }[]
+  /** The name of the value of the view's state it starts from and writes, and the value now. */
+  state?: string
+  stateValue?: any
   /** Where the things to choose from are, read when the person turns to the entry, for a key with no `options`. */
   lookup?: Lookup
   /** A required filter, asked in a form at the head of its collection. */
   head?: boolean
+  /** The index of its step, for a form with steps. */
+  step?: number
 }
 
-/** A form or an action: a button that makes `me`'s call. */
-export interface FormNode {
+/** A form or an action: a button that makes `me`'s call, where it has one. */
+export interface FormNode extends Planned {
   t: 'form' | 'action'
-  me: Method
+  me?: Method
   f: Facet
   at: At
   label: string
   icon?: string
-  /** Its intent, or else `destructive` for an effect of `delete`. */
-  intent: Intent
-  /** The question to answer first: the view's, or else one for a destructive command. */
+  /** Its emphasis, or else `danger` for an effect of `delete`. */
+  emphasis: Emphasis
+  /** In its place's menu of more commands. */
+  menu: boolean
+  /** Whether it can be pressed or sent. */
+  enabled: boolean
+  /** The question to answer first: the view's, or else one for a danger command with nothing to undo it. */
   confirm?: string
   result?: DisplayJson
   then?: ViewLinkJson
+  /** The writes to the view's state, made once the call succeeds, or at once with no call. */
+  write: WriteJson[]
+  /** The call that undoes it, resolved with what is at hand. */
+  undo?: { me: Method; input?: any }
   /** The input the view's `set` fills; the entries come on top. */
   base?: any
   entries: FormEntry[]
+  /** Forms only: how it is presented, its summary at the head and the text of the button that makes the call. */
+  present?: Present
+  summary?: string
+  submit?: string
+  steps?: { title?: string; summary?: string; entries: FormEntry[] }[]
   /** One entry for the whole input. */
   whole?: boolean
   /** The call made when the form is drawn, whose result `startValues` reads. */
@@ -210,11 +320,27 @@ export interface CollectionNode extends Source {
   columns: Column[]
   layout: Layout
   parent?: Path
+  /** The part of a thing that says its group: set, or for a board its status. */
   group?: Path
   /** For a board: its lanes in the order of the group's enum. */
   lanes?: (Badge & { value: string })[]
   open?: ViewLinkJson
+  /** The commands on each entry and the elements drawn for each, templates: planned for a thing by `entryOf` and `eachOf`. */
   actions: ElementJson[]
+  each?: ElementJson[]
+  density: Density
+  /** What a person chooses writes: the state, whether several, and its value now. */
+  select?: { state: string; many: boolean; value?: any }
+  /** A search box narrows the entries by their titles. */
+  search: boolean
+  /** What the box of a query says in it: the description of the field it fills. */
+  hint?: string
+  sorts: { path: Path; descending: boolean; label: string }[]
+  /** The commands on the collection as a whole, as nodes. */
+  commands: Node[]
+  /** The commands on chosen entries and on each group, templates: planned by `bulkOf` and `groupCommands`. */
+  bulk: ElementJson[]
+  groupActions: ElementJson[]
   add?: Node
   /** The part of the call's input a search box fills. */
   query?: Path
@@ -231,8 +357,10 @@ export interface RecordNode extends Source {
   path: Path
   thing: Schema
   item: ItemPaths
-  groups?: { title?: string; fields: Path[] }[]
+  groups?: { title?: string; fields: Path[]; columns?: number }[]
   actions: ElementJson[]
+  /** Where a card without a title is headed by this record: the card's icon, link and commands, to draw in the heading. */
+  lead?: { icon?: string; open?: LinkNode | NoteNode | TextNode; actions: Node[] }
 }
 
 export interface ContentNode extends Source {
@@ -261,9 +389,11 @@ export interface MetricNode extends Source {
   of?: Path
 }
 
-export type Node =
+export type Node = (
   | NoteNode | TextNode | NoticeNode | SectionNode | TabsNode | LinkNode | ShowNode | FormNode
-  | CollectionNode | RecordNode | ContentNode | MetricNode | EmbedNode
+  | CollectionNode | RecordNode | ContentNode | MetricNode | EmbedNode | DividerNode | IconNode | StackNode | GridNode
+  | CardNode | PaneNode | SplitNode | MenuNode | MediaNode | InputNode
+) & Partial<Planned>
 
 /** A code asset of a facet, as the tag's `x-sparrow-code` lists it (sparrow.views.code). */
 export interface CodeEntry {
@@ -288,8 +418,8 @@ export interface EmbedNode {
   fallback: Node[]
 }
 
-/** A view as what to draw. */
-export interface ViewNode { title: string; summary?: string; icon?: string; actions: Node[]; body: Node[] }
+/** A view as what to draw, with its state. */
+export interface ViewNode { title: string; summary?: string; icon?: string; width?: Width; fill: boolean; state: State; actions: Node[]; body: Node[] }
 
 // -- What a node reads from a value.
 
@@ -338,7 +468,10 @@ export type RecordField = { path: Path; label: string; schema: Schema; value: an
 /** A record read from a value. */
 export interface RecordView {
   thing: Typed
+  lead?: { icon?: string; open?: LinkNode | NoteNode | TextNode; actions: Node[] }
   heading: { title?: string; subtitle?: string; status?: Badge; time?: string; person?: string; image?: string; badges?: Badge[] }
+  /** The numbers it has no role for, to draw large. */
+  tiles: { path: Path; label: string; text: string; tone?: Tone }[]
   groups: { title?: string; fields: RecordField[] }[]
   actions: Node[]
 }
@@ -398,16 +531,14 @@ export function callName(me: Method): string
 export function listed(m: Pick<Model, 'facets'>): Facet[]
 /** The interfaces two or more listed facets implement, other than Sparrow's own, with those facets' names. */
 export function interfaces(m: Pick<Model, 'facets'>): Map<string, string[]>
-/** The facets to list for a filter, in groups: by interface where several implement one, else by the dotted prefix of their names. */
+/** What the group of an interface is named: the title every one of its facets that has one shares, or else the interface's name. */
 export function ifaceTitle(m: Pick<Model, 'facets'>, iface: string, names: string[]): string
 
-export function groups(m: Pick<Model, 'facets'>, filter?: string): ({ prefix: string; iface?: undefined; names: string[] } | { iface: string; title: string; count: number; prefix?: undefined; names: string[] })[]
-/** What the fragment of an address names: the facet, the view, the view's input and whether the explorer is open. */
-export function routeOf(hash: string): { facet: string; view: string; api: boolean; input?: { type?: number; value: any } }
-/** The fragment that names a route; routeOf reads it back. */
-export function hashOf(route: { facet?: string; view?: string; input?: { type?: number; value: any }; api?: boolean }): string
 /** The explorer of a facet, a view with a section for each method. */
 export function explorer(m: Model, f: Facet): ViewJson
+
+/** The schema of a type of a facet by its TypeId, a built-in one or a named one; none where the facet has no such type. */
+export function typeById(f: Facet | undefined, id: number): Schema | undefined
 
 /** The type a schema stands for, its aliases and optional passed through. */
 export function shape(m: Model, s: Schema): Schema
@@ -466,14 +597,36 @@ export function bodyOf(mediaType: string, v: string, bytes?: boolean): Body
 /** A text of CommonMark as blocks of plain data, with no raw HTML and only safe links. */
 export function markdown(text: string): MdBlock[]
 
-/** The commands of an element: its action, form and link elements as nodes, with `at` at hand. */
+/** The commands of an element: its action, form, link and menu elements as nodes, with `at` at hand. */
 export function commands(m: Model, f: Facet, elements?: ElementJson[], at?: At): Node[]
 /** The elements of a view as nodes, notes where one doesn't resolve. */
 export function plan(m: Model, f: Facet, elements: ElementJson[], at?: At): Node[]
-/** A view as what to draw, for the input a link built. */
-export function planView(m: Model, f: Facet, v: ViewJson, input?: (Typed & { type: number }) | { type?: undefined; value: any }): ViewNode
+/** A view as what to draw, for the input a link built, with `state` where it is kept from a view before (else the state it starts with) and `item` at hand where it is built from a node. */
+export function planView(m: Model, f: Facet, v: ViewJson, input?: (Typed & { type: number }) | { type?: undefined; value: any }, state?: State, item?: Typed): ViewNode
+
+// -- State and conditions.
+
+/** The state a view declares, each value from its `initial`; or the problem. */
+export function initialState(m: Model, f: Facet, v: ViewJson, input?: Typed): { state: State; error?: undefined } | { error: string; state?: undefined }
+/** The state of a new view, the values of the old one kept for each name and type the new one declares too. */
+export function carryState(m: Model, old: State | undefined, next: State): State
+/** The state with one value written. */
+export function writeState(state: State, name: string, value: any): State
+/** The state after the writes of an action or a form, in order, with `at` at hand; or the problem. */
+export function applyWrites(m: Model, state: State, writes?: WriteJson[], at?: At): { state: State; error?: undefined } | { error: string; state?: undefined }
+/** Whether a value holds something: it is there, and is none of `false`, empty text or an empty list, set or map. */
+export function holds(m: Model, s: Schema, v: any): boolean
+/** Whether a condition is true of the values at hand; throws where it doesn't resolve. */
+export function test(m: Model, cond: ConditionJson, at?: At): boolean
+/** A literal as a value of the type it sets; none where it doesn't read as one. */
+export function literal(m: Model, s: Schema, lit: LiteralJson): { v: any } | undefined
+/** A view with the patches of a `patch` applied in order, with the `sets` they make of its state and how many `skipped` for naming what the view doesn't have. */
+export function patchView(view: ViewJson, patches: PatchJson[]): { view: ViewJson; sets: { name: string; value?: any }[]; skipped: number }
+
 /** The control an entry asks with, by its type and description. */
 export function controlOf(m: Model, s: Schema): Control | undefined
+/** Whether an optional entry of a type is left unset by leaving it empty, with no switch of its own. */
+export function emptyIsAbsent(m: Model, s: Schema): boolean
 /** Where an entry of a type finds the things it chooses among, where the type is a key. */
 export function lookupOf(m: Model, f: Facet, s: Schema): Lookup | undefined
 /** The collection of a facet's main view whose things a target of an entry's lookup offers; none where there is none, or its call needs a filter. */
@@ -509,6 +662,26 @@ export function nest(entries: Entry[]): { entry: Entry; children: ReturnType<typ
 export function lanes(node: CollectionNode, entries: Entry[]): (Partial<Badge> & { value?: any; entries: Entry[] })[]
 /** Entries along their time, those without one last. */
 export function along(entries: Entry[]): Entry[]
+/** The type of the things a collection draws of a value of a type: the items of the list its path reaches, or what it reaches. */
+export function thingType(m: Model, schema: Schema, path?: Path): Schema | undefined
+/** The elements a collection with `each` draws for an entry, in place of the entry. */
+export function eachOf(m: Model, node: CollectionNode, entry: Entry): Node[]
+/** The entries whose titles hold the text, without case. */
+export function searchEntries(entries: Entry[], text: string): Entry[]
+/** The entries in the order of one of the collection's sorts, by its index; as they came without one; turned about where `turned`. */
+export function sortEntries(m: Model, node: CollectionNode, entries: Entry[], sort?: number, turned?: boolean): Entry[]
+/** The way a collection's sort runs, by its index and whether it is turned about. */
+export function sortWay(node: CollectionNode, sort: number | undefined, turned?: boolean): 'ascending' | 'descending'
+/** Entries under a heading for each value of the collection's group. */
+export function groupEntries(node: CollectionNode, entries: Entry[]): (Partial<Badge> & { value?: any; entries: Entry[] })[]
+/** The commands of one group of a collection, the group's value the item at hand. */
+export function groupCommands(m: Model, node: CollectionNode, value: any): Node[]
+/** The bulk commands for the entries chosen: each planned for the first, with `each` the nodes for every one, which one press makes the calls of. */
+export function bulkOf(m: Model, node: CollectionNode, chosen: Entry[]): (Node & { each: Node[] })[]
+/** The state a choice in a collection with `select` writes: the key of the entry chosen, or with `many` the keys of those chosen. */
+export function choose(node: CollectionNode, entries: Entry[], chosen: Entry[]): any
+/** Whether an entry is chosen by what the collection's state holds. */
+export function isChosen(node: CollectionNode, entry: Entry, value?: any): boolean
 /** A record read from a result, or from the node's own value; none where the thing is absent. */
 export function recordOf(m: Model, node: RecordNode, value?: any): RecordView | undefined
 /** A content's body from a result, or an item of a stream; none where it is absent. */
@@ -518,8 +691,8 @@ export function metricOf(m: Model, node: MetricNode, value?: any): MetricValue |
 
 /** What a value breaks of the constraints of its type, with the titles on the way to it. */
 export function check(m: Model, s: Schema, v: any, at?: string[], required?: boolean): { at: string[]; msg: string }[]
-/** What the values entered in a form break. */
-export function checkForm(m: Model, node: FormNode, entered: { [name: string]: any }): { at: string[]; msg: string }[]
+/** What the values entered in a form break, those of one step where it is given. */
+export function checkForm(m: Model, node: FormNode, entered: { [name: string]: any }, step?: number): { at: string[]; msg: string }[]
 /** A value drawn by its type. */
 export function draw(m: Model, f: Facet, s: Schema | undefined, v: any): Tree
 /** What a display makes of one result, or of one item of a stream: a block for each item. */
@@ -544,6 +717,8 @@ export function problem(m: Model, f: Facet | undefined, p: { code?: string; stat
 }
 /** Where a facet's views are opened: the open method, the `facet` it is given, and the hub's own where the facet's fall back to it. */
 export function viewsRoute(m: Model, listed: string): { me?: Method; own?: boolean; facet?: string; fallback?: { me?: Method; facet: string } }
+/** The method that gives the hub's navigation: the views facet's `navigation`. */
+export function navigationRoute(m: Model): Method | undefined
 /** The body of an `open` call for a view; its input goes to a facet's own views alone. */
 export function openBody(route: { facet?: string; own?: boolean }, view: string, input?: { type?: number; value: any }): { facet?: string; view: string; input?: { type?: number; value: any } }
 

@@ -29,6 +29,7 @@ const (
 	AnnotationMediaType   = "sparrow.media_type"
 	AnnotationEffect      = "sparrow.effect"
 	AnnotationRef         = "sparrow.ref"
+	AnnotationCategory    = "sparrow.category"
 )
 
 // NameInWords splits a name into words (sparrow.views.descriptions.name_in_words):
@@ -84,8 +85,11 @@ func Title(ann schema.Annotations, name string) string {
 // Doc is the CommonMark description of a definition, or "".
 func Doc(ann schema.Annotations) string { return textOf(ann, AnnotationDoc) }
 
-// Icon is the name of a Lucide icon, or "".
-func Icon(ann schema.Annotations) string { return textOf(ann, AnnotationIcon) }
+// IconName is the name of a Lucide icon, or "".
+func IconName(ann schema.Annotations) string { return textOf(ann, AnnotationIcon) }
+
+// Category is the category a facet is grouped in, or "".
+func Category(ann schema.Annotations) string { return textOf(ann, AnnotationCategory) }
 
 // Unit is the UCUM unit of a number, or "".
 func Unit(ann schema.Annotations) string { return textOf(ann, AnnotationUnit) }

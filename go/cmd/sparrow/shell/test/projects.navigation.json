@@ -1,0 +1,267 @@
+{
+  "nodes": [
+    {
+      "collection": {
+        "call": {
+          "method": 0,
+          "set": [
+            {
+              "from": {
+                "item": []
+              },
+              "to": [
+                0
+              ]
+            }
+          ]
+        },
+        "item": {
+          "status": [
+            3
+          ],
+          "time": [
+            4
+          ],
+          "title": [
+            2
+          ]
+        },
+        "layout": "timeline",
+        "open": {
+          "input": {
+            "set": [
+              {
+                "from": {
+                  "item": [
+                    0
+                  ]
+                },
+                "to": []
+              }
+            ],
+            "type": 65
+          },
+          "view": "build"
+        },
+        "page": {
+          "next": [
+            1
+          ],
+          "token": [
+            3
+          ]
+        },
+        "path": [
+          0
+        ]
+      },
+      "facet": "acme.builds",
+      "for": {
+        "facet": "acme.projects",
+        "kind": "project"
+      },
+      "icon": "hammer",
+      "id": "project-builds",
+      "keywords": [
+        "ci",
+        "pipeline"
+      ],
+      "kind": "collection",
+      "purpose": "operate",
+      "title": "Builds"
+    },
+    {
+      "facet": "acme.builds",
+      "for": {
+        "facet": "acme.projects",
+        "kind": "project"
+      },
+      "icon": "workflow",
+      "id": "pipeline",
+      "kind": "page",
+      "open": {
+        "input": {
+          "set": [
+            {
+              "from": {
+                "item": []
+              },
+              "to": []
+            }
+          ],
+          "type": 64
+        },
+        "view": "pipeline"
+      },
+      "opens": "keep",
+      "purpose": "operate"
+    },
+    {
+      "facet": "acme.projects",
+      "icon": "layout-dashboard",
+      "id": "home",
+      "keywords": [
+        "dashboard",
+        "summary"
+      ],
+      "kind": "page",
+      "open": {
+        "view": "overview"
+      },
+      "purpose": "home",
+      "title": "Overview"
+    },
+    {
+      "collection": {
+        "call": {
+          "method": 0
+        },
+        "item": {
+          "image": [
+            3
+          ],
+          "status": [
+            4
+          ],
+          "subtitle": [
+            2
+          ],
+          "title": [
+            1
+          ]
+        },
+        "layout": "grid",
+        "open": {
+          "input": {
+            "set": [
+              {
+                "from": {
+                  "item": [
+                    0
+                  ]
+                },
+                "to": []
+              }
+            ],
+            "type": 64
+          },
+          "view": "project"
+        },
+        "query": [
+          0
+        ],
+        "search": true
+      },
+      "facet": "acme.projects",
+      "icon": "folder-kanban",
+      "id": "projects",
+      "keywords": [
+        "repositories"
+      ],
+      "kind": "collection",
+      "purpose": "browse",
+      "summary": "Every project, by name."
+    },
+    {
+      "badge": {
+        "call": {
+          "method": 14,
+          "set": [
+            {
+              "from": {
+                "item": []
+              },
+              "to": [
+                0
+              ]
+            }
+          ]
+        }
+      },
+      "facet": "acme.projects",
+      "for": {
+        "kind": "project"
+      },
+      "icon": "kanban",
+      "id": "board",
+      "kind": "page",
+      "open": {
+        "input": {
+          "set": [
+            {
+              "from": {
+                "item": []
+              },
+              "to": []
+            }
+          ],
+          "type": 64
+        },
+        "view": "board"
+      },
+      "opens": "keep",
+      "purpose": "browse",
+      "title": "Board"
+    },
+    {
+      "facet": "acme.projects",
+      "for": {
+        "kind": "project"
+      },
+      "icon": "settings",
+      "id": "settings",
+      "kind": "page",
+      "open": {
+        "input": {
+          "set": [
+            {
+              "from": {
+                "item": []
+              },
+              "to": []
+            }
+          ],
+          "type": 64
+        },
+        "view": "settings"
+      },
+      "order": 10,
+      "purpose": "configure"
+    },
+    {
+      "facet": "acme.projects",
+      "files": [
+        {
+          "facet": {
+            "value": {
+              "text": "acme.files"
+            }
+          },
+          "label": "Shared"
+        },
+        {
+          "facet": {
+            "value": {
+              "text": "acme.files"
+            }
+          },
+          "label": "Templates",
+          "path": {
+            "value": {
+              "text": "/templates"
+            }
+          }
+        }
+      ],
+      "group": "Files",
+      "icon": "folder-tree",
+      "id": "workspace",
+      "kind": "page",
+      "open": {
+        "view": "workspace"
+      },
+      "opens": "split",
+      "purpose": "browse"
+    }
+  ]
+}

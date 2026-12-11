@@ -61,6 +61,11 @@ sparrow: package(version = "3.0", requires = ["std/types@3", "std/apis@3"]) {
   /// against the facet it's written in.
   View: type
 
+  /// A node of the `sparrow.views` navigation, written as a map: its
+  /// `kind`, `title`, where it stands with `in` or `for`, and the view,
+  /// collection or call it holds, named as a view names them.
+  NavNode: type
+
   /// A Sparrow facet that overrides the default facet of the services it
   /// names: its name, its version, `1.0.0` where it's left out,
   /// the case its names are written in, and the interface it implements,
@@ -83,6 +88,7 @@ sparrow: package(version = "3.0", requires = ["std/types@3", "std/apis@3"]) {
     accept(kind = method_annotation)
     accept(kind = view)
     accept(kind = views_from)
+    accept(kind = nav)
     accept(binding = types.type, kind = struct)
     accept(binding = types.error, kind = struct)
     accept(binding = types.union, kind = union)
@@ -205,6 +211,10 @@ sparrow: package(version = "3.0", requires = ["std/types@3", "std/apis@3"]) {
   /// The facet of the same node that builds the views of this one, written
   /// as its `sparrow.views` annotation.
   views_from(name: String): kind
+
+  /// A node of the facet's navigation by its id, written with the others, in
+  /// the order written, in its `sparrow.navigation` annotation.
+  nav(id: String, value: NavNode): kind
 
   /// A key of the annotations of the facet, or of the entry whose body
   /// holds it.

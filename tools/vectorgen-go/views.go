@@ -4,6 +4,9 @@ import (
 	"encoding/json"
 	"fmt"
 	"reflect"
+	"strings"
+
+	"github.com/fxamacker/cbor/v2"
 
 	"github.com/aiviarium/sparrow/go/schema"
 	"github.com/aiviarium/sparrow/go/value"
@@ -13,43 +16,86 @@ import (
 // facet, the main views derived from facets (views.derived.cases) and the
 // description annotations. A view is tested as a value: a facet in, a view out.
 
-// The types of sparrow.views 2, by their IDs (the order of the interface's
+// The types of sparrow.views 3, by their IDs (the order of the interface's
 // types is the order of their IDs).
 const (
-	vView       = 64
-	vElement    = 65
-	vCall       = 66
-	vAssign     = 67
-	vPath       = 68
-	vSource     = 69
-	vLiteral    = 70
-	vShow       = 71
-	vDisplay    = 72
-	vForm       = 73
-	vViewLink   = 74
-	vSection    = 75
-	vViewInput  = 76
-	vOpenView   = 77
-	vAction     = 78
-	vIntent     = 79
-	vFormField  = 80
-	vControl    = 81
-	vTabs       = 82
-	vLayout     = 83
-	vCollection = 84
-	vItem       = 85
-	vPaging     = 86
-	vRecord     = 87
-	vFieldGroup = 88
-	vContent    = 89
-	vMetric     = 90
-	vTone       = 91
-	vNotice     = 92
-	vEmbed      = 93
+	vView = 64 + iota
+	vState
+	vElement
+	vCondition
+	vComparison
+	vCompareOp
+	vTextType
+	vTextRole
+	vCall
+	vAssign
+	vPath
+	vSource
+	vStateRef
+	vLiteral
+	vWrite
+	vShow
+	vDisplay
+	vEmphasis
+	vPresent
+	vAction
+	vForm
+	vStep
+	vFormField
+	vChoice
+	vControl
+	vViewLink
+	vViewInput
+	vSection
+	vEmbed
+	vTabs
+	vAxis
+	vAlign
+	vJustify
+	vDensity
+	vWidth
+	vStack
+	vGrid
+	vCard
+	vSplit
+	vPane
+	vDivider
+	vInput
+	vMedia
+	vMediaSize
+	vIcon
+	vMenu
+	vLayout
+	vCollection
+	vSelection
+	vSort
+	vItem
+	vPaging
+	vRecord
+	vFieldGroup
+	vContent
+	vMetric
+	vTone
+	vNotice
+	vViewUpdate
+	vPatch
+	vInsert
+	vSetState
+	vOpenView
+	vOpenNavigation
+	vNavigation
+	vNavNode
+	vNodeKind
+	vPurpose
+	vOpenMode
+	vNodeRef
+	vThingKind
+	vBadge
+	vFileRoot
 )
 
 // viewsIface is the interface document the library generates from the
-// spec's contract: 29 types and the sigils of its four enums.
+// spec's contract: 73 types and the sigils of its enums.
 func viewsIface() []any {
 	opt := ffOptional
 	types := list(
@@ -58,12 +104,21 @@ func viewsIface() []any {
 			field(1, "summary", tString, opt, nil),
 			field(2, "icon", tString, opt, nil),
 			field(3, "input", tUint, opt, nil),
-			field(4, "actions", tList(vElement), opt, nil),
-			field(5, "body", tList(vElement), 0, nil),
-			field(6, "rest", tString, opt, nil),
+			field(4, "state", tList(vState), opt, nil),
+			field(5, "actions", tList(vElement), opt, nil),
+			field(6, "body", tList(vElement), 0, nil),
+			field(7, "width", vWidth, opt, nil),
+			field(8, "fill", tBool, opt, nil),
+			field(9, "rest", tString, opt, nil),
+		), 0, nil),
+		structDef(vState, "State", list(
+			field(0, "name", tString, 0, nil),
+			field(1, "type", tUint, 0, nil),
+			field(2, "many", tBool, opt, nil),
+			field(3, "initial", vSource, opt, nil),
 		), 0, nil),
 		unionDef(vElement, "Element", list(
-			variant(0, "text", tString, 0, nil),
+			variant(0, "text", vTextType, 0, nil),
 			variant(1, "show", vShow, 0, nil),
 			variant(2, "form", vForm, 0, nil),
 			variant(3, "action", vAction, 0, nil),
@@ -76,7 +131,36 @@ func viewsIface() []any {
 			variant(10, "notice", vNotice, 0, nil),
 			variant(11, "tabs", vTabs, 0, nil),
 			variant(12, "embed", vEmbed, 0, nil),
+			variant(13, "stack", vStack, 0, nil),
+			variant(14, "grid", vGrid, 0, nil),
+			variant(15, "card", vCard, 0, nil),
+			variant(16, "split", vSplit, 0, nil),
+			variant(17, "divider", vDivider, 0, nil),
+			variant(18, "input", vInput, 0, nil),
+			variant(19, "media", vMedia, 0, nil),
+			variant(20, "icon", vIcon, 0, nil),
+			variant(21, "menu", vMenu, 0, nil),
 		), nil),
+		unionDef(vCondition, "Condition", list(
+			variant(0, "holds", vSource, 0, nil),
+			variant(1, "compare", vComparison, 0, nil),
+			variant(2, "not", vCondition, 0, nil),
+			variant(3, "all", tList(vCondition), 0, nil),
+			variant(4, "any", tList(vCondition), 0, nil),
+		), nil),
+		structDef(vComparison, "Comparison", list(
+			field(0, "source", vSource, 0, nil),
+			field(1, "op", vCompareOp, opt, nil),
+			field(2, "value", vLiteral, 0, nil),
+		), 0, nil),
+		enumDef(vCompareOp, "CompareOp", list(64, 65, 66), nil),
+		structDef(vTextType, "Text", list(
+			field(0, "id", tString, opt, nil),
+			field(1, "when", vCondition, opt, nil),
+			field(2, "text", tString, 0, nil),
+			field(3, "role", vTextRole, opt, nil),
+		), 0, nil),
+		enumDef(vTextRole, "TextRole", list(67, 68, 69, 70, 71), nil),
 		structDef(vCall, "Call", list(
 			field(0, "method", tUint, 0, nil),
 			field(1, "set", tList(vAssign), opt, nil),
@@ -90,15 +174,27 @@ func viewsIface() []any {
 			variant(0, "item", vPath, 0, nil),
 			variant(1, "input", vPath, 0, nil),
 			variant(2, "value", vLiteral, 0, nil),
+			variant(3, "state", vStateRef, 0, nil),
 		), nil),
+		structDef(vStateRef, "StateRef", list(
+			field(0, "name", tString, 0, nil),
+			field(1, "path", vPath, opt, nil),
+		), 0, nil),
 		unionDef(vLiteral, "Literal", list(
 			variant(0, "bool", tBool, 0, nil),
 			variant(1, "int", tInt, 0, nil),
 			variant(2, "text", tString, 0, nil),
 		), nil),
+		structDef(vWrite, "Write", list(
+			field(0, "state", tString, 0, nil),
+			field(1, "from", vSource, opt, nil),
+		), 0, nil),
 		structDef(vShow, "Show", list(
-			field(0, "call", vCall, opt, nil),
-			field(1, "display", vDisplay, opt, nil),
+			field(0, "id", tString, opt, nil),
+			field(1, "when", vCondition, opt, nil),
+			field(2, "call", vCall, opt, nil),
+			field(3, "from", vSource, opt, nil),
+			field(4, "display", vDisplay, opt, nil),
 		), 0, nil),
 		structDef(vDisplay, "Display", list(
 			field(0, "path", vPath, opt, nil),
@@ -108,80 +204,233 @@ func viewsIface() []any {
 			field(4, "key", vPath, opt, nil),
 			field(5, "remove", vPath, opt, nil),
 		), 0, nil),
+		enumDef(vEmphasis, "Emphasis", list(72, 73, 74, 75), nil),
+		enumDef(vPresent, "Present", list(76, 77, 78, 79), nil),
+		structDef(vAction, "Action", list(
+			field(0, "id", tString, opt, nil),
+			field(1, "when", vCondition, opt, nil),
+			field(2, "call", vCall, opt, nil),
+			field(3, "label", tString, opt, nil),
+			field(4, "icon", tString, opt, nil),
+			field(5, "emphasis", vEmphasis, opt, nil),
+			field(6, "menu", tBool, opt, nil),
+			field(7, "enabled", vCondition, opt, nil),
+			field(8, "confirm", tString, opt, nil),
+			field(9, "result", vDisplay, opt, nil),
+			field(10, "then", vViewLink, opt, nil),
+			field(11, "write", tList(vWrite), opt, nil),
+			field(12, "undo", vCall, opt, nil),
+		), 0, nil),
 		structDef(vForm, "Form", list(
-			field(0, "call", vCall, 0, nil),
-			field(1, "label", tString, opt, nil),
-			field(2, "icon", tString, opt, nil),
-			field(3, "intent", vIntent, opt, nil),
-			field(4, "confirm", tString, opt, nil),
-			field(5, "result", vDisplay, opt, nil),
-			field(6, "then", vViewLink, opt, nil),
-			field(7, "fields", tList(vFormField), opt, nil),
-			field(8, "load", vCall, opt, nil),
-			field(9, "initial", tList(vAssign), opt, nil),
+			field(0, "id", tString, opt, nil),
+			field(1, "when", vCondition, opt, nil),
+			field(2, "call", vCall, 0, nil),
+			field(3, "label", tString, opt, nil),
+			field(4, "icon", tString, opt, nil),
+			field(5, "emphasis", vEmphasis, opt, nil),
+			field(6, "menu", tBool, opt, nil),
+			field(7, "enabled", vCondition, opt, nil),
+			field(8, "confirm", tString, opt, nil),
+			field(9, "result", vDisplay, opt, nil),
+			field(10, "then", vViewLink, opt, nil),
+			field(11, "write", tList(vWrite), opt, nil),
+			field(12, "fields", tList(vFormField), opt, nil),
+			field(13, "load", vCall, opt, nil),
+			field(14, "initial", tList(vAssign), opt, nil),
+			field(15, "present", vPresent, opt, nil),
+			field(16, "steps", tList(vStep), opt, nil),
+			field(17, "summary", tString, opt, nil),
+			field(18, "submit", tString, opt, nil),
 		), 0, nil),
-		structDef(vViewLink, "ViewLink", list(
-			field(0, "view", tString, 0, nil),
-			field(1, "label", tString, opt, nil),
-			field(2, "icon", tString, opt, nil),
-			field(3, "input", vViewInput, opt, nil),
-			field(4, "facet", vSource, opt, nil),
-		), 0, nil),
-		structDef(vSection, "Section", list(
+		structDef(vStep, "Step", list(
 			field(0, "title", tString, opt, nil),
 			field(1, "summary", tString, opt, nil),
-			field(2, "icon", tString, opt, nil),
-			field(3, "collapsed", tBool, opt, nil),
-			field(4, "body", tList(vElement), 0, nil),
+			field(2, "fields", tList(vFormField), 0, nil),
 		), 0, nil),
-		structDef(vViewInput, "ViewInput", list(
-			field(0, "type", tUint, opt, nil),
-			field(1, "set", tList(vAssign), 0, nil),
-		), 0, nil),
-		structDef(vOpenView, "OpenView", list(
-			field(0, "facet", tString, opt, nil),
-			field(1, "view", tString, opt, nil),
-			field(2, "input", tDynamic, opt, nil),
-		), 0, nil),
-		structDef(vAction, "Action", list(
-			field(0, "call", vCall, 0, nil),
-			field(1, "label", tString, opt, nil),
-			field(2, "icon", tString, opt, nil),
-			field(3, "intent", vIntent, opt, nil),
-			field(4, "confirm", tString, opt, nil),
-			field(5, "result", vDisplay, opt, nil),
-			field(6, "then", vViewLink, opt, nil),
-		), 0, nil),
-		enumDef(vIntent, "Intent", list(64, 65, 66), nil),
 		structDef(vFormField, "FormField", list(
 			field(0, "path", vPath, 0, nil),
 			field(1, "label", tString, opt, nil),
 			field(2, "help", tString, opt, nil),
 			field(3, "control", vControl, opt, nil),
 			field(4, "options", vCollection, opt, nil),
+			field(5, "choices", tList(vChoice), opt, nil),
+			field(6, "state", tString, opt, nil),
+			field(7, "placeholder", tString, opt, nil),
+			field(8, "when", vCondition, opt, nil),
 		), 0, nil),
-		enumDef(vControl, "Control", list(67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 91), nil),
+		structDef(vChoice, "Choice", list(
+			field(0, "value", vLiteral, 0, nil),
+			field(1, "label", tString, opt, nil),
+			field(2, "icon", tString, opt, nil),
+		), 0, nil),
+		enumDef(vControl, "Control", list(80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93), nil),
+		structDef(vViewLink, "ViewLink", list(
+			field(0, "id", tString, opt, nil),
+			field(1, "when", vCondition, opt, nil),
+			field(2, "view", tString, opt, nil),
+			field(3, "label", tString, opt, nil),
+			field(4, "icon", tString, opt, nil),
+			field(5, "input", vViewInput, opt, nil),
+			field(6, "facet", vSource, opt, nil),
+			field(7, "emphasis", vEmphasis, opt, nil),
+			field(8, "menu", tBool, opt, nil),
+			field(9, "present", vPresent, opt, nil),
+			field(10, "url", vSource, opt, nil),
+		), 0, nil),
+		structDef(vViewInput, "ViewInput", list(
+			field(0, "type", tUint, opt, nil),
+			field(1, "set", tList(vAssign), 0, nil),
+		), 0, nil),
+		structDef(vSection, "Section", list(
+			field(0, "id", tString, opt, nil),
+			field(1, "when", vCondition, opt, nil),
+			field(2, "title", tString, opt, nil),
+			field(3, "summary", tString, opt, nil),
+			field(4, "icon", tString, opt, nil),
+			field(5, "collapsed", tBool, opt, nil),
+			field(6, "actions", tList(vElement), opt, nil),
+			field(7, "emphasis", vEmphasis, opt, nil),
+			field(8, "body", tList(vElement), 0, nil),
+		), 0, nil),
+		structDef(vEmbed, "Embed", list(
+			field(0, "id", tString, opt, nil),
+			field(1, "when", vCondition, opt, nil),
+			field(2, "web", tString, 0, nil),
+			field(3, "height", tUint, opt, nil),
+			field(4, "fallback", tList(vElement), opt, nil),
+		), 0, nil),
 		structDef(vTabs, "Tabs", list(
-			field(0, "tabs", tList(vSection), 0, nil),
+			field(0, "id", tString, opt, nil),
+			field(1, "when", vCondition, opt, nil),
+			field(2, "tabs", tList(vSection), 0, nil),
+			field(3, "state", tString, opt, nil),
 		), 0, nil),
-		enumDef(vLayout, "Layout", list(79, 80, 81, 82, 83, 84, 85), nil),
+		enumDef(vAxis, "Axis", list(94, 95), nil),
+		enumDef(vAlign, "Align", list(96, 97, 98, 99), nil),
+		enumDef(vJustify, "Justify", list(100, 101, 102, 103), nil),
+		enumDef(vDensity, "Density", list(104, 105, 106), nil),
+		enumDef(vWidth, "Width", list(107, 108, 109), nil),
+		structDef(vStack, "Stack", list(
+			field(0, "id", tString, opt, nil),
+			field(1, "when", vCondition, opt, nil),
+			field(2, "axis", vAxis, opt, nil),
+			field(3, "wrap", tBool, opt, nil),
+			field(4, "align", vAlign, opt, nil),
+			field(5, "justify", vJustify, opt, nil),
+			field(6, "density", vDensity, opt, nil),
+			field(7, "body", tList(vElement), 0, nil),
+		), 0, nil),
+		structDef(vGrid, "Grid", list(
+			field(0, "id", tString, opt, nil),
+			field(1, "when", vCondition, opt, nil),
+			field(2, "columns", tUint, opt, nil),
+			field(3, "tile", vWidth, opt, nil),
+			field(4, "density", vDensity, opt, nil),
+			field(5, "body", tList(vElement), 0, nil),
+		), 0, nil),
+		structDef(vCard, "Card", list(
+			field(0, "id", tString, opt, nil),
+			field(1, "when", vCondition, opt, nil),
+			field(2, "title", tString, opt, nil),
+			field(3, "summary", tString, opt, nil),
+			field(4, "icon", tString, opt, nil),
+			field(5, "actions", tList(vElement), opt, nil),
+			field(6, "emphasis", vEmphasis, opt, nil),
+			field(7, "open", vViewLink, opt, nil),
+			field(8, "body", tList(vElement), 0, nil),
+		), 0, nil),
+		structDef(vSplit, "Split", list(
+			field(0, "id", tString, opt, nil),
+			field(1, "when", vCondition, opt, nil),
+			field(2, "panes", tList(vPane), 0, nil),
+		), 0, nil),
+		structDef(vPane, "Pane", list(
+			field(0, "id", tString, opt, nil),
+			field(1, "when", vCondition, opt, nil),
+			field(2, "title", tString, opt, nil),
+			field(3, "width", vWidth, opt, nil),
+			field(4, "body", tList(vElement), 0, nil),
+		), 0, nil),
+		structDef(vDivider, "Divider", list(
+			field(0, "id", tString, opt, nil),
+			field(1, "when", vCondition, opt, nil),
+			field(2, "label", tString, opt, nil),
+		), 0, nil),
+		structDef(vInput, "Input", list(
+			field(0, "id", tString, opt, nil),
+			field(1, "when", vCondition, opt, nil),
+			field(2, "state", tString, 0, nil),
+			field(3, "label", tString, opt, nil),
+			field(4, "help", tString, opt, nil),
+			field(5, "control", vControl, opt, nil),
+			field(6, "options", vCollection, opt, nil),
+			field(7, "choices", tList(vChoice), opt, nil),
+			field(8, "placeholder", tString, opt, nil),
+			field(9, "min", vLiteral, opt, nil),
+			field(10, "max", vLiteral, opt, nil),
+			field(11, "step", vLiteral, opt, nil),
+		), 0, nil),
+		structDef(vMedia, "Media", list(
+			field(0, "id", tString, opt, nil),
+			field(1, "when", vCondition, opt, nil),
+			field(2, "url", vSource, 0, nil),
+			field(3, "mediaType", tString, opt, nil),
+			field(4, "alt", tString, opt, nil),
+			field(5, "size", vMediaSize, opt, nil),
+		), 0, nil),
+		enumDef(vMediaSize, "MediaSize", list(110, 111, 112, 113, 114, 115), nil),
+		structDef(vIcon, "Icon", list(
+			field(0, "id", tString, opt, nil),
+			field(1, "when", vCondition, opt, nil),
+			field(2, "name", tString, 0, nil),
+			field(3, "tone", vTone, opt, nil),
+			field(4, "label", tString, opt, nil),
+		), 0, nil),
+		structDef(vMenu, "Menu", list(
+			field(0, "id", tString, opt, nil),
+			field(1, "when", vCondition, opt, nil),
+			field(2, "label", tString, 0, nil),
+			field(3, "icon", tString, opt, nil),
+			field(4, "emphasis", vEmphasis, opt, nil),
+			field(5, "items", tList(vElement), 0, nil),
+		), 0, nil),
+		enumDef(vLayout, "Layout", list(116, 117, 118, 119, 120, 121, 122), nil),
 		structDef(vCollection, "Collection", list(
-			field(0, "call", vCall, opt, nil),
-			field(1, "path", vPath, opt, nil),
-			field(2, "key", vPath, opt, nil),
-			field(3, "remove", vPath, opt, nil),
-			field(4, "item", vItem, opt, nil),
-			field(5, "columns", tList(vPath), opt, nil),
-			field(6, "layout", vLayout, opt, nil),
-			field(7, "parent", vPath, opt, nil),
-			field(8, "group", vPath, opt, nil),
-			field(9, "open", vViewLink, opt, nil),
-			field(10, "actions", tList(vElement), opt, nil),
-			field(11, "add", vForm, opt, nil),
-			field(12, "query", vPath, opt, nil),
-			field(13, "filters", tList(vFormField), opt, nil),
-			field(14, "page", vPaging, opt, nil),
-			field(15, "empty", tString, opt, nil),
+			field(0, "id", tString, opt, nil),
+			field(1, "when", vCondition, opt, nil),
+			field(2, "call", vCall, opt, nil),
+			field(3, "path", vPath, opt, nil),
+			field(4, "key", vPath, opt, nil),
+			field(5, "remove", vPath, opt, nil),
+			field(6, "item", vItem, opt, nil),
+			field(7, "columns", tList(vPath), opt, nil),
+			field(8, "layout", vLayout, opt, nil),
+			field(9, "parent", vPath, opt, nil),
+			field(10, "group", vPath, opt, nil),
+			field(11, "open", vViewLink, opt, nil),
+			field(12, "actions", tList(vElement), opt, nil),
+			field(13, "commands", tList(vElement), opt, nil),
+			field(14, "bulk", tList(vElement), opt, nil),
+			field(15, "groupActions", tList(vElement), opt, nil),
+			field(16, "add", vForm, opt, nil),
+			field(17, "query", vPath, opt, nil),
+			field(18, "filters", tList(vFormField), opt, nil),
+			field(19, "page", vPaging, opt, nil),
+			field(20, "empty", tString, opt, nil),
+			field(21, "select", vSelection, opt, nil),
+			field(22, "each", tList(vElement), opt, nil),
+			field(23, "sort", tList(vSort), opt, nil),
+			field(24, "search", tBool, opt, nil),
+			field(25, "density", vDensity, opt, nil),
+		), 0, nil),
+		structDef(vSelection, "Selection", list(
+			field(0, "state", tString, 0, nil),
+			field(1, "many", tBool, opt, nil),
+		), 0, nil),
+		structDef(vSort, "Sort", list(
+			field(0, "path", vPath, 0, nil),
+			field(1, "label", tString, opt, nil),
+			field(2, "descending", tBool, opt, nil),
 		), 0, nil),
 		structDef(vItem, "Item", list(
 			field(0, "title", vPath, opt, nil),
@@ -198,122 +447,223 @@ func viewsIface() []any {
 			field(1, "next", vPath, 0, nil),
 		), 0, nil),
 		structDef(vRecord, "Record", list(
-			field(0, "call", vCall, opt, nil),
-			field(1, "path", vPath, opt, nil),
-			field(2, "item", vItem, opt, nil),
-			field(3, "groups", tList(vFieldGroup), opt, nil),
-			field(4, "actions", tList(vElement), opt, nil),
+			field(0, "id", tString, opt, nil),
+			field(1, "when", vCondition, opt, nil),
+			field(2, "call", vCall, opt, nil),
+			field(3, "path", vPath, opt, nil),
+			field(4, "item", vItem, opt, nil),
+			field(5, "groups", tList(vFieldGroup), opt, nil),
+			field(6, "actions", tList(vElement), opt, nil),
 		), 0, nil),
 		structDef(vFieldGroup, "FieldGroup", list(
 			field(0, "title", tString, opt, nil),
 			field(1, "fields", tList(vPath), 0, nil),
+			field(2, "columns", tUint, opt, nil),
 		), 0, nil),
 		structDef(vContent, "Content", list(
-			field(0, "call", vCall, opt, nil),
-			field(1, "path", vPath, opt, nil),
-			field(2, "mediaType", tString, opt, nil),
-			field(3, "actions", tList(vElement), opt, nil),
+			field(0, "id", tString, opt, nil),
+			field(1, "when", vCondition, opt, nil),
+			field(2, "call", vCall, opt, nil),
+			field(3, "path", vPath, opt, nil),
+			field(4, "mediaType", tString, opt, nil),
+			field(5, "actions", tList(vElement), opt, nil),
 		), 0, nil),
 		structDef(vMetric, "Metric", list(
-			field(0, "call", vCall, opt, nil),
-			field(1, "path", vPath, opt, nil),
-			field(2, "label", tString, opt, nil),
-			field(3, "of", vPath, opt, nil),
+			field(0, "id", tString, opt, nil),
+			field(1, "when", vCondition, opt, nil),
+			field(2, "call", vCall, opt, nil),
+			field(3, "path", vPath, opt, nil),
+			field(4, "label", tString, opt, nil),
+			field(5, "of", vPath, opt, nil),
 		), 0, nil),
-		enumDef(vTone, "Tone", list(86, 87, 88, 89, 90), nil),
+		enumDef(vTone, "Tone", list(123, 124, 125, 126, 127), nil),
 		structDef(vNotice, "Notice", list(
-			field(0, "tone", vTone, 0, nil),
-			field(1, "title", tString, opt, nil),
-			field(2, "text", tString, 0, nil),
+			field(0, "id", tString, opt, nil),
+			field(1, "when", vCondition, opt, nil),
+			field(2, "tone", vTone, 0, nil),
+			field(3, "title", tString, opt, nil),
+			field(4, "text", tString, 0, nil),
+			field(5, "actions", tList(vElement), opt, nil),
 		), 0, nil),
-		structDef(vEmbed, "Embed", list(
-			field(0, "web", tString, 0, nil),
-			field(1, "height", tUint, opt, nil),
-			field(2, "fallback", tList(vElement), opt, nil),
+		unionDef(vViewUpdate, "ViewUpdate", list(
+			variant(0, "view", vView, 0, nil),
+			variant(1, "patch", tList(vPatch), 0, nil),
+		), nil),
+		unionDef(vPatch, "Patch", list(
+			variant(0, "insert", vInsert, 0, nil),
+			variant(1, "replace", vElement, 0, nil),
+			variant(2, "remove", tString, 0, nil),
+			variant(3, "set", vSetState, 0, nil),
+		), nil),
+		structDef(vInsert, "Insert", list(
+			field(0, "into", tString, opt, nil),
+			field(1, "before", tString, opt, nil),
+			field(2, "elements", tList(vElement), 0, nil),
+		), 0, nil),
+		structDef(vSetState, "SetState", list(
+			field(0, "name", tString, 0, nil),
+			field(1, "value", tDynamic, opt, nil),
+		), 0, nil),
+		structDef(vOpenView, "OpenView", list(
+			field(0, "facet", tString, opt, nil),
+			field(1, "view", tString, opt, nil),
+			field(2, "input", tDynamic, opt, nil),
+		), 0, nil),
+		structDef(vOpenNavigation, "OpenNavigation", list(
+			field(0, "facet", tString, opt, nil),
+		), 0, nil),
+		structDef(vNavigation, "Navigation", list(
+			field(0, "nodes", tList(vNavNode), 0, nil),
+		), 0, nil),
+		structDef(vNavNode, "NavNode", list(
+			field(0, "id", tString, 0, nil),
+			field(1, "facet", tString, opt, nil),
+			field(2, "kind", vNodeKind, 0, nil),
+			field(3, "title", tString, opt, nil),
+			field(4, "icon", tString, opt, nil),
+			field(5, "summary", tString, opt, nil),
+			field(6, "in", vNodeRef, opt, nil),
+			field(7, "for", vThingKind, opt, nil),
+			field(8, "purpose", vPurpose, opt, nil),
+			field(9, "group", tString, opt, nil),
+			field(10, "order", tInt, opt, nil),
+			field(11, "open", vViewLink, opt, nil),
+			field(12, "collection", vCollection, opt, nil),
+			field(13, "badge", vBadge, opt, nil),
+			field(14, "keywords", tList(tString), opt, nil),
+			field(15, "opens", vOpenMode, opt, nil),
+			field(16, "files", tList(vFileRoot), opt, nil),
+		), 0, nil),
+		enumDef(vNodeKind, "NodeKind", list(128, 129, 130, 131), nil),
+		enumDef(vPurpose, "Purpose", list(132, 133, 134, 135), nil),
+		enumDef(vOpenMode, "OpenMode", list(136, 137, 138), nil),
+		structDef(vNodeRef, "NodeRef", list(
+			field(0, "node", tString, 0, nil),
+			field(1, "facet", tString, opt, nil),
+		), 0, nil),
+		structDef(vThingKind, "ThingKind", list(
+			field(0, "kind", tString, 0, nil),
+			field(1, "facet", tString, opt, nil),
+		), 0, nil),
+		structDef(vBadge, "Badge", list(
+			field(0, "call", vCall, 0, nil),
+			field(1, "path", vPath, opt, nil),
+		), 0, nil),
+		structDef(vFileRoot, "FileRoot", list(
+			field(0, "facet", vSource, opt, nil),
+			field(1, "path", vSource, opt, nil),
+			field(2, "label", tString, opt, nil),
 		), 0, nil),
 	)
 	sigils := list(
-		sigil(64, "Intent.normal", 0, nil),
-		sigil(65, "Intent.primary", 0, nil),
-		sigil(66, "Intent.destructive", 0, nil),
-		sigil(67, "Control.text", 0, nil),
-		sigil(68, "Control.multiline", 0, nil),
-		sigil(69, "Control.markdown", 0, nil),
-		sigil(70, "Control.code", 0, nil),
-		sigil(71, "Control.secret", 0, nil),
-		sigil(72, "Control.choice", 0, nil),
-		sigil(73, "Control.toggle", 0, nil),
-		sigil(74, "Control.number", 0, nil),
-		sigil(75, "Control.date", 0, nil),
-		sigil(76, "Control.time", 0, nil),
-		sigil(77, "Control.dateTime", 0, nil),
-		sigil(78, "Control.file", 0, nil),
-		sigil(79, "Layout.list", 0, nil),
-		sigil(80, "Layout.table", 0, nil),
-		sigil(81, "Layout.grid", 0, nil),
-		sigil(82, "Layout.tree", 0, nil),
-		sigil(83, "Layout.timeline", 0, nil),
-		sigil(84, "Layout.board", 0, nil),
-		sigil(85, "Layout.log", 0, nil),
-		sigil(86, "Tone.neutral", 0, nil),
-		sigil(87, "Tone.info", 0, nil),
-		sigil(88, "Tone.positive", 0, nil),
-		sigil(89, "Tone.caution", 0, nil),
-		sigil(90, "Tone.critical", 0, nil),
-		sigil(91, "Control.hex", 0, nil),
+		sigil(64, "CompareOp.equals", 0, nil),
+		sigil(65, "CompareOp.less", 0, nil),
+		sigil(66, "CompareOp.greater", 0, nil),
+		sigil(67, "TextRole.heading", 0, nil),
+		sigil(68, "TextRole.subheading", 0, nil),
+		sigil(69, "TextRole.body", 0, nil),
+		sigil(70, "TextRole.caption", 0, nil),
+		sigil(71, "TextRole.quote", 0, nil),
+		sigil(72, "Emphasis.primary", 0, nil),
+		sigil(73, "Emphasis.secondary", 0, nil),
+		sigil(74, "Emphasis.quiet", 0, nil),
+		sigil(75, "Emphasis.danger", 0, nil),
+		sigil(76, "Present.page", 0, nil),
+		sigil(77, "Present.inline", 0, nil),
+		sigil(78, "Present.dialog", 0, nil),
+		sigil(79, "Present.sheet", 0, nil),
+		sigil(80, "Control.text", 0, nil),
+		sigil(81, "Control.multiline", 0, nil),
+		sigil(82, "Control.markdown", 0, nil),
+		sigil(83, "Control.code", 0, nil),
+		sigil(84, "Control.secret", 0, nil),
+		sigil(85, "Control.choice", 0, nil),
+		sigil(86, "Control.toggle", 0, nil),
+		sigil(87, "Control.number", 0, nil),
+		sigil(88, "Control.date", 0, nil),
+		sigil(89, "Control.time", 0, nil),
+		sigil(90, "Control.dateTime", 0, nil),
+		sigil(91, "Control.file", 0, nil),
+		sigil(92, "Control.hex", 0, nil),
+		sigil(93, "Control.slider", 0, nil),
+		sigil(94, "Axis.vertical", 0, nil),
+		sigil(95, "Axis.horizontal", 0, nil),
+		sigil(96, "Align.start", 0, nil),
+		sigil(97, "Align.center", 0, nil),
+		sigil(98, "Align.end", 0, nil),
+		sigil(99, "Align.stretch", 0, nil),
+		sigil(100, "Justify.start", 0, nil),
+		sigil(101, "Justify.center", 0, nil),
+		sigil(102, "Justify.end", 0, nil),
+		sigil(103, "Justify.between", 0, nil),
+		sigil(104, "Density.compact", 0, nil),
+		sigil(105, "Density.regular", 0, nil),
+		sigil(106, "Density.spacious", 0, nil),
+		sigil(107, "Width.narrow", 0, nil),
+		sigil(108, "Width.medium", 0, nil),
+		sigil(109, "Width.wide", 0, nil),
+		sigil(110, "MediaSize.icon", 0, nil),
+		sigil(111, "MediaSize.avatar", 0, nil),
+		sigil(112, "MediaSize.small", 0, nil),
+		sigil(113, "MediaSize.medium", 0, nil),
+		sigil(114, "MediaSize.large", 0, nil),
+		sigil(115, "MediaSize.banner", 0, nil),
+		sigil(116, "Layout.list", 0, nil),
+		sigil(117, "Layout.table", 0, nil),
+		sigil(118, "Layout.grid", 0, nil),
+		sigil(119, "Layout.tree", 0, nil),
+		sigil(120, "Layout.timeline", 0, nil),
+		sigil(121, "Layout.board", 0, nil),
+		sigil(122, "Layout.log", 0, nil),
+		sigil(123, "Tone.neutral", 0, nil),
+		sigil(124, "Tone.info", 0, nil),
+		sigil(125, "Tone.positive", 0, nil),
+		sigil(126, "Tone.caution", 0, nil),
+		sigil(127, "Tone.critical", 0, nil),
+		sigil(128, "NodeKind.page", 0, nil),
+		sigil(129, "NodeKind.area", 0, nil),
+		sigil(130, "NodeKind.collection", 0, nil),
+		sigil(131, "NodeKind.set", 0, nil),
+		sigil(132, "Purpose.home", 0, nil),
+		sigil(133, "Purpose.browse", 0, nil),
+		sigil(134, "Purpose.operate", 0, nil),
+		sigil(135, "Purpose.configure", 0, nil),
+		sigil(136, "OpenMode.tab", 0, nil),
+		sigil(137, "OpenMode.keep", 0, nil),
+		sigil(138, "OpenMode.split", 0, nil),
 	)
-	open := method(0, "open", vOpenView, tStream(vView), nil, fOutputEnd, nil)
-	return ifaceDoc("sparrow.views", "2.3.0", types, list(service(0, "Views", list(open), nil)), sigils)
+	open := method(0, "open", vOpenView, tStream(vViewUpdate), nil, fOutputEnd, nil)
+	navigation := method(1, "navigation", vOpenNavigation, tStream(vNavigation), nil, fOutputEnd, nil)
+	return ifaceDoc("sparrow.views", "3.0.0", types, list(service(0, "Views", list(open, navigation), nil)), sigils)
 }
 
 func viewsFacet(id int) []any {
 	i := viewsIface()
-	return facetDoc(id, "sparrow.views", "2.3.0", i[2].([]any), i[3].([]any), i[4].([]any), ifaceHash(i), nil, nil)
+	return facetDoc(id, "sparrow.views", "3.0.0", i[2].([]any), i[3].([]any), i[4].([]any), ifaceHash(i), nil, nil)
 }
 
-// The elements of a view, as the values they encode to. A struct is an array
-// of its fields by tag, where an absent optional field is null and the ones
-// after the last present one are left out.
-func vText(s string) []any    { return []any{0, s} }
-func vShowOf(m int) []any     { return []any{1, []any{[]any{m}}} }
-func vFormOf(m int) []any     { return []any{2, []any{[]any{m}}} }
-func vActionOf(m int) []any   { return []any{3, []any{[]any{m}}} }
-func vLink(name string) []any { return []any{4, []any{name}} }
-func vSectionOf(title string, els ...any) []any {
-	return []any{5, []any{title, nil, nil, nil, list(els...)}}
-}
-func vViewOf(els ...any) []any { return []any{nil, nil, nil, nil, nil, list(els...)} }
+// view is a View from its JSON form, as the values it encodes to: a struct
+// is an array of its fields by tag, where an absent optional field is null
+// and the ones after the last present one are left out.
+func view(js string) []any { return fromJSON(vView, js) }
 
-// sv is a struct value from its fields by tag.
-func sv(fields map[int]any) []any {
-	n := 0
-	for tag := range fields {
-		n = max(n, tag+1)
-	}
-	out := make([]any, n)
-	for tag, v := range fields {
-		out[tag] = v
-	}
-	return out
-}
-
-// A call of method m, setting the input's parts by assigns.
-func vCallOf(m int, set ...any) []any {
-	if len(set) == 0 {
-		return []any{m}
-	}
-	return []any{m, list(set...)}
-}
-
-// vAssignOf is "to" set from a part of the item at hand or of the view's input.
-func vAssignOf(to []any, from []any) []any { return []any{to, from} }
-func vFromItem(path ...int) []any          { return []any{0, vPathOf(path...)} }
-func vFromInput(path ...int) []any         { return []any{1, vPathOf(path...)} }
-func vPathOf(path ...int) []any {
-	out := []any{}
-	for _, p := range path {
-		out = append(out, p)
-	}
+// fromJSON is a value of a type of sparrow.views, as the values it encodes
+// to, from its JSON form.
+func fromJSON(typ uint64, js string) []any {
+	f, err := schema.DecodeFacet(enc(viewsFacet(22)))
+	must(err)
+	d := json.NewDecoder(strings.NewReader(js))
+	d.UseNumber()
+	var j any
+	must(d.Decode(&j))
+	v, err := value.FromJSON(f, schema.Named(typ), j)
+	must(err)
+	c, err := value.New(f)
+	must(err)
+	raw, err := c.Encode(schema.Named(typ), v)
+	must(err)
+	var out []any
+	must(cbor.Unmarshal(raw, &out))
 	return out
 }
 
@@ -396,7 +746,7 @@ type viewCase struct {
 	in, out          any
 	ann              ann
 	level            string
-	want             []any
+	want             string // the view's JSON form
 }
 
 func (c viewCase) facet() []any {
@@ -413,74 +763,83 @@ func (c viewCase) facet() []any {
 
 func derivedCases() []viewCase {
 	const (
-		shown   = "views.derived.main.shown_on_open"
-		actions = "views.derived.main.derived_actions"
-		forms   = "views.derived.main.derived_forms"
-		layout  = "views.derived.drawn_method"
+		body     = "views.derived.main.body_elements"
+		commands = "views.derived.main.commands"
+		lookup   = "views.derived.lookup"
+		drawn    = "views.derived.drawn_method"
 	)
 	manage := ann{"sparrow.level": "manage"}
-	show, form, action := []any{vShowOf(0)}, []any{vFormOf(0)}, []any{vActionOf(0)}
+	const (
+		show   = `{"body": [{"show": {"id": "get", "call": {"method": 0}}}]}`
+		looked = `{"body": [{"form": {"id": "get", "call": {"method": 0}}}]}`
+		action = `{"actions": [{"action": {"id": "run", "call": {"method": 0}}}], "body": []}`
+		form   = `{"actions": [{"form": {"id": "run", "call": {"method": 0}}}], "body": []}`
+		got    = `{"actions": [{"action": {"id": "get", "call": {"method": 0}}}], "body": []}`
+		none   = `{"body": []}`
+	)
 	return []viewCase{
-		{name: "idempotent-unit-struct", spec: shown, desc: "An idempotent method with input unit and a struct as output is a show of the call.",
+		{name: "idempotent-unit-struct", spec: body, desc: "An idempotent method with input unit and a struct as output is a show of the call, in the body, with the method's name in words as its id.",
 			types: []int{cSummary}, flags: fIdempotent, in: tUnit, out: cSummary, want: show},
-		{name: "idempotent-optional-struct", spec: shown, desc: "An idempotent method whose input is a struct with only optional fields has nothing to fill, so it is a show.",
+		{name: "idempotent-optional-struct", spec: body, desc: "An idempotent method whose input is a struct with only optional fields has nothing to fill, so it is a show.",
 			types: []int{cFilter, cSummary}, flags: fIdempotent, in: cFilter, out: cSummary, want: show},
-		{name: "idempotent-required-field", spec: forms, desc: "An idempotent method whose input is a struct with a required field has something to fill, so it is a form.",
-			types: []int{cLookup, cSummary}, flags: fIdempotent, in: cLookup, out: cSummary, want: form},
-		{name: "idempotent-required-nullable", spec: forms, desc: "A field that is required stays one when its type is optional (a value that may be null): the input has something to fill, so the method is a form.",
-			types: []int{cNullable, cSummary}, flags: fIdempotent, in: cNullable, out: cSummary, want: form},
-		{name: "idempotent-tombstone-and-optional", spec: shown, desc: "A removed field is a tombstone and counts as nothing to fill, whatever type it had, even dynamic; the struct's other field is optional, so the method is a show.",
+		{name: "idempotent-required-field", spec: lookup, desc: "An idempotent read whose input is a struct with a required field has something to fill: a lookup, whose form, the only thing the view would show, stands in the body as the form the view is for, with no present.",
+			types: []int{cLookup, cSummary}, flags: fIdempotent, in: cLookup, out: cSummary, want: looked},
+		{name: "idempotent-required-nullable", spec: lookup, desc: "A field that is required stays one when its type is optional (a value that may be null): the input has something to fill, so the read is a lookup.",
+			types: []int{cNullable, cSummary}, flags: fIdempotent, in: cNullable, out: cSummary, want: looked},
+		{name: "idempotent-tombstone-and-optional", spec: body, desc: "A removed field is a tombstone and counts as nothing to fill, whatever type it had, even dynamic; the struct's other field is optional, so the method is a show.",
 			types: []int{cRetired, cSummary}, flags: fIdempotent, in: cRetired, out: cSummary, want: show},
-		{name: "idempotent-through-aliases", spec: shown, desc: "Aliases are followed: an alias of a struct with only optional fields has nothing to fill.",
+		{name: "idempotent-through-aliases", spec: body, desc: "Aliases are followed: an alias of a struct with only optional fields has nothing to fill.",
 			types: []int{cFilter, cNarrow, cSummary}, flags: fIdempotent, in: cNarrow, out: cSummary, want: show},
-		{name: "idempotent-alias-of-unit", spec: shown, desc: "An alias of unit is an input of nothing to fill.",
+		{name: "idempotent-alias-of-unit", spec: body, desc: "An alias of unit is an input of nothing to fill.",
 			types: []int{cNothing, cSummary}, flags: fIdempotent, in: cNothing, out: cSummary, want: show},
-		{name: "idempotent-unit-stream", spec: shown, desc: "An idempotent method with input unit whose output is a server stream is a show of the call: a live list as soon as the view opens.",
+		{name: "idempotent-unit-stream", spec: body, desc: "An idempotent method with input unit whose output is a server stream is a show of the call: a live list as soon as the view opens.",
 			types: []int{cSummary}, flags: fIdempotent | fOutputEnd, in: tUnit, out: tStream(cSummary), want: show},
-		{name: "idempotent-output-dynamic", spec: shown, desc: "Only an input reaching dynamic keeps a method from being drawn: a dynamic output is drawn.",
+		{name: "idempotent-output-dynamic", spec: body, desc: "Only an input reaching dynamic keeps a method from being drawn: a dynamic output is drawn.",
 			flags: fIdempotent, in: tUnit, out: tDynamic, want: show},
-		{name: "plain-unit", spec: actions, desc: "A method that is not idempotent, with input unit, is an action.",
-			types: []int{cSummary}, in: tUnit, out: cSummary, want: action},
-		{name: "plain-alias-of-unit", spec: actions, desc: "An alias of unit is unit: a method that is not idempotent with that input is an action.",
-			types: []int{cNothing, cSummary}, in: cNothing, out: cSummary, want: action},
-		{name: "plain-struct", spec: forms, desc: "A method that is not idempotent, with a struct as input, is a form, though every field of the struct is optional.",
-			types: []int{cFilter, cSummary}, in: cFilter, out: cSummary, want: form},
-		{name: "plain-unit-stream", spec: actions, desc: "A method that is not idempotent, with input unit and a server stream as output, is an action.",
-			types: []int{cSummary}, flags: fOutputEnd, in: tUnit, out: tStream(cSummary), want: action},
-		{name: "notification-unit", spec: actions, desc: "A notification with input unit is an action.",
-			flags: fNotification, in: tUnit, out: tUnit, want: action},
-		{name: "notification-struct", spec: forms, desc: "A notification with a struct as input is a form.",
-			types: []int{cLookup}, flags: fNotification, in: cLookup, out: tUnit, want: form},
-		{name: "input-stream", spec: layout, desc: "A method whose input is a stream is not drawn: the main view has no element for it.",
-			types: []int{cSummary}, flags: fInputEnd, in: tStream(cSummary), out: tUnit, want: nil},
-		{name: "input-byte-stream", spec: forms, desc: "A method whose input is a byte stream is an upload: a form, whose one entry is the file.",
-			flags: fInputEnd, in: tByteStream(), out: tUnit, want: form},
-		{name: "output-byte-stream", spec: actions, desc: "A method whose output is a byte stream is a download: with input unit, an action whose bytes the renderer offers to save.",
-			flags: fOutputEnd, in: tUnit, out: tByteStream(), want: action},
-		{name: "idempotent-download", spec: shown, desc: "An idempotent read whose output is a byte stream is a download, never shown when the view opens: with input unit, an action.",
-			flags: fIdempotent | fOutputEnd, in: tUnit, out: tByteStream(), want: action},
-		{name: "upload-field", spec: forms, desc: "A method whose input has one field that is a byte stream, beside fields a form fills, is an upload: a form.",
-			types: []int{cUpload, cSummary}, flags: fInputEnd, in: cUpload, out: cSummary, want: form},
-		{name: "two-byte-streams", spec: layout, desc: "A method whose input has two byte streams is not drawn.",
-			types: []int{cTwoStreams}, flags: fInputEnd, in: cTwoStreams, out: tUnit, want: nil},
-		{name: "download-field", spec: shown, desc: "An idempotent read whose output has one field that is a byte stream, beside fields that reach none, is a download, never shown when the view opens: with input unit, an action.",
-			types: []int{cUpload}, flags: fIdempotent | fOutputEnd, in: tUnit, out: cUpload, want: action},
-		{name: "two-byte-streams-out", spec: layout, desc: "A method whose output has two byte streams is not drawn.",
-			types: []int{cTwoStreams}, flags: fOutputEnd, in: tUnit, out: cTwoStreams, want: nil},
-		{name: "idempotent-update", spec: shown, desc: "An idempotent method of another effect than read is no show, so it is called only when a person asks: with input unit, an action.",
-			types: []int{cSummary}, method: "updateAll", flags: fIdempotent, in: tUnit, out: cSummary, want: action},
-		{name: "idempotent-required-list", spec: shown, desc: "A required list is nothing to fill, which the JSON form reads as empty when it is left unset: an idempotent read whose input has only one is a show.",
+		{name: "plain-unit", spec: lookup, desc: "A read that is not idempotent, with input unit, is a lookup: made only when a person asks, its form is the one the view is for.",
+			types: []int{cSummary}, in: tUnit, out: cSummary, want: looked},
+		{name: "plain-alias-of-unit", spec: lookup, desc: "An alias of unit is unit: a read that is not idempotent with that input is a lookup.",
+			types: []int{cNothing, cSummary}, in: cNothing, out: cSummary, want: looked},
+		{name: "plain-unit-stream", spec: lookup, desc: "A read that is not idempotent, with input unit and a server stream as output, is a lookup.",
+			types: []int{cSummary}, flags: fOutputEnd, in: tUnit, out: tStream(cSummary), want: looked},
+		{name: "run-unit", spec: commands, desc: "A method of effect run with input unit is an action among the view's commands.",
+			method: "run", types: []int{cSummary}, in: tUnit, out: cSummary, want: action},
+		{name: "run-struct", spec: commands, desc: "A method of effect run with a struct as input is a form among the view's commands, though every field of the struct is optional: a dialog once chosen.",
+			method: "run", types: []int{cFilter, cSummary}, in: cFilter, out: cSummary, want: form},
+		{name: "notification-unit", spec: commands, desc: "A notification with input unit, named run, is an action.",
+			method: "run", flags: fNotification, in: tUnit, out: tUnit, want: action},
+		{name: "notification-struct", spec: commands, desc: "A notification with a struct as input, named run, is a form.",
+			method: "run", types: []int{cLookup}, flags: fNotification, in: cLookup, out: tUnit, want: form},
+		{name: "input-stream", spec: drawn, desc: "A method whose input is a stream is not drawn: the main view has no element for it.",
+			types: []int{cSummary}, flags: fInputEnd, in: tStream(cSummary), out: tUnit, want: none},
+		{name: "input-byte-stream", spec: commands, desc: "A method whose input is a byte stream is an upload: a form, whose one entry is the file.",
+			method: "run", flags: fInputEnd, in: tByteStream(), out: tUnit, want: form},
+		{name: "output-byte-stream", spec: commands, desc: "A method whose output is a byte stream is a download, never a lookup: with input unit, an action whose bytes the renderer offers to save.",
+			flags: fOutputEnd, in: tUnit, out: tByteStream(), want: got},
+		{name: "idempotent-download", spec: commands, desc: "An idempotent read whose output is a byte stream is a download, never shown when the view opens: with input unit, an action.",
+			flags: fIdempotent | fOutputEnd, in: tUnit, out: tByteStream(), want: got},
+		{name: "upload-field", spec: commands, desc: "A method whose input has one field that is a byte stream, beside fields a form fills, is an upload: a form.",
+			method: "run", types: []int{cUpload, cSummary}, flags: fInputEnd, in: cUpload, out: cSummary, want: form},
+		{name: "two-byte-streams", spec: drawn, desc: "A method whose input has two byte streams is not drawn.",
+			types: []int{cTwoStreams}, flags: fInputEnd, in: cTwoStreams, out: tUnit, want: none},
+		{name: "download-field", spec: commands, desc: "An idempotent read whose output has one field that is a byte stream, beside fields that reach none, is a download, never shown when the view opens: with input unit, an action.",
+			types: []int{cUpload}, flags: fIdempotent | fOutputEnd, in: tUnit, out: cUpload, want: got},
+		{name: "two-byte-streams-out", spec: drawn, desc: "A method whose output has two byte streams is not drawn.",
+			types: []int{cTwoStreams}, flags: fOutputEnd, in: tUnit, out: cTwoStreams, want: none},
+		{name: "idempotent-update", spec: commands, desc: "An idempotent method of another effect than read is no show and no lookup, so it is called only when a person asks: with input unit, an action, whose id is its name in words, lower-cased and joined by hyphens.",
+			types: []int{cSummary}, method: "updateAll", flags: fIdempotent, in: tUnit, out: cSummary, want: `{"actions": [{"action": {"id": "update-all", "call": {"method": 0}}}], "body": []}`},
+		{name: "idempotent-required-list", spec: body, desc: "A required list is nothing to fill, which the JSON form reads as empty when it is left unset: an idempotent read whose input has only one is a show.",
 			types: []int{cKinds, cSummary}, flags: fIdempotent, in: cKinds, out: cSummary, want: show},
-		{name: "input-dynamic", spec: layout, desc: "A method whose input is dynamic is not drawn.",
-			flags: fIdempotent, in: tDynamic, out: tUnit, want: nil},
-		{name: "input-reaching-dynamic", spec: layout, desc: "A method whose input reaches dynamic through a struct, a map and an alias is not drawn.",
-			types: []int{cAnything, cBag}, in: cBag, out: tUnit, want: nil},
-		{name: "manage-for-use", spec: layout, desc: "A method annotated \"sparrow.level\": \"manage\" is not allowed to a caller with use, so it is not drawn.",
-			types: []int{cSummary}, flags: fIdempotent, in: tUnit, out: cSummary, ann: manage, level: "use", want: nil},
-		{name: "manage-show-for-manage", spec: layout, desc: "The same method for a caller with manage is drawn as without the annotation: a show.",
+		{name: "input-dynamic", spec: drawn, desc: "A method whose input is dynamic is not drawn.",
+			flags: fIdempotent, in: tDynamic, out: tUnit, want: none},
+		{name: "input-reaching-dynamic", spec: drawn, desc: "A method whose input reaches dynamic through a struct, a map and an alias is not drawn.",
+			types: []int{cAnything, cBag}, method: "run", in: cBag, out: tUnit, want: none},
+		{name: "manage-for-use", spec: drawn, desc: "A method annotated \"sparrow.level\": \"manage\" is not allowed to a caller with use, so it is not drawn.",
+			types: []int{cSummary}, flags: fIdempotent, in: tUnit, out: cSummary, ann: manage, level: "use", want: none},
+		{name: "manage-show-for-manage", spec: drawn, desc: "The same method for a caller with manage is drawn as without the annotation: a show.",
 			types: []int{cSummary}, flags: fIdempotent, in: tUnit, out: cSummary, ann: manage, level: "manage", want: show},
-		{name: "manage-form-for-manage", spec: layout, desc: "A method annotated \"sparrow.level\": \"manage\" that is not idempotent and takes a struct is a form for a caller with manage.",
-			types: []int{cLookup, cSummary}, in: cLookup, out: cSummary, ann: manage, level: "manage", want: form},
+		{name: "manage-form-for-manage", spec: drawn, desc: "A method annotated \"sparrow.level\": \"manage\" of effect run that takes a struct is a form for a caller with manage.",
+			method: "run", types: []int{cLookup, cSummary}, in: cLookup, out: cSummary, ann: manage, level: "manage", want: form},
 	}
 }
 
@@ -509,7 +868,7 @@ func layoutVectors() []any {
 	)
 	summary, lookup := caseType(cSummary), caseType(cLookup)
 	peek := func(id int) []any { return method(id, "getSummary", tUnit, cSummary, nil, fIdempotent, nil) }
-	setup := vViewOf(vText("Set up"))
+	setup := view(`{"body": [{"text": {"text": "Set up"}}]}`)
 	authored := func(names ...string) ann {
 		m := map[string]any{}
 		for _, n := range names {
@@ -545,21 +904,31 @@ func layoutVectors() []any {
 		service(5, "ParcelDesk", list(method(3, "close", tUnit, tUnit, nil, 0, nil), peek(1)), nil),
 		service(2, "label_printing", list(method(0, "print", cLookup, tUnit, nil, 0, nil)), ann{"sparrow.title": "Labels"}))
 	return []any{
-		derivedVector("two-services", layout, "Each service with a drawn method is a section, in ascending service ID order, titled with the service's sparrow.title or else its name in words, and holds its drawn methods in ascending method ID order, though the facet lists them in another order.",
-			twoServices, "use", "", nil, vViewOf(vSectionOf("Labels", vFormOf(0)), vSectionOf("Parcel desk", vShowOf(1), vActionOf(3)))),
+		derivedVector("two-services", layout, "Each service with a drawn method is a section, in ascending service ID order, titled with the service's sparrow.title or else its name in words, its id the service's name in words, holding its body elements in its body and its commands in its actions, in ascending method ID order, though the facet lists them in another order.",
+			twoServices, "use", "", nil, view(`{"body": [
+  {"section": {"id": "label-printing", "title": "Labels", "actions": [{"form": {"id": "print", "call": {"method": 0}}}], "body": []}},
+  {"section": {"id": "parcel-desk", "title": "Parcel desk", "actions": [{"action": {"id": "close", "call": {"method": 3}}}],
+    "body": [{"show": {"id": "get-summary", "call": {"method": 1}}}]}}]}`)),
 		derivedVector("one-service-flattened", one, "A facet with exactly one service that has a drawn method puts that method's element in the body itself, with no section; the service Intake has none.",
 			facetOf(list(summary), nil, service(0, "Intake", list(method(0, "feed", tStream(cSummary), tUnit, nil, fInputEnd, nil)), nil),
-				service(1, "Desk", list(peek(1)), nil)), "use", "", nil, vViewOf(vShowOf(1))),
-		derivedVector("authored-links", layout, "A facet that authors the views setup and audit.log, and no main view, gets a link to each first, in ascending order of name and with nothing else set, and then its sections.",
-			desk(authored("setup", "audit.log")), "use", "", nil, vViewOf(vLink("audit.log"), vLink("setup"), vSectionOf("Intake", vShowOf(0)), vSectionOf("Desk", vActionOf(1)))),
+				service(1, "Desk", list(peek(1)), nil)), "use", "", nil, view(`{"body": [{"show": {"id": "get-summary", "call": {"method": 1}}}]}`)),
+		derivedVector("authored-links", layout, "A facet that authors the views setup and audit.log, and no main view, gets a link to each first, in ascending order of name, with nothing else set but its id, view- and the name; and then its sections.",
+			desk(authored("setup", "audit.log")), "use", "", nil, view(`{"body": [
+  {"link": {"id": "view-audit.log", "view": "audit.log"}}, {"link": {"id": "view-setup", "view": "setup"}},
+  {"section": {"id": "intake", "title": "Intake", "body": [{"show": {"id": "get-summary", "call": {"method": 0}}}]}},
+  {"section": {"id": "desk", "title": "Desk", "actions": [{"action": {"id": "close", "call": {"method": 1}}}], "body": []}}]}`)),
 		derivedVector("authored-link-one-service", one, "The elements of the one service follow the links.",
-			facetOf(list(summary), authored("setup"), service(0, "Cases", list(peek(0)), nil)), "use", "", nil, vViewOf(vLink("setup"), vShowOf(0))),
+			facetOf(list(summary), authored("setup"), service(0, "Cases", list(peek(0)), nil)), "use", "", nil,
+			view(`{"body": [{"link": {"id": "view-setup", "view": "setup"}}, {"show": {"id": "get-summary", "call": {"method": 0}}}]}`)),
 		derivedVector("mixed-levels-use", "views.derived.drawn_method", "A caller with use gets the elements of the methods it is allowed to call only.",
-			mixed, "use", "", nil, vViewOf(vShowOf(0))),
-		derivedVector("mixed-levels-manage", "views.derived.drawn_method", "A caller with manage gets the element of a method annotated \"sparrow.level\": \"manage\" as well.",
-			mixed, "manage", "", nil, vViewOf(vShowOf(0), vActionOf(1))),
-		derivedVector("parcels", "views.derived.cases", "The acme.parcels example: getParcel and createLabel take a required field, watchParcel is not idempotent and takes one, so each is a form; uploadScans and navigate take streams, so they are not drawn.",
-			parcels, "use", "", nil, vViewOf(vFormOf(0), vFormOf(1), vFormOf(2))),
+			mixed, "use", "", nil, view(`{"body": [{"show": {"id": "get-summary", "call": {"method": 0}}}]}`)),
+		derivedVector("mixed-levels-manage", "views.derived.drawn_method", "A caller with manage gets the element of a method annotated \"sparrow.level\": \"manage\" as well, a command in the view's actions.",
+			mixed, "manage", "", nil, view(`{"actions": [{"action": {"id": "reset", "call": {"method": 1}}}], "body": [{"show": {"id": "get-summary", "call": {"method": 0}}}]}`)),
+		derivedVector("parcels", "views.derived.cases", "The acme.parcels example: getParcel and watchParcel read what a person names, so they are lookups, and the first, as the view would show nothing else, is the form the view is for; the second a command presented beside the view; createLabel, of effect create, is a command; uploadScans and navigate take streams, so they are not drawn.",
+			parcels, "use", "", nil, view(`{"actions": [
+  {"form": {"id": "create-label", "call": {"method": 1}}},
+  {"form": {"id": "watch-parcel", "call": {"method": 2}, "present": "sheet"}}],
+ "body": [{"form": {"id": "get-parcel", "call": {"method": 0}}}]}`)),
 	}
 }
 
@@ -604,57 +973,28 @@ func thingsNotes() []any {
 	), sigil(64, "NoteState.open", 0, nil), sigil(65, "NoteState.archived", 0, nil))
 }
 
-// notesMain and notesNote are the main view and the view note of acme.notes,
-// as the spec gives them in JSON.
-const notesMainJSON = `{"body": [
-  {"collection": {"call": {"method": 0}, "query": [0],
+// notesMainJSON and notesNoteJSON are the main view and the view note of
+// acme.notes, as the spec gives them (views.derived.cases).
+const notesCollectionJSON = `{"id": "list-notes", "call": {"method": 0}, "query": [0],
     "open": {"view": "note", "input": {"type": 64, "set": [{"to": [], "from": {"item": [0]}}]}},
     "actions": [
-      {"action": {"call": {"method": 4, "set": [{"to": [0], "from": {"item": [0]}}]}}},
-      {"action": {"call": {"method": 5, "set": [{"to": [0], "from": {"item": [0]}}]}}}
+      {"action": {"id": "archive-note", "call": {"method": 4, "set": [{"to": [0], "from": {"item": [0]}}]}}},
+      {"action": {"id": "delete-note", "call": {"method": 5, "set": [{"to": [0], "from": {"item": [0]}}]}, "menu": true}}
     ],
-    "add": {"call": {"method": 2}}}}
-]}`
+    "add": {"id": "create-note", "call": {"method": 2}}}`
+
+const notesMainJSON = `{"body": [{"collection": ` + notesCollectionJSON + `}]}`
 
 const notesNoteJSON = `{"input": 64, "body": [
-  {"record": {"call": {"method": 1, "set": [{"to": [0], "from": {"input": []}}]},
+  {"record": {"id": "get-note", "call": {"method": 1, "set": [{"to": [0], "from": {"input": []}}]},
     "actions": [
-      {"form": {"call": {"method": 3, "set": [{"to": [0], "from": {"input": []}}]},
-        "load": {"method": 1, "set": [{"to": [0], "from": {"input": []}}]},
-        "initial": [{"to": [1], "from": {"item": [1]}}, {"to": [2], "from": {"item": [2]}}]}},
-      {"action": {"call": {"method": 4, "set": [{"to": [0], "from": {"input": []}}]}}},
-      {"action": {"call": {"method": 5, "set": [{"to": [0], "from": {"input": []}}]},
-        "then": {"view": ""}}}
+      {"form": {"id": "update-note", "call": {"method": 3, "set": [{"to": [0], "from": {"input": []}}]},
+        "load": {"method": 1, "set": [{"to": [0], "from": {"input": []}}]}}},
+      {"action": {"id": "archive-note", "call": {"method": 4, "set": [{"to": [0], "from": {"input": []}}]}}},
+      {"action": {"id": "delete-note", "call": {"method": 5, "set": [{"to": [0], "from": {"input": []}}]},
+        "menu": true, "then": {}}}
     ]}}
 ]}`
-
-// onItem is a call that sets the key part, field 0, from the item's field 0.
-func onItem(m int) []any { return vCallOf(m, vAssignOf(vPathOf(0), vFromItem(0))) }
-
-// onInput is a call that sets the key part, field 0, from the view's input.
-func onInput(m int) []any { return vCallOf(m, vAssignOf(vPathOf(0), vFromInput())) }
-
-// opens is the link of a collection's entry to the view of its thing: the
-// view's input, of the key type, is the item's field 0.
-func opens(view string, key int) []any {
-	return []any{view, nil, nil, []any{key, list(vAssignOf(vPathOf(), vFromItem(0)))}}
-}
-
-func vCollectionOf(fields map[int]any) []any { return []any{6, sv(fields)} }
-
-func notesViews() (main, note []any) {
-	main = vViewOf(vCollectionOf(map[int]any{0: vCallOf(0), 9: opens("note", 64),
-		10: list(vActionOf2(onItem(4)), vActionOf2(onItem(5))), 11: []any{vCallOf(2)}, 12: vPathOf(0)}))
-	loadNote := vCallOf(1, vAssignOf(vPathOf(0), vFromInput()))
-	note = []any{nil, nil, nil, 64, nil, list([]any{7, sv(map[int]any{0: onInput(1), 4: list(
-		[]any{2, sv(map[int]any{0: onInput(3), 8: loadNote, 9: list(vAssignOf(vPathOf(1), vFromItem(1)), vAssignOf(vPathOf(2), vFromItem(2)))})},
-		vActionOf2(onInput(4)),
-		[]any{3, sv(map[int]any{0: onInput(5), 6: []any{""}})},
-	)})})}
-	return
-}
-
-func vActionOf2(call []any) []any { return []any{3, []any{call}} }
 
 func sameJSON(got any, want string) {
 	var w any
@@ -872,47 +1212,52 @@ func thingVectors() []any {
 		derivedLayout = "views.derived.main.derived_layout"
 	)
 	notes := thingsNotes()
-	notesMain, notesNote := notesViews()
+	notesMain, notesNote := view(notesMainJSON), view(notesNoteJSON)
 	sameJSON(viewJSON(notesMain), notesMainJSON)
 	sameJSON(viewJSON(notesNote), notesNoteJSON)
 
 	// acme.docs: a document's view holds the record of the document and, in a
 	// section, the entries that stand under it.
 	docs := thingsDocs()
-	docsMain := vViewOf(vCollectionOf(map[int]any{0: vCallOf(0), 9: opens("document", 64)}))
-	docsDocument := []any{nil, nil, nil, 64, nil, list(
-		[]any{7, sv(map[int]any{0: onInput(1)})},
-		vSectionOf("List entries", vCollectionOf(map[int]any{0: onInput(2), 6: 83, 9: opens("entry", 65)})),
-	)}
-	docsEntry := []any{nil, nil, nil, 65, nil, list([]any{7, sv(map[int]any{0: onInput(3)})})}
+	docsMain := view(`{"body": [{"collection": {"id": "list-documents", "call": {"method": 0}, "search": true,
+  "open": {"view": "document", "input": {"type": 64, "set": [{"to": [], "from": {"item": [0]}}]}}}}]}`)
+	docsDocument := view(`{"input": 64, "body": [
+  {"record": {"id": "get-document", "call": {"method": 1, "set": [{"to": [0], "from": {"input": []}}]}}},
+  {"section": {"id": "entry", "title": "List entries", "body": [
+    {"collection": {"id": "list-entries", "call": {"method": 2, "set": [{"to": [0], "from": {"input": []}}]}, "layout": "timeline", "search": true,
+      "open": {"view": "entry", "input": {"type": 65, "set": [{"to": [], "from": {"item": [0]}}]}}}}]}}]}`)
+	docsEntry := view(`{"input": 65, "body": [{"record": {"id": "get-entry", "call": {"method": 3, "set": [{"to": [0], "from": {"input": []}}]}}}]}`)
 
 	events := thingsEvents()
-	eventsMain := vViewOf(vCollectionOf(map[int]any{0: vCallOf(0), 1: vPathOf(0), 3: vPathOf(1)}))
+	eventsMain := view(`{"body": [{"collection": {"id": "watch-events", "call": {"method": 0}, "path": [0], "remove": [1], "search": true}}]}`)
 
 	tickets := thingsTickets()
-	ticketsMain := vViewOf(
-		vCollectionOf(map[int]any{0: vCallOf(0), 1: vPathOf(0), 6: 82, 10: list(vActionOf2(onItem(3))), 11: []any{vCallOf(1)}, 12: vPathOf(0),
-			14: []any{vPathOf(1), vPathOf(1)}}),
-		vFormOf(2))
+	ticketsMain := view(`{"actions": [{"form": {"id": "update-ticket", "call": {"method": 2}}}], "body": [
+  {"collection": {"id": "list-tickets", "call": {"method": 0}, "path": [0], "layout": "tree", "query": [0],
+    "actions": [{"action": {"id": "delete-ticket", "call": {"method": 3, "set": [{"to": [0], "from": {"item": [0]}}]}, "menu": true}}],
+    "add": {"id": "create-ticket", "call": {"method": 1}}, "page": {"token": [1], "next": [1]}}}]}`)
 
-	papersMain := vViewOf(vCollectionOf(map[int]any{0: vCallOf(0), 12: vPathOf(2), 13: list(
-		sv(map[int]any{0: vPathOf(0)}), sv(map[int]any{0: vPathOf(1)}))}))
-	shelvesMain := vViewOf(vCollectionOf(map[int]any{0: vCallOf(0), 13: list(sv(map[int]any{0: vPathOf(0)}))}))
-	blobsMain := vViewOf([]any{2, sv(map[int]any{0: vCallOf(0), 6: opens("blob-info", 64)})}, vFormOf(1))
-	blobsInfo := []any{nil, nil, nil, 64, nil, list([]any{7, sv(map[int]any{0: onInput(0), 4: list(
-		vActionOf2(onInput(2)), []any{3, sv(map[int]any{0: onInput(3), 6: []any{""}})})})})}
-	jobsMain := vViewOf(vCollectionOf(map[int]any{0: vCallOf(0), 1: vPathOf(0), 13: list(sv(map[int]any{0: vPathOf(1)})), 14: []any{vPathOf(0), vPathOf(1)}}))
-	wholeInput := vCallOf(2, vAssignOf(vPathOf(), vFromInput()))
-	filesMain := vViewOf(vCollectionOf(map[int]any{0: vCallOf(0), 9: opens("file", 64), 13: list(sv(map[int]any{0: vPathOf()}))}))
-	filesFile := []any{nil, nil, nil, 64, nil, list(
-		[]any{7, sv(map[int]any{0: vCallOf(1, vAssignOf(vPathOf(), vFromInput())), 4: list([]any{2, sv(map[int]any{0: onInput(3), 8: vCallOf(1, vAssignOf(vPathOf(), vFromInput()))})})})},
-		vSectionOf("List versions", vCollectionOf(map[int]any{0: wholeInput})),
-	)}
+	papersMain := view(`{"body": [{"collection": {"id": "list-papers", "call": {"method": 0}, "query": [2], "filters": [{"path": [0]}, {"path": [1]}]}}]}`)
+	shelvesMain := view(`{"body": [{"collection": {"id": "list-shelves", "call": {"method": 0}, "search": true, "filters": [{"path": [0]}]}}]}`)
+	blobsMain := view(`{"actions": [{"form": {"id": "create-blob", "call": {"method": 1}}}], "body": [
+  {"form": {"id": "get-blob", "call": {"method": 0}, "present": "inline",
+    "then": {"view": "blob-info", "input": {"type": 64, "set": [{"to": [], "from": {"item": [0]}}]}}}}]}`)
+	blobsInfo := view(`{"input": 64, "body": [{"record": {"id": "get-blob", "call": {"method": 0, "set": [{"to": [0], "from": {"input": []}}]}, "actions": [
+  {"action": {"id": "read-blob", "call": {"method": 2, "set": [{"to": [0], "from": {"input": []}}]}}},
+  {"action": {"id": "delete-blob", "call": {"method": 3, "set": [{"to": [0], "from": {"input": []}}]}, "menu": true, "then": {}}}]}}]}`)
+	jobsMain := view(`{"body": [{"collection": {"id": "list-jobs", "call": {"method": 0}, "path": [0], "search": true, "filters": [{"path": [1]}], "page": {"token": [0], "next": [1]}}}]}`)
+	filesMain := view(`{"body": [{"collection": {"id": "list-files", "call": {"method": 0}, "search": true, "filters": [{"path": []}],
+  "open": {"view": "file", "input": {"type": 64, "set": [{"to": [], "from": {"item": [0]}}]}}}}]}`)
+	filesFile := view(`{"input": 64, "body": [
+  {"record": {"id": "get-file", "call": {"method": 1, "set": [{"to": [], "from": {"input": []}}]}, "actions": [
+    {"form": {"id": "move-file", "call": {"method": 3, "set": [{"to": [0], "from": {"input": []}}]}, "load": {"method": 1, "set": [{"to": [], "from": {"input": []}}]}}}]}},
+  {"section": {"id": "version", "title": "List versions", "body": [
+    {"collection": {"id": "list-versions", "call": {"method": 2, "set": [{"to": [], "from": {"input": []}}]}, "search": true}}]}}]}`)
 
 	return []any{
-		derivedVector("notes-main", cases, "The main view of the canonical acme.notes: a collection of the Note, whose lister listNotes has the optional field query, so that is its query; an entry opens the view note with its id as the input; the actions of an entry are the methods of effect run and delete, with the id set from the item; and its add is the form of createNote. The getter, the maker and the other thing methods are left out of the body.",
+		derivedVector("notes-main", cases, "The main view of the canonical acme.notes: a collection of the Note, whose lister listNotes has the optional field query, so that is its query; an entry opens the view note with its id as the input; the actions of an entry are the methods of effect run and delete, with the id set from the item, the delete in the menu of more commands; and its add is the form of createNote. Each element has its method's name in words as its id. The getter, the maker and the other thing methods are left out of the body.",
 			notes, "use", "", []string{"note"}, notesMain),
-		derivedVector("notes-note", cases, "The view note of the canonical acme.notes: a record of getNote with the key set from the view's input, and the commands on the note: updateNote as a form that loads the note with getNote and starts with its title and body, archiveNote as an action, and deleteNote as an action that leaves the view for the main view.",
+		derivedVector("notes-note", cases, "The view note of the canonical acme.notes: a record of getNote with the key set from the view's input, and the commands on the note: updateNote as a form that loads the note with getNote and starts with its title and body, archiveNote as an action, and deleteNote as an action in the menu of more commands that leaves the view for the main view.",
 			notes, "use", "note", []string{"note"}, notesNote),
 		derivedVector("docs-main", collection, "A thing with a lister that has nothing to fill but filter fields gets a collection in the main view and opens its view; a thing whose lister takes a key of a thing that has a view stands under that thing and has no collection here, nor has the method of the thing's view.",
 			docs, "use", "", []string{"document", "entry"}, docsMain),
@@ -956,7 +1301,7 @@ func noDerivedVector() O {
 // of the views a facet authors, by its annotation, which counts as absent
 // unless it is a map from view names to values that decode as a View.
 func authoredVector() O {
-	setup := vViewOf(vText("Set up"))
+	setup := view(`{"body": [{"text": {"text": "Set up"}}]}`)
 	row := func(note string, annotation any, names ...string) O {
 		return o("annotation_cbor", hx(enc(annotation)), "names", list(strs(names)...), "note", note)
 	}
@@ -968,7 +1313,7 @@ func authoredVector() O {
 			row("not a map", 7),
 			row("a name that breaks the grammar makes the whole annotation absent", map[string]any{"setup": setup, "Set Up": setup}),
 			row("a value that is no View makes the whole annotation absent", map[string]any{"setup": setup, "audit": "text"}),
-			row("a view whose body holds an element of the wrong shape", map[string]any{"setup": []any{nil, nil, []any{[]any{1, "show"}}}}),
+			row("a view whose body holds an element of the wrong shape", map[string]any{"setup": []any{nil, nil, nil, nil, nil, nil, []any{[]any{1, "show"}}}}),
 		})
 }
 
@@ -1217,17 +1562,77 @@ func watchedVectors() []any {
 
 func viewsVectors() O {
 	vs := hubfacetVectors("views", viewsIface(), viewsFacet(22),
-		"The canonical interface document of sparrow.views 2.3, which the library generates from the spec's contract: the types View (64) to Embed (93), the sigils 64 to 91 of the enums Intent, Control, Layout and Tone, Control's last value, hex, being 91, and service 0 Views with one method, 0 open, which takes an OpenView and returns a stream of View ([3, 64]); its flags are 0x10 (output end) and no other. The document is named sparrow.views, version \"2.3.0\", carries no annotations, and its method lists no errors, since every error it uses is a core code.",
-		"A hub's sparrow.views facet under facet ID 22 (the hub's choice): name sparrow.views, version 2.3.0, the interface's types, service and sigils, and implements the interface hash. It implements views/interface.",
+		"The canonical interface document of sparrow.views 3.0, which the library generates from the spec's contract: the 73 types View (64) to FileRoot (136), the sigils 64 to 138 of the enums, named Enum.value as in Control.dateTime, and service 0 Views with two methods, 0 open, which takes an OpenView and returns a stream of ViewUpdate, and 1 navigation, which takes an OpenNavigation and returns a stream of Navigation; the flags of both are 0x10 (output end) and no other. The document is named sparrow.views, version \"3.0.0\", carries no annotations, and its methods list no errors, since every error they use is a core code.",
+		"A hub's sparrow.views facet under facet ID 22 (the hub's choice): name sparrow.views, version 3.0.0, the interface's types, service and sigils, and implements the interface hash. It implements views/interface.",
 		"views.contract, schema.interfaces, schema.canonical_form", "views.serving.hub_facet.views_facet, schema.interfaces")
 	for _, c := range derivedCases() {
-		vs = append(vs, derivedVector(c.name, c.spec, c.desc, c.facet(), c.level, "", nil, vViewOf(c.want...)))
+		vs = append(vs, derivedVector(c.name, c.spec, c.desc, c.facet(), c.level, "", nil, view(c.want)))
 	}
 	vs = append(vs, layoutVectors()...)
 	vs = append(vs, thingVectors()...)
 	vs = append(vs, noDerivedVector())
 	vs = append(vs, authoredVector())
 	vs = append(vs, watchedVectors()...)
+	vs = append(vs, patchVectors()...)
+	vs = append(vs, navigationVector())
 	vs = append(vs, descriptionVectors()...)
 	return o("area", "views", "vectors", vs)
+}
+
+// patchVectors are the patches the hub sends for a view that changed
+// (views.serving.hub_facet.view_patch): the view sent last, the new one, and
+// what is sent, none where they are equal.
+func patchVectors() []any {
+	old := `{"title": "Desk", "body": [
+  {"text": {"id": "a", "text": "One"}}, {"text": {"id": "b", "text": "Two"}}, {"text": {"id": "c", "text": "Three"}}]}`
+	vector := func(name, desc, newJSON, update string) O {
+		before, after := view(old), view(newJSON)
+		var u any
+		var uCBOR, uJSON any
+		if update != "" {
+			x := fromJSON(vViewUpdate, update)
+			u, uCBOR, uJSON = tj(x), hx(enc(x)), jsonForm(viewsFacet(22), vViewUpdate, x)
+		}
+		return o("name", "views/patch/"+name, "description", desc, "spec", "views.serving.hub_facet.view_patch", "type", "view_patch",
+			"old", tj(before), "old_cbor", hx(enc(before)), "new", tj(after), "new_cbor", hx(enc(after)),
+			"update", u, "update_cbor", uCBOR, "update_json", uJSON)
+	}
+	return []any{
+		vector("changes", "A body whose elements all have ids, the ones it shares with the old body in the same order, changes by a patch: the removes in the old body's order, the replaces in the new body's, and an insert of each run of new elements, before the element after it or at the end.",
+			`{"title": "Desk", "body": [
+  {"text": {"id": "x", "text": "Zero"}}, {"text": {"id": "a", "text": "One"}}, {"text": {"id": "c", "text": "Three!"}},
+  {"text": {"id": "y", "text": "Four"}}, {"text": {"id": "z", "text": "Five"}}]}`,
+			`{"patch": [
+  {"remove": "b"},
+  {"replace": {"text": {"id": "c", "text": "Three!"}}},
+  {"insert": {"before": "a", "elements": [{"text": {"id": "x", "text": "Zero"}}]}},
+  {"insert": {"elements": [{"text": {"id": "y", "text": "Four"}}, {"text": {"id": "z", "text": "Five"}}]}}]}`),
+		vector("same", "A view equal to the one sent last sends nothing.", old, ""),
+		vector("title", "A view whose title changed is sent whole.",
+			`{"title": "Counter", "body": [
+  {"text": {"id": "a", "text": "One"}}, {"text": {"id": "b", "text": "Two"}}, {"text": {"id": "c", "text": "Three"}}]}`,
+			`{"view": {"title": "Counter", "body": [
+  {"text": {"id": "a", "text": "One"}}, {"text": {"id": "b", "text": "Two"}}, {"text": {"id": "c", "text": "Three"}}]}}`),
+		vector("reordered", "A body whose shared ids stand in another order is sent whole.",
+			`{"title": "Desk", "body": [
+  {"text": {"id": "b", "text": "Two"}}, {"text": {"id": "a", "text": "One"}}, {"text": {"id": "c", "text": "Three"}}]}`,
+			`{"view": {"title": "Desk", "body": [
+  {"text": {"id": "b", "text": "Two"}}, {"text": {"id": "a", "text": "One"}}, {"text": {"id": "c", "text": "Three"}}]}}`),
+		vector("no-id", "A body with an element without an id is sent whole.",
+			`{"title": "Desk", "body": [{"text": {"id": "a", "text": "One"}}, {"text": {"text": "Two"}}]}`,
+			`{"view": {"title": "Desk", "body": [{"text": {"id": "a", "text": "One"}}, {"text": {"text": "Two"}}]}}`),
+	}
+}
+
+// navigationVector is the navigation merged from the canonical acme.notes
+// alone (views.navigation.derived.derived_example).
+func navigationVector() O {
+	n := fromJSON(vNavigation, `{"nodes": [
+  {"id": "main", "facet": "acme.notes", "kind": "area", "title": "acme.notes", "open": {}},
+  {"id": "list-notes", "facet": "acme.notes", "kind": "collection", "title": "Notes", "in": {"node": "main"}, "purpose": "browse",
+   "collection": `+notesCollectionJSON+`}]}`)
+	return o("name", "views/navigation/notes", "description", "The merged navigation of a schema that lists only the canonical acme.notes, which authors none: its derived nodes, the facet's main page, an area since its main view holds a collection, titled with the facet's listed name for want of a sparrow.title, and in it a node of the collection, titled with the lister's plain title and holding the collection of the main view; each with facet set to the facet's listed name.",
+		"spec", "views.navigation.derived.derived_example, views.navigation.merging.merged", "type", "navigation",
+		"facets", []any{tj(thingsNotes())}, "caller_level", "use",
+		"navigation", tj(n), "navigation_cbor", hx(enc(n)), "navigation_json", jsonForm(viewsFacet(22), vNavigation, n))
 }

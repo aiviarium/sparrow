@@ -1,0 +1,138 @@
+/// The builds of each project, and their logs.
+@display("Builds")
+@icon("hammer")
+builds: service {
+  | Starts, lists and follows the builds of a project of acme.projects.
+
+  /// Lists a project's builds, the latest first, a page at a time.
+  list_builds(project: ProjectId, state?: BuildState, query?: String, page_token?: String): call(BuildPage)
+  get_build(id: BuildId): call(Build)
+  start_build(project: ProjectId, ref: String = "main"): call(Build)
+  cancel_build(id: BuildId): call
+  delete_build(id: BuildId): call
+  /// A build's log, line by line as it runs.
+  build_log(id: BuildId): call(Stream(LogLine))
+  /// How long a project's builds have taken of late.
+  build_stats(project: ProjectId): call(BuildStats)
+}
+
+/// Which build, a key that never changes.
+BuildId = String
+
+/// Where a build stands.
+BuildState: enum {
+  @tone(info)
+  running: Self
+  @tone(positive)
+  passed: Self
+  @tone(critical)
+  failed: Self
+  @tone(neutral)
+  cancelled: Self
+}
+
+/// A build of a project.
+Build: type {
+  id: BuildId
+  @ref(facet = "acme.projects", view = "project")
+  project: ProjectId
+  @role(title)
+  ref: String
+  state: BuildState
+  started_at: Timestamp
+  @unit("s")
+  duration: Int
+  tests_passed: Int
+  tests_failed: Int
+}
+
+/// A page of builds.
+BuildPage: type {
+  builds: List(Build)
+  next_page_token?: String
+}
+
+/// A line of a build's log.
+LogLine: type {
+  n: Int
+  text: String
+  at: Timestamp
+}
+
+/// What a project's builds have taken of late.
+BuildStats: type {
+  builds: Int
+  passed: Int
+  @unit("s")
+  median_duration: Int
+}
+
+/// The builds of each project of acme.projects.
+@display("Builds")
+acme_builds: sparrow.facet("acme.builds", version = "1.0.0", case = camel) {
+  service(builds) {
+    list_builds = method<idempotent>()
+    get_build = method<idempotent>()
+    start_build = method()
+    cancel_build = method()
+    delete_build = method()
+    build_log = method<idempotent>()
+    build_stats = method<idempotent>()
+  }
+
+  // A project's pipeline: its numbers, its builds a page at a time, and the
+  // log of the one picked.
+  view("pipeline", {
+    title = "Pipeline",
+    icon = "workflow",
+    input = ProjectId,
+    width = wide,
+    state = [{name = "build", type = BuildId}],
+    actions = [
+      {form = {id = "start", call = {method = start_build, set = [{to = [project], from = {input = []}}]}, label = "Start a build", icon = "play",
+        emphasis = primary, present = dialog, fields = [{path = [ref], label = "Branch or tag"}],
+        result = {fields = [[id], [state]]}, write = [{state = "build", from = {item = [id]}}]}},
+    ],
+    body = [
+      {grid = {id = "stats", columns = 3, density = compact, body = [
+        {metric = {id = "total", call = {method = build_stats, set = [{to = [project], from = {input = []}}]}, path = [builds], label = "Builds"}},
+        {metric = {id = "passed", call = {method = build_stats, set = [{to = [project], from = {input = []}}]}, path = [passed], label = "Passed", of = [builds]}},
+        {metric = {id = "median", call = {method = build_stats, set = [{to = [project], from = {input = []}}]}, path = [median_duration], label = "Median time"}},
+      ]}},
+      {split = {id = "runs", panes = [
+        {id = "list", width = medium, body = [
+          {collection = {
+            id = "builds",
+            call = {method = list_builds, set = [{to = [project], from = {input = []}}]},
+            path = [builds], key = [id], layout = timeline, query = [query], search = true,
+            item = {title = [ref], status = [state], time = [started_at], badges = [[tests_failed]]},
+            filters = [{path = [state], label = "State"}],
+            page = {token = [page_token], next = [next_page_token]},
+            select = {state = "build"},
+            actions = [
+              {action = {id = "cancel", call = {method = cancel_build, set = [{to = [id], from = {item = [id]}}]}, label = "Cancel", icon = "circle-stop",
+                when = {compare = {source = {item = [state]}, value = "running"}}}},
+            ],
+            empty = "No builds yet: start one.",
+          }},
+        ]},
+        {id = "log", title = "Log", body = [
+          {show = {
+            id = "log-lines", when = {holds = {state = {name = "build"}}},
+            call = {method = build_log, set = [{to = [id], from = {state = {name = "build"}}}]},
+            display = {key = [n], fields = [[n], [text]]},
+          }},
+        ]},
+      ]}},
+    ],
+  })
+
+  nav("project-builds", {kind = collection, for = {kind = "project", facet = "acme.projects"}, title = "Builds", icon = "hammer",
+    purpose = operate, keywords = ["ci", "pipeline"],
+    collection = {call = {method = list_builds, set = [{to = [project], from = {item = []}}]}, path = [builds],
+      item = {title = [ref], status = [state], time = [started_at]}, layout = timeline,
+      page = {token = [page_token], next = [next_page_token]},
+      open = {view = "build", input = {type = BuildId, set = [{to = [], from = {item = [id]}}]}}}})
+  nav("pipeline", {kind = page, for = {kind = "project", facet = "acme.projects"}, icon = "workflow", purpose = operate, opens = keep,
+    open = {view = "pipeline", input = {type = ProjectId, set = [{to = [], from = {item = []}}]}}})
+}

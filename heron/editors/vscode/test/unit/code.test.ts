@@ -127,7 +127,7 @@ test("frames load from a loopback server that sends the web assets that were kep
   }
 });
 
-const embedView = { body: [{ embed: { web: "editor", height: 180, fallback: [{ text: "No editor." }] } }] } as unknown as ViewJson;
+const embedView = { body: [{ embed: { web: "editor", height: 180, fallback: [{ text: { text: "No editor." } }] } }] } as unknown as ViewJson;
 const frameAt = "vscode-resource:/editor.html";
 const rpc = (id: number | undefined, method: string, params?: unknown) => ({ jsonrpc: "2.0", ...(id === undefined ? {} : { id }), method, ...(params === undefined ? {} : { params }) });
 const embed = (b: Block | undefined) => {

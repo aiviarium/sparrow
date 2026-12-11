@@ -1,8 +1,8 @@
 // What a renderer decides, with no page in it (sparrow.views.rendering): the
-// hub's OpenAPI document, a view and what a person does go in; what to draw
-// and which calls to make come out, as plain data. The web shell (app.js)
-// and the editor extension each draw these nodes in their own way; view.d.ts
-// types them.
+// hub's OpenAPI document, a view, the state it holds and what a person does go
+// in; what to draw and which calls to make come out, as plain data. The web
+// shell (app.js) and the editor extension each draw these nodes in their own
+// way; view.d.ts types them. nav.js does the same for a navigation.
 //
 // A view names methods, types and fields by id. The document carries them as
 // x-sparrow-method, x-sparrow-type and x-sparrow-tags, and the JSON Schema of
@@ -13,7 +13,10 @@
 // call and `input` the input its `set` filled, or, where it has no call,
 // `value` of `schema` from the item at hand. The functions of a node's kind
 // (entriesOf, recordOf, contentOf, metricOf) read a result of its call, or the
-// node's own `value`, into what is drawn.
+// node's own `value`, into what is drawn. Every planned node has a `slot`, by which a
+// renderer carries what a person did to it over to the node of the next plan,
+// and a `sig`, which says whether the node itself, apart from the elements it
+// holds, is the one it drew.
 
 /** A name in words (sparrow.views.descriptions.name_in_words). */
 export function words(name) {
@@ -69,7 +72,7 @@ export function describe(doc) {
   for (const [key, schema] of Object.entries(schemas)) {
     const name = key.slice(0, key.lastIndexOf('.'))
     const f = Object.values(facets).find((x) => x.name.replaceAll('/', '_') === name)
-    if (f && schema['x-sparrow-type'] !== undefined) f.types[schema['x-sparrow-type']] = { name: key.slice(name.length + 1), schema }
+    if (f && schema['x-sparrow-type'] !== undefined) f.types[schema['x-sparrow-type']] = { name: key.slice(name.length + 1), schema, ref: { $ref: '#/components/schemas/' + key } }
   }
   for (const [path, item] of Object.entries(doc.paths ?? {})) {
     const op = item.post
@@ -101,6 +104,16 @@ export function describe(doc) {
   }
   return { title: doc.info?.title, schemas, facets }
 }
+
+// The built-in types by TypeId (sparrow.schema.types), as the document writes their schemas.
+const BUILTIN = [
+  { type: 'null' }, { type: 'boolean' }, { type: 'integer' }, { type: 'integer', minimum: 0 }, { type: 'number' }, { type: 'number' }, { type: 'string' },
+  { type: 'string', contentEncoding: 'base64' }, { type: 'string', format: 'date-time' }, { type: 'string', format: 'uuid' },
+  { type: 'object', required: ['type', 'value'], additionalProperties: false, properties: { type: { type: 'integer', minimum: 0 }, value: {} } }, { type: 'string' },
+]
+
+/** The schema of a type of a facet by its TypeId, a built-in one or a named one (as the alias that names it, so its roles and references stay); none where the facet has no such type. */
+export const typeById = (f, id) => (id < 32 ? BUILTIN[id] : f?.types[id]?.ref)
 
 /**
  * The method a code bridge's call names (sparrow.views.code.bridge_section.method_names):
@@ -140,52 +153,6 @@ export function ifaceTitle(m, iface, names) {
 }
 
 /**
- * The facets to list for a filter, in groups: those of an interface that
- * several implement under its name (`iface`), each by its title, and the
- * others by the dotted prefix of their names (their name up to the last dot,
- * none for a name without one), each by name. The group of no prefix comes
- * first, then the others by their prefix or interface. A facet matches where
- * its name, title or description holds the filter, or its interface's name.
- */
-export function groups(m, filter = '') {
-  const q = filter.trim().toLowerCase()
-  const ifaces = interfaces(m)
-  const by = new Map()
-  for (const f of listed(m)) {
-    if (q && !`${f.name}\n${f.title}\n${f.description ?? ''}\n${f.iface ?? ''}`.toLowerCase().includes(q)) continue
-    const key = ifaces.has(f.iface) ? 'i:' + f.iface : 'p:' + f.name.slice(0, Math.max(f.name.lastIndexOf('.'), 0))
-    by.set(key, [...(by.get(key) ?? []), f.name])
-  }
-  const order = (a, b) => (a < b ? -1 : a > b ? 1 : 0)
-  const title = (n) => m.facets[n].title
-  return [...by].sort((a, b) => order(a[0].slice(2), b[0].slice(2)) || order(a[0], b[0])).map(([key, names]) => key.startsWith('i:')
-    ? { iface: key.slice(2), title: ifaceTitle(m, key.slice(2), ifaces.get(key.slice(2))), count: ifaces.get(key.slice(2)).length, names: names.sort((a, b) => order(title(a), title(b)) || order(a, b)) }
-    : { prefix: key.slice(2), names: names.sort(order) })
-}
-
-/** What the fragment of an address names (sparrow.views.rendering.finding.address): the facet, the view, the view's input and whether the explorer is open. */
-export function routeOf(hash) {
-  const p = new URLSearchParams(hash.replace(/^#/, ''))
-  const route = { facet: p.get('facet') ?? '', view: p.get('view') ?? '', api: p.has('api') }
-  try {
-    const i = JSON.parse(p.get('input'))
-    if (Number.isInteger(i?.type)) route.input = { type: i.type, value: i.value }
-    else if (i && 'value' in i) route.input = { value: i.value } // typed by the view it opens
-  } catch { /* no input, or none that reads */ }
-  return route
-}
-
-/** The fragment that names a route; routeOf reads it back. */
-export function hashOf({ facet, view, input, api }) {
-  const p = new URLSearchParams()
-  if (facet) p.set('facet', facet)
-  if (view) p.set('view', view)
-  if (input) p.set('input', JSON.stringify({ type: input.type, value: input.value }))
-  if (api) p.set('api', '')
-  return '#' + p
-}
-
-/**
  * The explorer of a facet (sparrow.views.rendering.finding.explorer_view): a
  * view with a section for each method, in MethodId order, holding its
  * description and the element a derived view has for it: a show of an
@@ -198,7 +165,7 @@ export function explorer(m, f) {
     const k = kind(shape(m, me.input))
     const nothing = !me.inStream && (k === 'unit' || (k === 'struct' && !shape(m, me.input).required?.length))
     const element = me.idempotent && me.effect === 'read' && !me.download && nothing ? { show: call } : k === 'unit' ? { action: call } : { form: call }
-    return { section: { title: me.title, body: [...(me.description ? [{ text: me.description }] : []), element] } }
+    return { section: { title: me.title, body: [...(me.description ? [{ text: { text: me.description } }] : []), element] } }
   })
   return { body }
 }
@@ -574,37 +541,151 @@ function mediaOf(m, s, path) {
 
 const note = (text) => ({ t: 'note', text })
 
-// A call's input, filled from what is at hand: at = {item, input}, each {schema, value}.
+// -- Sources, state and conditions (sparrow.views.state).
+//
+// What is at hand is `at`: `item` and `input`, each {schema, value}, and `state`, by name {schema, value, many}.
+
+const STATE_NAME = /^[a-z][a-z0-9_]*$/
+const ID_RE = /^[A-Za-z0-9_.-]{1,64}$/
+const LITERALS = { bool: 'boolean', int: 'integer', text: 'string' }
+
+// The value a source reaches, with its schema, or the problem. A literal alone has the type of its kind; the part of a value that is absent has no value.
+function sourceAt(m, from, at) {
+  const [k] = Object.keys(from ?? {})
+  if (k === 'value') {
+    const [[t, v]] = Object.entries(from.value)
+    return { schema: { type: LITERALS[t] }, value: v }
+  }
+  let src
+  let path
+  if (k === 'state') {
+    src = at.state?.[from.state.name]
+    path = from.state.path ?? []
+    if (!src) return { error: `the state ${from.state.name} isn't declared` }
+  } else if (k === 'item' || k === 'input') {
+    src = at[k]
+    path = from[k]
+    if (!src) return { error: k === 'item' ? 'an item source has no item at hand' : 'an input source is in a view without an input' }
+  } else return { error: "a source of a kind this renderer doesn't know" }
+  const t = typeAt(m, src.schema, path)
+  return t ? { schema: t.schema, value: valueAt(m, src.schema, src.value, path) } : { error: `[${path}] leads nowhere from where it starts` }
+}
+
+// What a source gives the part of type `s` that it sets (assign_sources, assign_items, literal_conversion): {v}, {} where it reaches no value, or {error}. `current` is what the part holds, to which a value of the type of a list's items is added.
+function take(m, s, from, at, current) {
+  if (from.value) {
+    const lit = literal(m, s, from.value)
+    return lit ? { v: lit.v } : { error: `the literal ${JSON.stringify(from.value)} doesn't read as the value it sets` }
+  }
+  const r = sourceAt(m, from, at)
+  if (r.error) return r
+  const adds = kind(shape(m, s)) === 'list' && sig(m, r.schema) === sig(m, shape(m, s).items)
+  if (!adds && sig(m, r.schema) !== sig(m, s)) return { error: 'a source reaches a value of another type than the part it sets' }
+  if (r.value === undefined) return {}
+  return { v: adds ? [...(current ?? []), r.value] : r.value }
+}
+
+/** The state a view declares, by name: {schema, many, value} each, the value from its `initial`; or `{error}` where it doesn't resolve (state_unresolved, state_initial). */
+export function initialState(m, f, v, input) {
+  const state = {}
+  for (const d of v.state ?? []) {
+    const base = typeById(f, d.type)
+    if (!STATE_NAME.test(d.name ?? '') || d.name in state || !base) return { error: `the view's state ${d.name} doesn't resolve: its name breaks the grammar or is declared twice, or its type is none` }
+    state[d.name] = { schema: d.many ? { type: 'array', items: base } : base, many: !!d.many }
+  }
+  for (const d of v.state ?? []) {
+    if (!d.initial) continue
+    const r = take(m, state[d.name].schema, d.initial, { input }, undefined)
+    if (r.error) return { error: `the state ${d.name} starts from something that doesn't resolve: ${r.error}` }
+    state[d.name].value = r.v
+  }
+  return { state }
+}
+
+/** The state of a new view, the values of the old one kept for each name and type the new one declares too (state_kept). */
+export function carryState(m, old, next) {
+  const out = {}
+  for (const [name, s] of Object.entries(next)) out[name] = old?.[name] && sig(m, old[name].schema) === sig(m, s.schema) && old[name].many === s.many ? { ...s, value: old[name].value } : s
+  return out
+}
+
+/** The state with one value written, as a person sets it; the same where the state isn't declared. */
+export const writeState = (state, name, value) => (state[name] ? { ...state, [name]: { ...state[name], value } } : state)
+
+/**
+ * The state after the writes of an action or a form, in order, each from the values at hand with the writes before it done
+ * (writes, write_timing); `{error}` where one doesn't resolve. A write with no `from` unsets.
+ */
+export function applyWrites(m, state, writes = [], at = {}) {
+  let st = state
+  for (const w of writes) {
+    const s = st[w.state]
+    if (!s) return { error: `the state ${w.state} isn't declared` }
+    const r = w.from ? take(m, s.schema, w.from, { ...at, state: st }, undefined) : {}
+    if (r.error) return { error: `a write to ${w.state}: ${r.error}` }
+    st = writeState(st, w.state, r.v)
+  }
+  return { state: st }
+}
+
+/** Whether a value holds something (holds_value): it is there and is none of `false`, empty text, an empty list, set or map. */
+export function holds(m, s, v) {
+  if (v === undefined || v === null || v === false || v === '') return false
+  if (Array.isArray(v)) return v.length > 0
+  return !(kind(shape(m, s ?? {})) === 'map' && typeof v === 'object' && !Object.keys(v).length)
+}
+
+const byPoints = (a, b) => { const [x, y] = [[...a], [...b]]; for (let i = 0; i < Math.min(x.length, y.length); i++) if (x[i] !== y[i]) return x[i].codePointAt(0) - y[i].codePointAt(0); return x.length - y.length }
+
+// How the value a source reaches compares with the literal, converted to the value's type.
+function compare(m, c, at) {
+  const r = sourceAt(m, c.source, at)
+  if (r.error) throw new Error(r.error)
+  const lit = literal(m, r.schema, c.value)
+  if (!lit) throw new Error(`the literal ${JSON.stringify(c.value)} doesn't read as the value it is compared with`)
+  if (r.value === undefined || r.value === null) return false
+  const u = shape(m, r.schema)
+  const order = { number: () => r.value - lit.v, text: () => byPoints(r.value, lit.v), enum: () => u.enum.indexOf(r.value) - u.enum.indexOf(lit.v) }[kind(u)]
+  switch (c.op ?? 'equals') {
+    case 'equals': return order ? order() === 0 : r.value === lit.v
+    case 'less': return order ? order() < 0 : false
+    case 'greater': return order ? order() > 0 : false
+  }
+  throw new Error("a comparison this renderer doesn't know")
+}
+
+/** Whether a condition is true of the values at hand (condition_values); throws where it doesn't resolve (condition_unresolved). */
+export function test(m, cond, at = {}) {
+  const [k] = Object.keys(cond)
+  switch (k) {
+    case 'holds': {
+      const r = sourceAt(m, cond.holds, at)
+      if (r.error) throw new Error(r.error)
+      return holds(m, r.schema, r.value)
+    }
+    case 'compare': return compare(m, cond.compare, at)
+    case 'not': return !test(m, cond.not, at)
+    case 'all': return cond.all.map((c) => test(m, c, at)).every(Boolean)
+    case 'any': return cond.any.map((c) => test(m, c, at)).some(Boolean)
+  }
+  throw new Error("a condition of a kind this renderer doesn't know")
+}
+
+// A call's input, filled from what is at hand.
 function fill(m, s, set = [], at) {
   let input
   for (const { to, from } of set) {
     const target = typeAt(m, s, to)
     if (!target) return { error: `an assignment sets [${to}], which the input doesn't have` }
-    let v
-    if (from.value) {
-      const lit = literal(m, target.schema, from.value)
-      if (!lit) return { error: `the literal ${JSON.stringify(from.value)} doesn't read as [${to}]` }
-      v = lit.v
-    } else {
-      const src = from.item ? at.item : at.input
-      const path = from.item ?? from.input
-      if (!src) return { error: from.item ? 'an item source has no item at hand' : 'an input source is in a view without an input' }
-      const t = typeAt(m, src.schema, path)
-      if (!t) return { error: `[${path}] leads nowhere from where it starts` }
-      // A value of the type of a list's items is added to it (assign_items).
-      const adds = kind(shape(m, target.schema)) === 'list' && sig(m, t.schema) === sig(m, shape(m, target.schema).items)
-      if (!adds && sig(m, t.schema) !== sig(m, target.schema)) return { error: `[${path}] is of another type than [${to}]` }
-      v = valueAt(m, src.schema, src.value, path)
-      if (v === undefined) continue
-      if (adds) v = [...(valueAt(m, s, input, to) ?? []), v]
-    }
-    input = setAt(m, s, input, to, v)
+    const r = take(m, target.schema, from, at, valueAt(m, s, input, to))
+    if (r.error) return { error: `[${to}]: ${r.error}` }
+    if (r.v !== undefined) input = setAt(m, s, input, to, r.v)
   }
   return { input }
 }
 
 // A literal as a value of the type it sets (sparrow.views.model.inputs.literal_conversion).
-function literal(m, s, lit) {
+export function literal(m, s, lit) {
   const u = shape(m, s)
   const k = kind(u)
   const [[t, v]] = Object.entries(lit)
@@ -641,38 +722,96 @@ const badPath = (m, s, paths, what) => {
 // The paths an item names, its badges' too.
 const itemList = (item = {}) => Object.values(item).flatMap((p) => (Array.isArray(p?.[0]) ? p : [p]))
 
-const COMMANDS = ['action', 'form', 'link']
+const COMMANDS = ['action', 'form', 'link', 'menu']
+const CHILDREN = { section: ['body', 'actions'], card: ['body', 'actions'], stack: ['body'], grid: ['body'], split: ['panes'], pane: ['body'], tabs: ['tabs'], menu: ['items'], notice: ['actions'], collection: ['commands'] }
+const EMPHASES = ['primary', 'secondary', 'quiet', 'danger']
+const PRESENTS = ['page', 'inline', 'dialog', 'sheet']
 
-/** The commands of an element (sparrow.views.rendering.elements.commands): its action, form and link elements as nodes, with `at` at hand. */
+/** The commands of an element (sparrow.views.rendering.elements.commands): its action, form, link and menu elements as nodes, with `at` at hand. */
 export function commands(m, f, elements = [], at = {}) {
   return plan(m, f, elements.filter((el) => COMMANDS.includes(Object.keys(el)[0])), at)
 }
 
-/** The elements of a view as what to draw, one node each, and notes where one doesn't resolve. */
+/** What a node says of itself apart from the elements it holds: whether the node it was is the one it is. */
+const sigOf = (t, x, n, at) => JSON.stringify([n.t, n.text, Object.fromEntries(Object.entries(x ?? {}).filter(([k]) => !CHILDREN[t]?.includes(k))), n.t === 'link' ? n.input?.value : (n.input ?? n.base), n.entries?.map((e) => e.name), n.enabled, at.item?.value])
+
+/**
+ * The elements of a view as what to draw, one node each, and notes where one doesn't resolve. An element whose `when` is
+ * false is left out (when_shown). A node has a `slot`, by which a renderer finds it again in the next plan: its `id`, or
+ * else its kind, its method and how many of them came before it, and a `sig`, which changes with whatever the node
+ * itself says, apart from the elements it holds.
+ */
 export function plan(m, f, elements, at = {}) {
-  return elements.map((el) => {
+  const out = []
+  const seen = new Map()
+  for (const el of elements) {
+    const [t] = Object.keys(el)
+    const x = el[t]
+    const id = (at.ids ? at.ids.has(x?.id) : ID_RE.test(x?.id ?? '')) ? x.id : undefined
+    const base = id === undefined ? `${t}${x?.call ? ':' + x.call.method : ''}` : `${t}#${id}`
+    const nth = seen.get(base) ?? 0
+    seen.set(base, nth + 1)
+    const slot = id === undefined ? `${base}~${nth}` : base
     try {
-      return element(m, f, el, at)
+      if (x?.when && !test(m, x.when, at)) continue
+      const n = element(m, f, el, at)
+      if (n) out.push({ ...n, slot, ...(id === undefined ? {} : { id }), sig: sigOf(t, x, n, at) })
     } catch (e) { // an element this renderer can't read stays in its place, and the others stand (call_errors)
-      return note(`an element can't be drawn: ${e.message}`)
+      out.push({ ...note(`an element can't be drawn: ${e.message}`), slot, sig: e.message })
     }
-  }).filter(Boolean)
+  }
+  return out
+}
+
+// Each element of a view, the panes and the tab sections among them, and the elements of the lists they hold.
+function walk(list, fn) {
+  for (const el of list ?? []) {
+    const [t] = Object.keys(el)
+    const x = el[t]
+    if (!x || typeof x !== 'object') continue
+    fn(t, x)
+    if (t === 'split') for (const p of x.panes ?? []) { fn('pane', p); walk(p.body, fn) }
+    else if (t === 'tabs') for (const s of x.tabs ?? []) { fn('section', s); walk(s.body, fn); walk(s.actions, fn) }
+    else {
+      for (const k of ['body', 'actions', 'commands', 'bulk', 'group_actions', 'each', 'items', 'fallback']) walk(x[k], fn)
+      walk(x.display?.each, fn)
+      if (x.add) fn('form', x.add)
+    }
+  }
+}
+
+// The ids of a view that are element ids and that no other element has (id_grammar).
+function idsOf(v) {
+  const count = new Map()
+  const see = (_, x) => x.id !== undefined && count.set(x.id, (count.get(x.id) ?? 0) + 1)
+  walk(v.actions, see)
+  walk(v.body, see)
+  return new Set([...count].filter(([id, n]) => n === 1 && ID_RE.test(String(id))).map(([id]) => id))
+}
+
+// The one form of a view's body where every other element there is a text or a notice (view_purpose).
+function purposeOf(v) {
+  const forms = v.body.filter((el) => 'form' in el)
+  return forms.length === 1 && v.body.every((el) => 'form' in el || 'text' in el || 'notice' in el) ? forms[0].form : undefined
 }
 
 /**
- * A view as what to draw: its title, summary and icon, its commands and its
- * body as nodes, for the input a link built (`input`, {type, schema, value}).
- * A view and an input of different types is a note in place of the body.
+ * A view as what to draw: its title, summary, icon, width and fill, its `state` (the one given, else what the view starts
+ * with), its commands and its body as nodes, for the input a link built (`input`, {type, schema, value}) and the `item` at hand
+ * where it is a view built from a node. A view and an input of different types, or state that doesn't resolve, is a note in place of the body.
  */
-export function planView(m, f, v, input) {
-  const out = { title: v.title ?? f.title, summary: v.summary, icon: v.icon ?? f.icon, actions: [], body: [] }
+export function planView(m, f, v, input, state, item) {
+  const out = { title: v.title ?? f.title, summary: v.summary, icon: v.icon ?? f.icon, width: v.width, fill: !!v.fill, state: {}, actions: [], body: [] }
   // An input without a type, as code opens a view with (sparrow.views.code), is the view's.
-  if (input && input.type === undefined && f.types[v.input]) input = { type: v.input, schema: f.types[v.input].schema, value: input.value }
+  if (input && input.type === undefined && f.types[v.input]) input = { type: v.input, schema: f.types[v.input].ref, value: input.value }
   if (input?.type !== v.input) {
     out.body = [note(v.input === undefined ? 'The view takes no input, and the link built one.' : 'The view takes an input, and the link built none or another.')]
     return out
   }
-  const at = input ? { input } : {}
+  const init = initialState(m, f, v, input)
+  if (init.error) return { ...out, body: [note(init.error)] }
+  out.state = state ?? init.state
+  const at = { ...(input ? { input } : {}), ...(item ? { item } : {}), state: out.state, ids: idsOf(v), purpose: purposeOf(v) }
   out.actions = commands(m, f, v.actions, at)
   out.body = plan(m, f, v.body, at)
   return out
@@ -682,10 +821,10 @@ function element(m, f, el, at) {
   const [t] = Object.keys(el)
   const x = el[t]
   switch (t) {
-    case 'text': return { t, text: x }
-    case 'notice': return { t, tone: TONES.includes(x.tone) ? x.tone : 'neutral', title: x.title, text: x.text }
-    case 'section': return section(m, f, x, at)
-    case 'tabs': return { t, tabs: x.tabs.map((s) => section(m, f, s, at)) }
+    case 'text': return { t, text: x.text, role: x.role ?? 'body' }
+    case 'notice': return { t, tone: TONES.includes(x.tone) ? x.tone : 'neutral', title: x.title, text: x.text, actions: commands(m, f, x.actions, at) }
+    case 'section': return { t, title: x.title, summary: x.summary, icon: x.icon, collapsed: !!x.collapsed, emphasis: x.emphasis, actions: commands(m, f, x.actions, at), body: plan(m, f, x.body ?? [], at) }
+    case 'tabs': return { t, state: x.state && stateFor(m, at, x.state, 'text'), tabs: plan(m, f, (x.tabs ?? []).map((section) => ({ section })), at) }
     case 'link': return link(m, f, x, at)
     case 'show': return show(m, f, x, at)
     case 'form': case 'action': return form(t, m, f, x, at)
@@ -694,8 +833,35 @@ function element(m, f, el, at) {
     case 'content': return content(m, f, x, at)
     case 'metric': return metric(m, f, x, at)
     case 'embed': return embed(m, f, x, at)
+    case 'stack': return { t, axis: x.axis ?? 'vertical', wrap: !!x.wrap, align: x.align, justify: x.justify, density: x.density ?? 'regular', body: plan(m, f, x.body ?? [], at) }
+    case 'grid': return { t, columns: x.columns, tile: x.tile ?? 'narrow', density: x.density ?? 'regular', body: plan(m, f, x.body ?? [], at) }
+    case 'card': return card(m, f, x, at)
+    case 'split': return { t, panes: plan(m, f, (x.panes ?? []).map((pane) => ({ pane })), at) }
+    case 'pane': return { t, title: x.title, width: x.width, body: plan(m, f, x.body ?? [], at) }
+    case 'divider': return { t, label: x.label }
+    case 'input': return input(m, f, x, at)
+    case 'media': return media(m, f, x, at)
+    case 'icon': return { t, name: x.name, tone: TONES.includes(x.tone) ? x.tone : undefined, label: x.label }
+    case 'menu': return { t, label: x.label, icon: x.icon, emphasis: EMPHASES.includes(x.emphasis) ? x.emphasis : 'secondary', items: commands(m, f, x.items, at) }
   }
   return undefined // a variant of a later version
+}
+
+// The value of the view's state a tabs, a select or an entry reads and writes, of the kind `want` (text, or any); where the view doesn't declare it, or it is another type, the element doesn't resolve (write_types).
+function stateFor(m, at, name, want) {
+  const s = at.state?.[name]
+  if (!s) throw new Error(`the state ${name} isn't declared`)
+  if (want && kind(shape(m, s.schema)) !== want) throw new Error(`the state ${name} is no ${want}`)
+  return { name, value: s.value }
+}
+
+// A card with neither title nor summary whose first element is a record is headed by that record (card_head): the record's node holds the card's `lead`, its icon, link and commands, to draw with its own title and badges.
+function card(m, f, x, at) {
+  const open = x.open && link(m, f, x.open, at)
+  const actions = commands(m, f, x.actions, at)
+  const body = plan(m, f, x.body ?? [], at)
+  if (!x.title && !x.summary && body[0]?.t === 'record') body[0] = { ...body[0], lead: { icon: x.icon, open, actions }, sig: body[0].sig + 'lead' }
+  return { t: 'card', title: x.title, summary: x.summary, icon: x.icon, emphasis: x.emphasis, open, actions, body }
 }
 
 // An embed: the web asset it names where the facet's manifest has it, and
@@ -710,37 +876,43 @@ function otherLink(m, f, x, at, out) {
   if (!x.input) return out
   const [a, ...more] = x.input.set ?? []
   if (x.input.type !== undefined || more.length || !a || a.to.length) return note(`the link ${out.label} to another facet sets its input other than from one value`)
-  const src = a.from.value ? undefined : at[a.from.item ? 'item' : 'input']
-  const v = a.from.value ? Object.values(a.from.value)[0] : src && valueAt(m, src.schema, src.value, a.from.item ?? a.from.input)
-  if (v === undefined || (v !== null && typeof v === 'object')) return note(`the link ${out.label} to another facet has no key at hand`)
-  return { ...out, input: { value: v } }
+  const r = sourceAt(m, a.from, at)
+  if (r.error || r.value === undefined || (r.value !== null && typeof r.value === 'object')) return note(`the link ${out.label} to another facet has no key at hand`)
+  return { ...out, input: { value: r.value } }
 }
 
-const section = (m, f, x, at) => ({ t: 'section', title: x.title, summary: x.summary, icon: x.icon, collapsed: !!x.collapsed, body: plan(m, f, x.body, at) })
-
+// A link: to a view of the facet, of another, or to a web address. Its `present` says where the view it opens is drawn.
 function link(m, f, x, at) {
-  const out = { t: 'link', view: x.view, label: x.label ?? (x.view ? words(x.view) : 'Main view'), icon: x.icon }
+  const out = { t: 'link', view: x.view ?? '', label: x.label ?? (x.view ? words(x.view) : 'Main view'), icon: x.icon, emphasis: EMPHASES.includes(x.emphasis) ? x.emphasis : 'secondary', menu: !!x.menu, present: PRESENTS.includes(x.present) ? x.present : 'page' }
+  if (x.url) { // opened outside the renderer, where it reaches a web address or a mail address (link_urls)
+    const r = sourceAt(m, x.url, at)
+    if (r.error) return note(r.error)
+    const href = typeof r.value === 'string' ? safeUrl(r.value) : undefined
+    return href ? { ...out, url: href } : { t: 'text', text: out.label, role: 'body' }
+  }
   if (x.facet) {
-    const name = x.facet.value ? x.facet.value.text : (x.facet.item || x.facet.input) && at[x.facet.item ? 'item' : 'input'] && valueAt(m, at[x.facet.item ? 'item' : 'input'].schema, at[x.facet.item ? 'item' : 'input'].value, x.facet.item ?? x.facet.input)
-    if (typeof name !== 'string') return note(`the link ${out.label} names its facet with no text`)
-    const to = namedFacet(m, f, name)
-    if (!to) return { t: 'text', text: x.label ?? name } // no way past what the caller may see (unlisted_facet)
+    const r = sourceAt(m, x.facet, at)
+    if (r.error || typeof r.value !== 'string') return note(`the link ${out.label} names its facet with no text`)
+    const to = namedFacet(m, f, r.value)
+    if (!to) return { t: 'text', text: x.label ?? r.value, role: 'body' } // no way past what the caller may see (unlisted_facet)
     if (to !== f.name) return otherLink(m, f, x, at, { ...out, facet: to })
   }
   if (x.input) {
     const type = f.types[x.input.type]
     if (!type) return note(`the link ${out.label} names a type the facet doesn't have`)
-    const r = fill(m, type.schema, x.input.set, at)
+    const r = fill(m, type.ref, x.input.set, at)
     if (r.error) return note(r.error)
-    out.input = { type: x.input.type, schema: type.schema, value: r.input ?? (kind(shape(m, type.schema)) === 'struct' ? {} : undefined) }
+    out.input = { type: x.input.type, schema: type.ref, value: r.input ?? (kind(shape(m, type.ref)) === 'struct' ? {} : undefined) }
   }
   return out
 }
 
 function show(m, f, x, at) {
   if (!x.call) {
-    if (!at.item) return note('a show without a call has no item at hand')
-    return { t: 'show', value: at.item.value, schema: at.item.schema, display: x.display, f, at }
+    const r = x.from ? sourceAt(m, x.from, at) : at.item
+    if (!r) return note('a show without a call has no item at hand')
+    if (r.error) return note(r.error)
+    return { t: 'show', value: r.value, schema: r.schema, display: x.display, f, at }
   }
   const c = resolveCall(m, f, x.call, at)
   if (c.error) return note(c.error)
@@ -749,6 +921,106 @@ function show(m, f, x, at) {
   if (bad) return note(bad)
   return { t: 'show', me: c.me, input: c.input, schema: c.me.output, display: x.display, f, at }
 }
+
+// An image, a video or a sound by its web address (media): only an https or data URL is fetched.
+function media(m, f, x, at) {
+  const r = sourceAt(m, x.url, at)
+  if (r.error) return note(r.error)
+  const url = typeof r.value === 'string' && /^(https:|data:)/i.test(r.value) ? safeUrl(r.value, true) ?? (r.value.startsWith('data:') ? r.value : undefined) : undefined
+  const type = (x.media_type ?? (url && /\.(mp4|webm|ogv)(\?|#|$)/i.test(url) ? 'video/*' : url && /\.(mp3|ogg|oga|wav|m4a|flac)(\?|#|$)/i.test(url) ? 'audio/*' : /^data:([^;,]+)/i.exec(url ?? '')?.[1] ?? 'image/*')).split(';')[0].trim().toLowerCase()
+  return { t: 'media', url, kind: type.startsWith('video/') ? 'video' : type.startsWith('audio/') ? 'audio' : 'image', alt: x.alt ?? '', size: x.size ?? 'medium' }
+}
+
+// One value a person sets, of the view's state (input, entry_state).
+function input(m, f, x, at) {
+  const s = at.state?.[x.state]
+  if (!s) throw new Error(`the state ${x.state} isn't declared`)
+  const k = kind(shape(m, s.schema))
+  const options = x.options && collection(m, f, x.options, at)
+  if (options?.t === 'note') throw new Error(options.text)
+  const num = (l) => (l ? Object.values(l)[0] : undefined)
+  return {
+    t: 'input', f, at, name: x.state, schema: s.schema, value: s.value, label: x.label ?? (x.placeholder ? undefined : words(x.state)), help: x.help, placeholder: x.placeholder,
+    control: options || x.choices ? 'choice' : x.control && fits(x.control, k) ? x.control : controlOf(m, s.schema), options, choices: choicesFor(m, s.schema, x.choices),
+    min: num(x.min), max: num(x.max), step: num(x.step),
+  }
+}
+
+// The values to choose among, each with its label, converted to the type the entry takes (form_choices).
+function choicesFor(m, s, choices) {
+  return choices?.map((c) => {
+    const lit = literal(m, kind(shape(m, s)) === 'list' ? shape(m, s).items : s, c.value)
+    if (!lit) throw new Error(`the choice ${JSON.stringify(c.value)} doesn't read as the entry's type`)
+    return { value: lit.v, label: c.label ?? String(lit.v), icon: c.icon }
+  })
+}
+
+// -- Patches (sparrow.views.state.patches).
+
+// The lists of elements a patch reaches, which are the places of an element's `body`, `tabs` and `panes` and the commands it holds once, not those a collection draws for each of its things (template); the sections of a tabs and the panes of a split stand in them bare.
+const PLACES = ['body', 'panes', 'tabs', 'items', 'actions', 'commands', 'fallback']
+const BARE = { panes: 'pane', tabs: 'section' }
+const HOLDS = { stack: 'body', grid: 'body', card: 'body', section: 'body', pane: 'body', tabs: 'tabs', split: 'panes' }
+
+// Where an element with an id stands: {list, index, t, x}, searching what a patch reaches.
+function locate(list, id, bare) {
+  for (let index = 0; index < (list?.length ?? 0); index++) {
+    const t = bare ?? Object.keys(list[index])[0]
+    const x = bare ? list[index] : list[index][t]
+    if (!x || typeof x !== 'object') continue
+    if (x.id === id) return { list, index, t, x }
+    for (const k of PLACES) {
+      if (t === 'collection' && k === 'actions') continue
+      const hit = Array.isArray(x[k]) && locate(x[k], id, BARE[k])
+      if (hit) return hit
+    }
+  }
+  return undefined
+}
+
+// An element as a list of its place holds it: a section of a tabs and a pane of a split are bare.
+const asHeld = (el, bare) => (bare ? el[bare] : el)
+
+/**
+ * A view with the patches of a `patch` applied in order, each to the view the ones before left (patch_order): a copy,
+ * with the `sets` they make of its state, each {name, value} with the value unset where it carries none, and how many
+ * `skipped` for naming what the view doesn't have (patch_unresolved).
+ */
+export function patchView(view, patches) {
+  const v = structuredClone(view)
+  const sets = []
+  let skipped = 0
+  for (const p of patches) {
+    const [k] = Object.keys(p)
+    const x = p[k]
+    let ok = false
+    if (k === 'insert') {
+      const owner = x.into === undefined ? { x: v, t: 'view' } : locate(v.body, x.into) ?? locate(v.actions, x.into)
+      const place = owner && (owner.t === 'view' ? 'body' : HOLDS[owner.t])
+      const items = place && (owner.x[place] ??= [])
+      const at = items && (x.before === undefined ? items.length : items.findIndex((el) => (BARE[place] ? el : el[Object.keys(el)[0]])?.id === x.before))
+      const held = items && (x.elements ?? []).map((el) => asHeld(el, BARE[place])).filter(Boolean)
+      if (items && at >= 0) { items.splice(at, 0, ...held); ok = true }
+    } else if (k === 'replace') {
+      const [t] = Object.keys(p.replace)
+      const hit = typeof p.replace[t]?.id === 'string' && (locate(v.body, p.replace[t].id) ?? locate(v.actions, p.replace[t].id))
+      const held = hit && asHeld(p.replace, bareOf(hit))
+      if (held) { hit.list[hit.index] = held; ok = true }
+    } else if (k === 'remove') {
+      const hit = locate(v.body, x) ?? locate(v.actions, x)
+      if (hit) { hit.list.splice(hit.index, 1); ok = true }
+    } else if (k === 'set') {
+      const d = (v.state ?? []).find((s) => s.name === x.name)
+      const given = x.value
+      if (d && (given === undefined || (given.type === d.type && (!d.many || Array.isArray(given.value))))) { sets.push({ name: x.name, value: given?.value }); ok = true }
+    }
+    if (!ok) skipped++
+  }
+  return { view: v, sets, skipped }
+}
+
+// A replacing element stands bare where the element it replaces is a section of a tabs or a pane of a split.
+const bareOf = (hit) => (hit.t === 'section' || hit.t === 'pane' ? hit.t : undefined)
 
 // -- Forms and actions (sparrow.views.rendering.calls).
 
@@ -779,12 +1051,20 @@ export function controlOf(m, s) {
   return undefined
 }
 
+/**
+ * Whether an optional entry of a type is left unset by leaving it empty, and needs no switch of its own (form_optional): a text, a number, a
+ * choice among values or things, a key and bytes have an empty entry; a bool, a struct, a union, a list and a map have none that says absent.
+ */
+export const emptyIsAbsent = (m, s) => !['bool', 'unit', 'struct', 'union', 'list', 'map'].includes(kind(shape(m, s)))
+
 // A control the view names, where the entry's type can take it.
-const FITS = { toggle: 'bool', number: 'number', choice: 'enum', file: 'bytes', hex: 'bytes' }
+const FITS = { toggle: 'bool', number: 'number', slider: 'number', choice: 'enum', file: 'bytes', hex: 'bytes' }
 const ASK_BYTES = ['file', 'hex', 'text', 'multiline', 'markdown', 'code', 'secret'] // bytes_controls
 const fits = (control, k) => (k === 'bytes' ? ASK_BYTES.includes(control) : (FITS[control] ?? 'text') === k)
 
 const helpOf = (m, s) => s.description ?? shape(m, s).description
+/** What a search box of a query says in it: the description of the field the query is, without its full stop; none where it has none (collection_query). */
+const hintOf = (m, s) => helpOf(m, s)?.replace(/\.$/, '')
 const requiredAt = (m, s, path) => {
   for (const tag of path) {
     const u = shape(m, s)
@@ -813,15 +1093,23 @@ function asker(m, f, me, at, filter = false) {
     // An upload's byte stream is asked as a file (uploads).
     const schema = me.upload !== undefined && me.upload !== '' && path.length === 1 && name === me.upload ? { ...BYTES, description: hit.schema.description } : hit.schema
     const k = kind(shape(m, schema))
-    const lookup = !options && !ff.options && lookupOf(m, f, schema)
+    const lookup = !options && !ff.options && !ff.choices && lookupOf(m, f, schema)
+    const choices = ff.choices && choicesFor(m, schema, ff.choices)
+    // An entry bound to the view's state starts from it and writes it, so it is of the state's type (write_types).
+    const state = ff.state === undefined ? undefined : at.state?.[ff.state]
+    if (ff.state !== undefined && (!state || sig(m, state.schema) !== sig(m, schema))) throw new Error(`the entry ${name || me.title} is bound to the state ${ff.state}, which the view doesn't declare as a value of its type`)
     return {
       name, path, schema, required: requiredAt(m, me.input, path),
-      label: ff.label ?? (name ? title(hit.schema, hit.names.at(-1)) : (filter && typeTitle(hit.schema)) || me.title), help: ff.help ?? helpOf(m, hit.schema),
-      control: options ? 'choice' : ff.control && fits(ff.control, k) ? ff.control : controlOf(m, schema), options,
+      label: ff.label ?? (name ? title(hit.schema, hit.names.at(-1)) : (filter && typeTitle(hit.schema)) || me.title), help: ff.help ?? helpOf(m, hit.schema), placeholder: ff.placeholder,
+      control: options || choices ? 'choice' : ff.control && fits(ff.control, k) ? ff.control : controlOf(m, schema), options, choices,
+      ...(state ? { state: ff.state, stateValue: state.value } : {}),
       ...(lookup ? { lookup } : {}), ...(filter && requiredAt(m, me.input, path) && !['list', 'map'].includes(k) ? { head: true } : {}),
     }
   }
 }
+
+// The entries a form or a collection asks, those whose `when` is true (when_shown).
+const askedFields = (m, fields, at) => fields.filter((ff) => !ff.when || test(m, ff.when, at))
 
 // -- Keys to choose (sparrow.views.rendering.calls.key_options).
 
@@ -869,25 +1157,64 @@ export const choicesOf = (entries, target = {}) => entries
   .filter((e) => e.id !== undefined && (!target.prefix || String(e.id).startsWith(target.prefix)))
   .map((e) => ({ title: target.title ? `${e.title} (${target.title})` : e.title, value: e.id }))
 
+// The problem of the writes of an action or a form, with `at` as the values at hand when they are made (write_types).
+function writeProblem(m, writes = [], at) {
+  for (const w of writes) {
+    const s = at.state?.[w.state]
+    if (!s) return `the write names the state ${w.state}, which the view doesn't declare`
+    const r = w.from && sourceAt(m, w.from, at)
+    if (r?.error) return r.error
+    const items = kind(shape(m, s.schema)) === 'list' && sig(m, shape(m, s.schema).items)
+    if (r && sig(m, r.schema) !== sig(m, s.schema) && sig(m, r.schema) !== items) return `the write to ${w.state} is from a value of another type`
+  }
+  return undefined
+}
+
+// A form, or an action, which is a form without entries and may call nothing.
 function form(t, m, f, x, at) {
-  const c = resolveCall(m, f, x.call, at)
-  if (c.error) return note(c.error)
-  const { me } = c
-  const bad = keyProblem(m, me, x.result)
+  let c = {}
+  if (x.call) {
+    c = resolveCall(m, f, x.call, at)
+    if (c.error) return note(c.error)
+    const bad = keyProblem(m, c.me, x.result)
+    if (bad) return note(bad)
+  }
+  const { me, input: base } = c
+  const label = x.label ?? me?.title
+  if (label === undefined) return note('an action with no call has no label')
+  const bad = writeProblem(m, x.write, { ...at, item: me ? { schema: me.output } : at.item })
   if (bad) return note(bad)
-  const label = x.label ?? me.title
-  const intent = ['normal', 'primary', 'destructive'].includes(x.intent) ? x.intent : me.effect === 'delete' ? 'destructive' : 'normal'
-  const on = intent === 'destructive' && !x.confirm && at.item ? thingTitle(m, at.item) : undefined
-  const out = { t, me, f, at, label, icon: x.icon ?? me.icon, intent, confirm: x.confirm ?? (intent === 'destructive' ? `${label}${on ? ': ' + on : ''}?` : undefined), result: x.result, then: x.then, base: c.input, entries: [] }
+  const undo = x.undo && resolveCall(m, f, x.undo, at)
+  if (undo?.error) return note(undo.error)
+  const emphasis = EMPHASES.includes(x.emphasis) ? x.emphasis : me?.effect === 'delete' ? 'danger' : 'secondary'
+  // A danger command with no question of its own and nothing to undo it asks one (confirm_first, descriptions.effects).
+  const on = at.item ? thingTitle(m, at.item) : undefined
+  const out = {
+    t, me, f, at, label, icon: x.icon ?? me?.icon, emphasis, menu: !!x.menu, enabled: x.enabled ? test(m, x.enabled, at) : true,
+    confirm: x.confirm ?? (me && emphasis === 'danger' && !x.undo ? `${label}${on ? ': ' + on : ''}?` : undefined),
+    result: x.result, then: x.then, write: x.write ?? [], undo: undo && { me: undo.me, input: undo.input }, base, entries: [],
+  }
   if (t === 'action') return out
+  out.present = PRESENTS.includes(x.present) ? x.present : at.purpose === x ? 'inline' : 'dialog'
+  out.summary = x.summary
+  out.submit = x.submit ?? label
   if (me.inStream || (me.upload === undefined && reachesDynamic(m, me.input))) return note(`${me.title} can't be drawn as a form: its input reaches a stream or a dynamic value`)
   const u = shape(m, me.input)
   const set = x.call.set ?? []
   const entry = asker(m, f, me, at)
-  if (x.fields) {
-    out.entries = x.fields.map((ff) => entry(ff.path ?? [], ff))
-    const gone = x.fields.findIndex((ff, i) => !out.entries[i] || out.entries[i].options?.t === 'note')
-    if (gone >= 0) return note(out.entries[gone]?.options?.text ?? `the form's field [${x.fields[gone].path ?? []}] leads nowhere`)
+  const fieldsOf = (fields) => {
+    const asked = askedFields(m, fields, at)
+    const entries = asked.map((ff) => entry(ff.path ?? [], ff))
+    const gone = entries.findIndex((e) => !e || e.options?.t === 'note')
+    if (gone >= 0) throw new Error(entries[gone]?.options?.text ?? `the form's field [${asked[gone].path ?? []}] leads nowhere`)
+    return entries
+  }
+  if (x.steps?.length) {
+    out.steps = x.steps.map((s) => ({ title: s.title, summary: s.summary, entries: fieldsOf(s.fields) }))
+    out.steps.forEach((s, i) => s.entries.forEach((e) => { e.step = i }))
+    out.entries = out.steps.flatMap((s) => s.entries)
+  } else if (x.fields) {
+    out.entries = fieldsOf(x.fields)
   } else if (kind(u) === 'struct') {
     const taken = set.some((a) => !a.to.length) ? null : new Set(set.map((a) => a.to[0]))
     out.entries = taken ? members(m, u).filter((y) => !taken.has(y[1])).map((y) => entry([y[1]])) : []
@@ -901,7 +1228,7 @@ function form(t, m, f, x, at) {
     out.load = { me: l.me, input: l.input }
   }
   if (x.initial) {
-    const r = fill(m, me.input, x.initial, { item: out.load ? { schema: out.load.me.output } : at.item, input: at.input })
+    const r = fill(m, me.input, x.initial, { ...at, item: out.load ? { schema: out.load.me.output } : at.item })
     if (r.error) return note(r.error)
     out.initial = x.initial
     if (!out.load) out.start = startValues(m, out, at.item)
@@ -910,18 +1237,34 @@ function form(t, m, f, x, at) {
 }
 
 /**
- * The values a form's entries start with, by entry name: its `initial` set from
- * `item`, {schema, value}, which is the result of its `load` or else the item
- * at hand (form_initial). The form's `start` holds them where it has no load.
+ * The values a form's entries start with, by entry name: the value of the state an
+ * entry is bound to where it holds one, else its `initial` set from `item`, {schema,
+ * value}, which is the result of its `load` or else the item at hand, or, where it has a
+ * `load` and no `initial`, the part of the result with the entry's field names (form_load_start).
+ * The form's `start` holds them where it has no load.
  */
 export function startValues(m, node, item) {
-  const r = node.initial ? fill(m, node.me.input, node.initial, { item, input: node.at.input }) : {}
+  const r = node.initial ? fill(m, node.me.input, node.initial, { ...node.at, item }) : {}
   const out = {}
   for (const e of node.entries) {
-    const v = r.input === undefined ? undefined : valueAt(m, node.me.input, r.input, e.path)
+    let v = e.stateValue ?? (r.input === undefined ? undefined : valueAt(m, node.me.input, r.input, e.path))
+    if (v === undefined && node.load && !node.initial && item) v = sameNamed(m, node.me.input, e.path, item) // an edit form starts from what it loaded
     if (v !== undefined) out[e.name] = v
   }
   return out
+}
+
+// The part of `item` that has the field names of a path of the type `s`, where its type is the one the path reaches (form_load_start).
+function sameNamed(m, s, path, item) {
+  const want = typeAt(m, s, path)
+  if (!want) return undefined
+  let [u, v] = [item.schema, item.value]
+  for (const name of want.names) {
+    const hit = members(m, u).find((x) => x[0] === name)
+    if (!hit || v === null || typeof v !== 'object') return undefined
+    ;[u, v] = [hit[2], v[name]]
+  }
+  return v === undefined || v === null || sig(m, u) !== sig(m, want.schema) ? undefined : v
 }
 
 /** The input a form's call is made with, from what was entered by entry name (undefined for unset). */
@@ -938,7 +1281,7 @@ export const reloadable = (n) => ['show', 'collection', 'record', 'content', 'me
 
 /** The view a form's `then` opens with the result at hand: a link node, or a note. */
 export function thenLink(m, node, result) {
-  return link(m, node.f, node.then, { item: { schema: node.me.output, value: result }, input: node.at.input })
+  return link(m, node.f, node.then, { ...node.at, item: { schema: node.me.output, value: result } })
 }
 
 // -- Collections (sparrow.views.rendering.collections).
@@ -955,6 +1298,8 @@ function itemPaths(m, thing, item = {}) {
   }
 }
 
+const fieldTitle = (m, thing, path) => { const t = typeAt(m, thing, path); return title(t.schema, t.names.at(-1) ?? '') }
+
 // The parts of a thing that an entry or a heading draws.
 function parts(m, thing, p, value) {
   const at = (path) => {
@@ -969,10 +1314,14 @@ function parts(m, thing, p, value) {
   const badges = p.badges.flatMap((path) => {
     const x = at(path)
     if (!x) return []
-    return Array.isArray(x.value) ? x.value.map((v) => badge(m, shape(m, x.schema).items, v)) : [badge(m, x.schema, x.value)]
+    if (Array.isArray(x.value)) return x.value.map((v) => badge(m, shape(m, x.schema).items, v))
+    const b = badge(m, x.schema, x.value)
+    if (kind(shape(m, x.schema)) !== 'number') return [b]
+    return [{ ...b, text: `${fieldTitle(m, thing, path)} ${b.text}` }] // a number alone says nothing: the field's title goes before it (thing_entry)
   })
   const own = kind(shape(m, thing)) === 'struct' ? {} : { title: format(m, thing, value) }
-  return compact({ title: text(p.title), subtitle: text(p.subtitle), summary: text(p.summary), person: text(p.person), ...own,
+  const [title, subtitle, summary] = [p.title, p.subtitle, p.summary].map(text)
+  return compact({ title, subtitle, summary: summary === subtitle || summary === title ? undefined : summary, person: text(p.person), ...own, // a part isn't drawn twice where a role fills it from the field `item` gave another
     status: status && badge(m, status.schema, status.value), time: time && String(time.value), image: image && imageOf(m, image.schema, image.value), badges: badges.length ? badges : undefined })
 }
 
@@ -982,16 +1331,16 @@ function collection(m, f, x, at) {
   const path = x.path ?? []
   const part = typeAt(m, s.schema, path)
   if (!part) return note(`the collection's path [${path}] leads nowhere`)
-  const pu = shape(m, part.schema)
-  const thing = kind(pu) === 'list' ? pu.items : part.schema
+  const thing = thingType(m, s.schema, path)
   const tu = shape(m, thing)
   const item = itemPaths(m, thing, x.item)
   const key = x.key ?? item.id
   const ask = s.me && asker(m, f, s.me, at, true)
-  const filters = (x.filters ?? []).map((ff) => ask?.(ff.path ?? [], ff))
+  const asked = askedFields(m, x.filters ?? [], at)
+  const filters = asked.map((ff) => ask?.(ff.path ?? [], ff))
   const gone = filters.findIndex((e) => !e || e.options?.t === 'note')
-  if (gone >= 0) return note(filters[gone]?.options?.text ?? `the collection's filter [${x.filters[gone].path ?? []}] leads nowhere from the input of its call`)
-  const wrong = badPath(m, thing, [...itemList(x.item), ...(x.columns ?? []), x.key, x.parent, x.group].filter((p) => p !== undefined), 'path')
+  if (gone >= 0) return note(filters[gone]?.options?.text ?? `the collection's filter [${asked[gone].path ?? []}] leads nowhere from the input of its call`)
+  const wrong = badPath(m, thing, [...itemList(x.item), ...(x.columns ?? []), ...(x.sort ?? []).map((o) => o.path), x.key, x.parent, x.group].filter((p) => p !== undefined), 'path')
   if (wrong) return note(wrong)
   if (x.remove) {
     const r = typeAt(m, s.schema, x.remove)
@@ -1000,15 +1349,42 @@ function collection(m, f, x, at) {
   }
   if (x.query && !(s.me && typeAt(m, s.me.input, x.query))) return note(`the collection's query [${x.query}] leads nowhere from the input of its call`)
   if (x.page && !(s.me && typeAt(m, s.me.input, x.page.token) && typeAt(m, s.schema, x.page.next))) return note("the collection's page leads nowhere")
+  // What a person chooses is the key of a thing, in the state the collection names (write_types).
+  let select
+  if (x.select) {
+    const st = at.state?.[x.select.state]
+    const k = key && typeAt(m, thing, key)
+    const want = k && (x.select.many ? { type: 'array', items: k.schema } : k.schema)
+    if (!st || !want || sig(m, st.schema) !== sig(m, want)) return note(`the collection's select names the state ${x.select.state}, which the view doesn't declare as a ${x.select.many ? 'list of ' : ''}key of its things`)
+    select = { state: x.select.state, many: !!x.select.many, value: st.value }
+  }
   const auto = kind(tu) === 'struct' ? members(m, tu).filter(([, , c]) => !['id', 'body', 'summary', 'media_type', 'parent', 'image'].includes(roleOf(m, c))).map((y) => [y[1]]) : []
-  const group = x.group ?? rolesOf(m, thing).status?.[0]
+  const layout = LAYOUTS.includes(x.layout) ? x.layout : 'list'
+  const group = x.group ?? (layout === 'board' ? rolesOf(m, thing).status?.[0] : undefined)
   const gs = group && typeAt(m, thing, group).schema
+  const subject = s.me?.title?.replace(/^list /i, '')
+  const hint = x.query && s.me ? hintOf(m, typeAt(m, s.me.input, x.query).schema) : undefined
+  const add = x.add && element(m, f, { form: x.add }, at)
   return {
     t: 'collection', f, at, ...s, stream: !!s.me?.outStream, path, thing, item, key, remove: x.remove,
-    columns: columns(m, tu, x.columns ?? (auto.length ? auto : undefined)), layout: x.layout ?? 'list', parent: x.parent ?? item.parent, group,
+    columns: columns(m, tu, x.columns ?? (auto.length ? auto : undefined)), layout, parent: x.parent ?? item.parent, group,
     lanes: gs && kind(shape(m, gs)) === 'enum' ? shape(m, gs).enum.map((v) => ({ value: v, ...badge(m, gs, v) })) : undefined,
-    open: x.open, actions: x.actions ?? [], add: x.add && element(m, f, { form: x.add }, at), query: x.query, filters, page: x.page, empty: x.empty,
+    open: x.open, actions: x.actions ?? [], each: x.each, density: x.density ?? 'regular', select, search: !!x.search && !x.query, empty: x.empty,
+    sorts: (x.sort ?? []).map((o) => ({ path: o.path, descending: !!o.descending, label: o.label ?? title(typeAt(m, thing, o.path).schema, typeAt(m, thing, o.path).names.at(-1) ?? '') })),
+    commands: commands(m, f, x.commands, at), bulk: x.bulk ?? [], groupActions: x.group_actions ?? [],
+    add: add?.t === 'form' ? { ...add, emphasis: x.add.emphasis ? add.emphasis : 'primary' } : add,
+    query: x.query, hint: hint || (subject && (x.query || x.search) ? 'Filter ' + subject.toLowerCase() : undefined), filters, page: x.page,
   }
+}
+
+const LAYOUTS = ['list', 'table', 'grid', 'tree', 'timeline', 'board', 'log']
+
+/** The type of the things a collection draws of a value of type `schema`: the items of the list its `path` reaches, or what it reaches; none where it leads nowhere. */
+export function thingType(m, schema, path = []) {
+  const part = typeAt(m, schema, path)
+  if (!part) return undefined
+  const u = shape(m, part.schema)
+  return kind(u) === 'list' ? u.items : part.schema
 }
 
 /** The things a result, or an item of a stream, holds for a collection: the part its path reaches, each item of it where that is a list. */
@@ -1030,7 +1406,7 @@ export function entryOf(m, node, value, index = 0) {
   const read = (path) => (path ? valueAt(m, node.thing, value, path) : undefined)
   const [id, parent, group] = [node.key, node.parent, node.group].map(read)
   const e = parts(m, node.thing, node.item, value)
-  const at = { item: thing, input: node.at.input }
+  const at = { ...node.at, item: thing }
   return {
     ...e, title: e.title ?? (id === undefined ? `#${index + 1}` : String(id)), thing, id, key: id === undefined ? undefined : JSON.stringify(id),
     ...(parent === undefined ? {} : { parent: JSON.stringify(parent) }),
@@ -1104,6 +1480,68 @@ export function lanes(node, entries) {
 /** Entries along their time (the `timeline` layout), the earliest first, those without a time last. */
 export const along = (entries) => entries.map((e, i) => [e, i]).sort(([a, i], [b, j]) => (Date.parse(a.time) || Infinity) - (Date.parse(b.time) || Infinity) || i - j).map(([e]) => e)
 
+/** The elements a collection with `each` draws for an entry, in place of the entry, the thing the item at hand. */
+export const eachOf = (m, node, entry) => plan(m, node.f, node.each ?? [], { ...node.at, item: entry.thing })
+
+/** The entries whose titles hold the text, without case (collection_search). */
+export const searchEntries = (entries, text) => {
+  const t = text.trim().toLowerCase()
+  return t ? entries.filter((e) => (e.title ?? '').toLowerCase().includes(t)) : entries
+}
+
+// The value of a thing at a path as a sort compares it: a number, the text, or an enum's place; none where it is absent.
+function sortKey(m, node, e, path) {
+  const hit = typeAt(m, node.thing, path)
+  const v = hit && valueAt(m, node.thing, e.thing.value, path)
+  if (v === undefined || v === null) return undefined
+  const u = shape(m, hit.schema)
+  return kind(u) === 'enum' ? u.enum.indexOf(v) : typeof v === 'boolean' ? +v : v
+}
+
+/**
+ * The entries in the order of one of a collection's `sorts` (by its index; the order they came in without one), the greatest first
+ * where it is descending, those with no value last, and turned about where `turned` (collection_sort).
+ */
+export function sortEntries(m, node, entries, sort, turned = false) {
+  const o = node.sorts[sort]
+  if (!o) return entries
+  const keyed = entries.map((e, i) => ({ e, i, k: sortKey(m, node, e, o.path) }))
+  const cmp = (a, b) => (typeof a === 'string' && typeof b === 'string' ? byPoints(a, b) : a - b)
+  const way = o.descending !== turned ? -1 : 1
+  return keyed.sort((a, b) => (a.k === undefined) - (b.k === undefined) || (a.k === undefined ? 0 : way * cmp(a.k, b.k)) || a.i - b.i).map((x) => x.e)
+}
+
+/** The way a collection's sort runs, by its index and whether it is turned about: `descending` or `ascending`. */
+export const sortWay = (node, sort, turned = false) => (node.sorts[sort]?.descending !== turned ? 'descending' : 'ascending')
+
+/** Entries under a heading for each value of the collection's `group`, in the order the values first come, an enum's in the order of its values (collection_groups): [{value, text, tone, entries}]. */
+export const groupEntries = (node, entries) => lanes(node, entries).filter((l) => l.entries.length)
+
+/** The commands of one group of a collection, the group's value the item at hand. */
+export function groupCommands(m, node, value) {
+  const hit = typeAt(m, node.thing, node.group)
+  return commands(m, node.f, node.groupActions, { ...node.at, item: { schema: hit.schema, value } })
+}
+
+/** The bulk commands for the entries a person chose (collection_bulk): each a node planned for the first thing, its `each` the nodes for every one in the order the entries stand, which one press makes the calls of. */
+export function bulkOf(m, node, chosen) {
+  const per = chosen.map((e) => commands(m, node.f, node.bulk, { ...node.at, item: e.thing }))
+  return per.length ? per[0].map((n) => ({ ...n, each: per.map((p) => p.find((q) => q.slot === n.slot)).filter(Boolean) })) : []
+}
+
+/** The state a choice in a collection with `select` writes (writes): the key of the entry chosen, or with `many` the keys of those chosen in the order the entries stand; unset for none. */
+export function choose(node, entries, chosen) {
+  const keys = new Set(chosen.map((e) => e.key))
+  const ids = entries.filter((e) => keys.has(e.key)).map((e) => e.id)
+  return node.select.many ? ids : ids[0]
+}
+
+/** Whether an entry is chosen, by the value its collection's state holds (choice_follows_state). */
+export function isChosen(node, entry, value = node.select?.value) {
+  if (!node.select || entry.id === undefined || value === undefined) return false
+  return node.select.many ? value.includes(entry.id) : value === entry.id
+}
+
 // -- Records (sparrow.views.rendering.records).
 
 function record(m, f, x, at) {
@@ -1136,7 +1574,7 @@ function fieldOf(m, node, thing, path) {
   const u = shape(m, s)
   const base = { path, label: title(s, hit.names.at(-1)), schema: s, value }
   const role = roleOf(m, s)
-  const at = { item: { schema: node.thing, value: thing }, input: node.at.input }
+  const at = { ...node.at, item: { schema: node.thing, value: thing } }
   if (role === 'body') return { ...base, kind: 'content', node: content(m, node.f, { path }, at) }
   if (kind(u) === 'list' && rolesOf(m, u.items).id?.length === 1) return { ...base, kind: 'collection', node: collection(m, node.f, { path }, at) }
   if (role === 'url' && safeUrl(value)) return { ...base, kind: 'url', href: safeUrl(value) }
@@ -1165,7 +1603,7 @@ function typeOfAlias(m, s) {
  * A record of a result of its call, or of its item at hand: `heading` as an
  * entry's parts without a summary (its title the key where it has none), `groups` of fields, each {label, kind,
  * ...} by what the field is for, and its `actions` as nodes. None where the
- * thing is absent.
+ * thing is absent. `tiles` are the numbers it has no role for, to draw large.
  */
 export function recordOf(m, node, value = node.value) {
   const thing = valueAt(m, node.schema, value, node.path)
@@ -1176,10 +1614,13 @@ export function recordOf(m, node, value = node.value) {
   const shown = new Set(['title', 'subtitle', 'status', 'time', 'person', 'image'].map((p) => node.item[p]).concat(node.item.badges).filter((p) => p?.length === 1).map((p) => p[0]))
   const u = shape(m, node.thing)
   const rest = kind(u) === 'struct' ? members(m, u).filter((y) => !shown.has(y[1])).map((y) => [y[1]]) : []
-  const gs = node.groups ?? [{ fields: rest }]
+  // The fields of a record without groups that are numbers or durations, with no role, are drawn large (record_card).
+  const tile = (p) => { const h = !node.groups && typeAt(m, node.thing, p); return h && !roleOf(m, h.schema) && kind(shape(m, h.schema)) === 'number' && valueAt(m, node.thing, thing, p) !== undefined }
+  const tiles = rest.filter(tile).map((p) => { const h = typeAt(m, node.thing, p); const v = valueAt(m, node.thing, thing, p); return compact({ path: p, label: title(h.schema, h.names.at(-1)), text: format(m, h.schema, v), tone: toneOf(m, h.schema, v) }) })
+  const gs = node.groups ?? [{ fields: rest.filter((p) => !tile(p)) }]
   const out = kind(u) === 'struct' ? gs.map((g) => ({ title: g.title, fields: g.fields.map((p) => fieldOf(m, node, thing, p)).filter(Boolean) })) : [{ fields: [{ label: '', kind: 'value', schema: node.thing, value: thing, path: [], tree: draw(m, node.f, node.thing, thing), text: format(m, node.thing, thing) }] }]
-  const at = { item: { schema: node.thing, value: thing }, input: node.at.input }
-  return { thing: at.item, heading, groups: out, actions: commands(m, node.f, node.actions, at) }
+  const at = { ...node.at, item: { schema: node.thing, value: thing } }
+  return { thing: at.item, heading, lead: node.lead, tiles, groups: out, actions: commands(m, node.f, node.actions, at) }
 }
 
 // -- Content and metrics.
@@ -1198,7 +1639,7 @@ export function contentOf(m, node, value = node.value) {
   const v = valueAt(m, node.schema, value, node.path)
   if (typeof v !== 'string') return undefined
   const type = node.mediaType ?? (node.mediaPath && valueAt(m, node.schema, value, node.mediaPath)) ?? 'text/plain'
-  return { ...bodyOf(type, v, node.bytes), actions: commands(m, node.f, node.actions, { item: { schema: node.schema, value }, input: node.at.input }) }
+  return { ...bodyOf(type, v, node.bytes), actions: commands(m, node.f, node.actions, { ...node.at, item: { schema: node.schema, value } }) }
 }
 
 function metric(m, f, x, at) {
@@ -1456,9 +1897,9 @@ function matches(pattern, text) {
   try { return new RegExp(`^(?:${pattern})$`, 'u').test(text) } catch { return true }
 }
 
-/** What the values entered in a form break, one {at, msg} each. */
-export function checkForm(m, node, entered) {
-  return node.entries.flatMap((e) => check(m, e.schema, entered[e.name], [e.label], e.required))
+/** What the values entered in a form break, one {at, msg} each; of the entries of one step where it is given. */
+export function checkForm(m, node, entered, step) {
+  return node.entries.filter((e) => step === undefined || e.step === step).flatMap((e) => check(m, e.schema, entered[e.name], [e.label], e.required))
 }
 
 // -- Values.
@@ -1723,6 +2164,9 @@ export function viewsRoute(m, listed) {
   if (provider && m.facets[provider]?.own) return { me: open(provider), own: true, facet: listed.slice(slash), fallback: hub }
   return hub
 }
+
+/** The method that gives the hub's navigation (sparrow.views.navigation): the views facet's `navigation`; none where the hub has none. */
+export const navigationRoute = (m) => Object.values(m.facets['sparrow.views']?.methods ?? {}).find((x) => x.name === 'navigation' || x.name.endsWith('.navigation'))
 
 /** The body of an `open` call for a view; its input goes to a facet's own views alone. */
 export function openBody(route, view, input) {

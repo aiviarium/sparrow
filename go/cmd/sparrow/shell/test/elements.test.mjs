@@ -5,8 +5,8 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import {
-  along, amount, badge, bodyOf, contentOf, controlOf, describe, draw, emptyFilters, entriesOf, formInput, hashOf, inputOf, keep, lanes, metricOf, nest, nextToken, plan, planView, recordOf, reloadable,
-  request, rolesOf, routeOf, startValues, thenLink, toneOf, when,
+  along, amount, badge, bodyOf, contentOf, controlOf, describe, draw, emptyFilters, entriesOf, formInput, inputOf, keep, lanes, metricOf, nest, nextToken, plan, planView, recordOf, reloadable,
+  request, rolesOf, startValues, thenLink, toneOf, when,
 } from '../view.js'
 
 const json = (path) => JSON.parse(readFileSync(new URL(path, import.meta.url), 'utf8'))
@@ -46,14 +46,11 @@ test('an entry draws a thing by the roles of its fields, with its state as a bad
 test('opening an entry opens the view of the thing, with its key as the input', () => {
   const [a] = entriesOf(notes, list, [n7])
   assert.deepEqual([a.open.t, a.open.view, a.open.input.type, a.open.input.value], ['link', 'note', NOTE_ID, 'n_7'])
-  // The address says the same, and reads back.
-  const route = { facet: 'acme.notes', view: a.open.view, input: a.open.input, api: false }
-  assert.deepEqual(routeOf(hashOf(route)).input, { type: NOTE_ID, value: 'n_7' })
 })
 
 test('the commands of an entry: archive, and delete as a warning that asks first, then the list is made again', () => {
   const [a] = entriesOf(notes, list, [n7])
-  assert.deepEqual(a.actions.map((x) => [x.label, x.intent]), [['Archive note', 'normal'], ['Delete note', 'destructive']])
+  assert.deepEqual(a.actions.map((x) => [x.label, x.emphasis, x.menu]), [['Archive note', 'secondary', false], ['Delete note', 'danger', true]])
   const [archive, del] = a.actions
   assert.equal(archive.confirm, undefined)
   assert.equal(del.confirm, 'Delete note: Plan the week?') // the command and the thing it is on
@@ -62,10 +59,10 @@ test('the commands of an entry: archive, and delete as a warning that asks first
   assert.deepEqual(callOf(list), { method: 'listNotes', body: '{}' })
 })
 
-test('a command that carries its own question and intent keeps them', () => {
-  const el = { action: { call: { method: ARCHIVE, set: [{ to: [0], from: { item: [0] } }] }, intent: 'primary', confirm: 'Really?' } }
+test('a command that carries its own question and emphasis keeps them', () => {
+  const el = { action: { call: { method: ARCHIVE, set: [{ to: [0], from: { item: [0] } }] }, emphasis: 'primary', confirm: 'Really?' } }
   const [a] = plan(notes, nf, [el], { item: { schema: list.thing, value: n7 } })
-  assert.deepEqual([a.intent, a.confirm], ['primary', 'Really?'])
+  assert.deepEqual([a.emphasis, a.confirm], ['primary', 'Really?'])
 })
 
 // The view `note`, opened on n_7.
@@ -374,25 +371,25 @@ test('a form starts from its initial values, from the item at hand where it has 
 
 test('a command whose effect is delete is a warning that asks first, naming itself and the thing', () => {
   const el = { action: { call: { method: 4 } } }
-  assert.deepEqual(plan(tm, tf, [el]).map((n) => [n.intent, n.confirm]), [['destructive', 'dropTask?']])
+  assert.deepEqual(plan(tm, tf, [el]).map((n) => [n.emphasis, n.confirm]), [['danger', 'dropTask?']])
   const at = { item: { schema: schemas['acme.tasks.Task'], value: task('t9', 'Old') } }
   assert.equal(plan(tm, tf, [el], at)[0].confirm, 'dropTask: Old?')
-  assert.deepEqual(plan(tm, tf, [{ action: { call: { method: 3 } } }]).map((n) => [n.intent, n.confirm]), [['normal', undefined]])
+  assert.deepEqual(plan(tm, tf, [{ action: { call: { method: 3 } } }]).map((n) => [n.emphasis, n.confirm]), [['secondary', undefined]])
 })
 
 test('sections, tabs and notices resolve to nodes, and the commands of a view are only its actions, forms and links', () => {
   const v = planView(tm, tf, {
     title: 'Tasks', summary: 'All of them.', icon: 'check',
-    actions: [{ action: { call: { method: 4 } } }, { text: 'not a command' }, { link: { view: 'task' } }, { notice: { tone: 'critical', text: 'no' } }],
+    actions: [{ action: { call: { method: 4 } } }, { text: { text: 'not a command' } }, { link: { view: 'task' } }, { notice: { tone: 'critical', text: 'no' } }, { menu: { label: 'More', items: [{ action: { call: { method: 4 } } }] } }],
     body: [
-      { section: { title: 'S', collapsed: true, body: [{ text: 'in it' }, { form: { call: { method: 9 } } }] } },
+      { section: { title: 'S', collapsed: true, body: [{ text: { text: 'in it' } }, { form: { call: { method: 9 } } }] } },
       { tabs: { tabs: [{ title: 'A', body: [] }, { title: 'B', body: [{ notice: { tone: 'caution', title: 'Careful', text: 'x' } }] }] } },
       { notice: { tone: 'unknown', text: 'odd' } },
       { glow: {} },
     ],
   })
   assert.deepEqual([v.title, v.summary, v.icon], ['Tasks', 'All of them.', 'check'])
-  assert.deepEqual(v.actions.map((n) => n.t), ['action', 'link'])
+  assert.deepEqual(v.actions.map((n) => n.t), ['action', 'link', 'menu'])
   assert.deepEqual(v.body.map((n) => n.t), ['section', 'tabs', 'notice']) // a variant it doesn't know is skipped
   assert.deepEqual(v.body[0].body.map((n) => n.t), ['text', 'note']) // one stale element costs only itself
   assert.equal(v.body[0].collapsed, true)
@@ -409,7 +406,7 @@ test('a method has the effect its route says, or else the first word of its name
 test('an embed plans with the web asset the manifest lists, or with none and its fallback to draw', () => {
   const asset = { kind: 'sparrow.web', name: 'editor', hash: 'AQ', mediaType: 'text/html', size: 1 }
   const withCode = { ...tf, code: [asset] }
-  const el = { embed: { web: 'editor', height: 240, fallback: [{ text: 'No editor.' }] } }
+  const el = { embed: { web: 'editor', height: 240, fallback: [{ text: { text: 'No editor.' } }] } }
   const [found] = plan(tm, withCode, [el])
   assert.deepEqual([found.t, found.asset, found.height, found.fallback.map((n) => n.text)], ['embed', asset, 240, ['No editor.']])
   assert.equal(plan(tm, tf, [el])[0].asset, undefined)

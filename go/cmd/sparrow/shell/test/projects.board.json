@@ -1,0 +1,252 @@
+{
+  "body": [
+    {
+      "collection": {
+        "actions": [
+          {
+            "form": {
+              "call": {
+                "method": 11,
+                "set": [
+                  {
+                    "from": {
+                      "item": [
+                        0
+                      ]
+                    },
+                    "to": [
+                      0
+                    ]
+                  }
+                ]
+              },
+              "fields": [
+                {
+                  "choices": [
+                    {
+                      "icon": "circle",
+                      "label": "To do",
+                      "value": {
+                        "text": "todo"
+                      }
+                    },
+                    {
+                      "icon": "circle-dot",
+                      "label": "Doing",
+                      "value": {
+                        "text": "doing"
+                      }
+                    },
+                    {
+                      "icon": "circle-check",
+                      "label": "Done",
+                      "value": {
+                        "text": "done"
+                      }
+                    }
+                  ],
+                  "control": "choice",
+                  "path": [
+                    1
+                  ]
+                }
+              ],
+              "icon": "move-right",
+              "id": "move",
+              "label": "Move",
+              "present": "sheet"
+            }
+          },
+          {
+            "action": {
+              "call": {
+                "method": 12,
+                "set": [
+                  {
+                    "from": {
+                      "item": [
+                        0
+                      ]
+                    },
+                    "to": [
+                      0
+                    ]
+                  }
+                ]
+              },
+              "emphasis": "danger",
+              "icon": "trash-2",
+              "id": "delete-task",
+              "label": "Delete",
+              "menu": true,
+              "undo": {
+                "method": 13,
+                "set": [
+                  {
+                    "from": {
+                      "item": [
+                        0
+                      ]
+                    },
+                    "to": [
+                      0
+                    ]
+                  }
+                ]
+              }
+            }
+          }
+        ],
+        "add": {
+          "call": {
+            "method": 10,
+            "set": [
+              {
+                "from": {
+                  "input": []
+                },
+                "to": [
+                  0
+                ]
+              }
+            ]
+          },
+          "fields": [
+            {
+              "path": [
+                1
+              ]
+            },
+            {
+              "label": "Who does it",
+              "path": [
+                3
+              ]
+            },
+            {
+              "label": "Under",
+              "options": {
+                "call": {
+                  "method": 8,
+                  "set": [
+                    {
+                      "from": {
+                        "input": []
+                      },
+                      "to": [
+                        0
+                      ]
+                    }
+                  ]
+                }
+              },
+              "path": [
+                4
+              ]
+            }
+          ],
+          "id": "new-task",
+          "label": "New task"
+        },
+        "call": {
+          "method": 8,
+          "set": [
+            {
+              "from": {
+                "input": []
+              },
+              "to": [
+                0
+              ]
+            }
+          ]
+        },
+        "commands": [
+          {
+            "link": {
+              "emphasis": "secondary",
+              "icon": "layout-dashboard",
+              "id": "to-overview",
+              "label": "Overview",
+              "view": "overview"
+            }
+          }
+        ],
+        "empty": "No tasks: add one to a column.",
+        "group": [
+          3
+        ],
+        "groupActions": [
+          {
+            "form": {
+              "call": {
+                "method": 10,
+                "set": [
+                  {
+                    "from": {
+                      "input": []
+                    },
+                    "to": [
+                      0
+                    ]
+                  },
+                  {
+                    "from": {
+                      "item": []
+                    },
+                    "to": [
+                      2
+                    ]
+                  }
+                ]
+              },
+              "emphasis": "quiet",
+              "fields": [
+                {
+                  "path": [
+                    1
+                  ]
+                },
+                {
+                  "path": [
+                    3
+                  ]
+                }
+              ],
+              "icon": "plus",
+              "id": "add-here",
+              "label": "Add"
+            }
+          }
+        ],
+        "id": "board",
+        "item": {
+          "person": [
+            4
+          ],
+          "status": [
+            3
+          ],
+          "time": [
+            6
+          ],
+          "title": [
+            2
+          ]
+        },
+        "key": [
+          0
+        ],
+        "layout": "board",
+        "query": [
+          1
+        ],
+        "search": true
+      }
+    }
+  ],
+  "icon": "kanban",
+  "input": 64,
+  "title": "Board",
+  "width": "wide"
+}

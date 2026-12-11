@@ -1,0 +1,149 @@
+@display("Files a client opens")
+mounted: goal(measure = "An editor opens a facet's folder as the folder of a window, reads, writes, renames and watches its files, and opens it again after a restart, with nothing of the facet's but this interface.") {{
+  Whatever keeps files, a machine, a project, a store of documents, offers them through one
+  standard interface, and every client that people work in opens them as its own: an editor
+  as the folders of a window, a shell as a tree it browses, an agent as files it reads.
+}}
+
+no_sync: nongoal {{
+  Syncing, locking and history. A file is read and written whole, or read in parts, as it is
+  now; a facet that keeps versions or locks offers them through an interface of its own.
+}}
+
+| Sparrow Files, the `sparrow.files` v1 interface: a companion to the core specification,
+| published apart from the Hub Profile as its [out of scope](#hub.out_of_scope) section asks of
+| standard contracts, through which any facet offers the files and folders it keeps, by their
+| paths.
+|
+| A [navigation](#views.navigation) names a workspace's folders with `files`, so a client
+| opens a project as a window of its folders, and a view's links and embeds reach the same
+| files through the same facet.
+
+@display("Path")
+path: term {{
+  Where a file or a folder stands in what a facet keeps: `/` for the top folder, and
+  otherwise `/` followed by the names of the folders it's in and its own, joined by `/`, each
+  name one or more characters, none of them `/` or U+0000, and neither `.` nor `..`.
+}}
+
+interface_document: rule {
+  must {{ name the interface document `sparrow.files` with version `1.0.0`, carrying no annotations, with methods that list no errors, since every error they use is a core code }}
+}
+
+published_vectors: rule {
+  must {{ publish, as a reference implementation, the interface document of `sparrow.files` and its hash as test vectors }}
+}
+
+@display("Serving files")
+serving: section {
+  | The [`sparrow_files`](#sparrow_files) service states the interface as a contract, and
+  | [`files_v1`](#files_v1), its `sparrow.interface` binding, gives every id; test vectors
+  | published with the spec give its canonical encoding and interface hash. It has one
+  | service, 0 `Files`, with eight methods: 0 `stat`, 1 `list` and 2 `read`, which are
+  | idempotent, 3 `write`, 4 `makeDirectory`, 5 `delete`, 6 `rename`, and 7 `watch`, which
+  | answers a stream. `read` answers a byte stream, `[4]`, and `write` takes one in its
+  | `data`, so a file of any size travels as bytes with no re-encoding. Every error is a core
+  | code.
+
+  paths: rule(parts.callee) {
+    must {{ take a path only of the [grammar](#files.path), and fail a call whose path, or `from` or `to`, breaks it with `invalid_argument` }}
+    then {{ no path leaves the facet's top folder }}
+  }
+
+  top_folder: rule(parts.callee) {
+    must {{ answer `stat` of `/` with a folder and `list` of it with its entries, however little the facet keeps, and fail a `delete` of it, and a `rename` from it or to it, with `failed_precondition` }}
+    then {{ the top folder is always there, and stays }}
+  }
+
+  missing: rule(parts.callee) {
+    must {{ fail a `stat`, `list`, `read`, `delete` or `watch` of a path that names nothing, and a `rename` from one, whether the path itself or a folder above it isn't there, and a `write` without `create` to a path that names nothing in a folder that is there, with `not_found` }}
+  }
+
+  taken: rule(parts.callee) {
+    must {{ fail a `write` to a path that names a file without `overwrite`, a `makeDirectory` of one that names anything, and a `rename` without `overwrite` to one that names anything, with `already_exists` }}
+  }
+
+  wrong_type: rule(parts.callee) {
+    must {{ fail a `list` of a file, a `read` or a `write` of a folder, a `delete` of a folder that isn't empty without `recursive`, and a call on a path with a file where a folder should be, with `failed_precondition`, and say which in the message }}
+  }
+
+  no_folders_made: rule(parts.callee) {
+    must {{ fail a `write`, a `makeDirectory` and a `rename` to a path whose folder isn't there with `failed_precondition`, and make no folder it wasn't asked to }}
+    then {{ a client makes the folders of a file, from the top, before it writes it }}
+  }
+
+  denied: rule(parts.callee) {
+    must {{ fail a call that would read or change what the caller may not with `permission_denied` }}
+  }
+
+  stats: rule(parts.callee) {
+    must {{ answer `stat` with what the path names, `list` with the entries of the folder, by name in ascending order of their UTF-8, and `write` with what the path names once the bytes are written }}
+  }
+
+  links: rule(parts.callee) {
+    must {{ follow a symbolic link that leads to a path of the top folder, answering `stat`, `list`, `read` and `write` as for what it names, with `link` set, and `delete` and `rename` as for the link itself, and fail a call that follows a link that leads out of the top folder with `permission_denied` }}
+    then {{ a `write` to a link replaces what it names and leaves the link }}
+  }
+
+  reads: rule(parts.callee) {
+    must {{ answer `read` with the bytes of the file from its `offset`, its first without one, and no more than its `length`, all the rest without one, and none at or past the file's end }}
+  }
+
+  writes: rule(parts.callee) {
+    must {{ replace a file with the bytes of `write`'s `data` once its stream ends, leaving the file as it was where the call fails or is cancelled before then }}
+    then {{ a file is never left half written, and one that is replaced keeps its permissions }}
+  }
+
+  renames: rule(parts.callee) {
+    must {{ move a file or a folder with what it holds to the `to` path in one step, over what is there where `overwrite` is set, a file over a file and a folder over a folder that is empty, and fail a `rename` over a folder that holds anything, or over what is of the other type, and a folder to a path inside itself, with `failed_precondition` }}
+  }
+
+  big_folders: rule(parts.callee) {
+    may {{ fail a `list` of a folder whose entries don't fit in one message with `resource_exhausted`, saying how many it holds }}
+  }
+
+  watches: rule(parts.callee) {
+    must {{ answer `watch` with a `FileChange` for each change at its path, or anywhere under it where it's `recursive`, as it happens, a renamed path as a `deleted` and a `created`, and keep the call open until the caller ends it }}
+  }
+
+  watch_started: rule(parts.callee) {
+    should {{ send the call's headers once the watch is in place }}
+    then {{ a caller that has them knows that what it changes after is told }}
+  }
+
+  watch_folders: rule(parts.callee) {
+    must {{ tell a folder that goes away once, as itself, and a folder that appears as itself and then, under a watch that is `recursive`, each file and folder it holds that was there by then }}
+    then {{ a client takes what was under a folder that went away as gone with it }}
+  }
+
+  watch_replaced: rule(parts.callee) {
+    may {{ tell a file that another was moved over as `created` }}
+    then {{ a client takes a `created` of a path it holds as `changed` }}
+  }
+
+  watch_coalesced: rule(parts.callee) {
+    may {{ send one `changed` for several changes of a file close together, and drop changes past what the caller reads, ending the call with `resource_exhausted` where it drops one }}
+    then {{ a client that falls behind watches again, and reads what changed }}
+  }
+}
+
+@display("Opening files")
+clients: section {
+  | A client opens a facet's files under a URI of its own, so a window that opens straight onto
+  | a facet's folder works before anything else has started.
+
+  @display("Files URI")
+  files_uri: term {{
+    A URI of a file or a folder of a facet: `sparrow://`, the authority of the hub's URL, the
+    facet's name in the caller's schema, percent-encoded with its `/` as `%2F`, and the path,
+    as `sparrow://hub.example.com/acme.projects.files/docs/plan.md`.
+  }}
+
+  open_files: rule(parts.renderer) {
+    may {{ open the files of a facet that implements `sparrow.files` as a file system of its host, under their [files URI](#files.clients.files_uri), making each read, write and change of the host the facet's call }}
+  }
+
+  host_errors: rule(parts.renderer) {
+    must {{ tell its host a file that isn't there for `not_found`, one that is for `already_exists`, a folder where it wanted a file, or a file where it wanted a folder, for `failed_precondition` by the call it made, and that it may not for `permission_denied` }}
+  }
+}

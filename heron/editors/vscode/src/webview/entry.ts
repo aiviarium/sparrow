@@ -2,14 +2,18 @@
 // worked out from the schema, and the JSON it gives back (undefined where unset).
 import { fromBase64, fromHex, toBase64, toHex } from "../../../../../go/cmd/sparrow/shell/view.js";
 import type { ChoiceV, EntryFieldV, Spec } from "../hub/protocol";
-import { h, type Kid } from "./dom";
+import { h, icon, plainButton, type Kid } from "./dom";
 
 export interface Field {
   el: HTMLElement;
   /** The JSON value, or undefined where unset. It throws a message for a value that can't be read. */
   get(): unknown;
+  /** Shows a value another wrote, such as the view's state; only simple entries can. */
+  set?(v: unknown): void;
   /** What a label points at. */
   control?: HTMLElement;
+  /** It says itself when it is unset, so an optional one needs no box to tick. */
+  plain?: boolean;
 }
 
 let uid = 0;
@@ -25,15 +29,27 @@ function input(type: string, attrs: Record<string, string | number | undefined> 
 const placeholders: Record<string, string> = { time: "12:30:00Z", date_time: "2026-01-31T12:30:00Z" };
 
 /** An entry for the values of a spec, starting with `init`; `look` asks for the things an entry of a key inside it may be. */
-export function field(spec: Spec, init: unknown, required = true, look?: Lookup): Field {
+export function field(spec: Spec, init: unknown, required = true, look?: Lookup, placeholder?: string): Field {
   if (spec.k === "input" && spec.lookup && look) return lookupField(spec, init, required, spec.lookup, look);
   const sub = (x: Spec, v: unknown, req = true) => field(x, v, req, look);
   switch (spec.k) {
-    case "unit": return { el: h("span"), get: () => null };
+    case "unit": return { el: h("span"), get: () => null, plain: true };
     case "toggle": {
       const i = input("checkbox");
       i.checked = !!init;
-      return { el: i, get: () => i.checked, control: i };
+      let touched = init !== undefined;
+      i.addEventListener("change", () => (touched = true));
+      const sw = h("label", "switch", i, h("span", "track"));
+      return { el: sw, get: () => (required || touched ? i.checked : undefined), set: (v) => (i.checked = !!v), control: i, plain: true };
+    }
+    case "slider": {
+      const i = input("range", { min: spec.min, max: spec.max, step: spec.step ?? "any" });
+      const out = h("output", "slider-value");
+      const show = () => (out.textContent = i.value);
+      i.value = typeof init === "number" ? String(init) : String(spec.min);
+      show();
+      i.addEventListener("input", show);
+      return { el: h("span", "slider", i, out), get: () => Number(i.value), set: (v) => ((i.value = String(v)), show()), control: i, plain: true };
     }
     case "bytes": {
       // Bytes as hexadecimal digits or as the UTF-8 of text, or a file the person picks instead (bytes_controls).
@@ -61,9 +77,7 @@ export function field(spec: Spec, init: unknown, required = true, look?: Lookup)
             return v === undefined ? undefined : toBase64(new TextEncoder().encode(String(v)));
           } };
         }
-        const other = h("button", "cmd", "Use a file") as HTMLButtonElement;
-        other.type = "button";
-        other.addEventListener("click", () => pick(true));
+        const other = plainButton("Use a File", "file", () => pick(true), "btn quiet");
         holder.replaceChildren(cur.el, ...(asFile ? [] : [other]));
       };
       pick(false);
@@ -83,32 +97,64 @@ export function field(spec: Spec, init: unknown, required = true, look?: Lookup)
     }
     case "choice": {
       // Of a list, several, whose values it takes in the order the options came (form_options).
-      const s = h("select") as HTMLSelectElement;
-      s.multiple = !!spec.many;
       const was = spec.many && Array.isArray(init) ? init : [init];
+      if (spec.many) {
+        const boxes = spec.options.map((o) => {
+          const c = input("checkbox");
+          c.checked = was.some((x) => same(o.value, x));
+          return { o, c, el: h("label", "check", c, o.icon && icon(o.icon), o.title) };
+        });
+        return {
+          el: h("div", "checks", ...boxes.map((b) => b.el)), plain: true,
+          get: () => boxes.filter((b) => b.c.checked).map((b) => b.o.value),
+          set: (v) => boxes.forEach((b) => (b.c.checked = Array.isArray(v) && v.some((x) => same(b.o.value, x)))),
+        };
+      }
+      // A few short choices side by side, as one segmented control; more in a drop-down.
+      if (required && spec.options.length <= 4 && spec.options.every((o) => o.title.length <= 16)) {
+        const name = "c" + ++uid;
+        const opts = spec.options.map((o, n) => {
+          const r = input("radio", { name, value: n });
+          r.checked = same(o.value, init);
+          return { o, r, el: h("label", "seg", r, o.icon && icon(o.icon), h("span", "", o.title)) };
+        });
+        if (!opts.some((x) => x.r.checked) && required && opts[0]) opts[0].r.checked = true;
+        const box = h("div", "segmented", ...opts.map((x) => x.el));
+        box.setAttribute("role", "radiogroup");
+        return {
+          el: box, plain: true, control: opts[0]?.r,
+          get: () => opts.find((x) => x.r.checked)?.o.value,
+          set: (v) => opts.forEach((x) => (x.r.checked = same(x.o.value, v))),
+        };
+      }
+      const s = h("select") as HTMLSelectElement;
+      if (!required) s.append(Object.assign(h("option", "", "—") as HTMLOptionElement, { value: "" }));
       spec.options.forEach((o, n) => {
         const op = h("option", "", o.title) as HTMLOptionElement;
         op.value = String(n);
         op.selected = was.some((x) => same(o.value, x));
         s.append(op);
       });
-      if (spec.many) return { el: s, get: () => Array.from(s.selectedOptions, (o) => spec.options[Number(o.value)].value), control: s };
-      return { el: s, get: () => spec.options[Number(s.value)]?.value, control: s };
+      const pick = (v: unknown) => (s.value = String(spec.options.findIndex((o) => same(o.value, v))));
+      if (init === undefined && !required) s.value = "";
+      return { el: s, get: () => (s.value === "" ? undefined : spec.options[Number(s.value)]?.value), set: pick, control: s, plain: true };
     }
     case "input": {
       if (spec.control === "number") {
-        const i = input("number", { step: spec.integer ? 1 : "any", min: spec.min, max: spec.max });
+        const i = input("number", { step: spec.integer ? 1 : "any", min: spec.min, max: spec.max, placeholder });
         i.value = typeof init === "number" ? String(init) : "";
-        return { el: i, get: () => (i.value === "" ? undefined : Number(i.value)), control: i };
+        return { el: i, get: () => (i.value === "" ? undefined : Number(i.value)), set: (v) => (i.value = v === undefined ? "" : String(v)), control: i, plain: true };
       }
       if (spec.control === "multiline" || spec.control === "markdown" || spec.control === "code") {
         const t = h("textarea", spec.control === "code" ? "code" : "") as HTMLTextAreaElement;
         t.value = typeof init === "string" ? init : "";
-        return { el: t, get: () => (t.value === "" && !required ? undefined : t.value), control: t };
+        if (placeholder) t.placeholder = placeholder;
+        t.rows = spec.control === "multiline" ? 3 : 8;
+        return { el: t, get: () => (t.value === "" && !required ? undefined : t.value), set: (v) => (t.value = typeof v === "string" ? v : ""), control: t, plain: true };
       }
-      const i = input(spec.control === "secret" ? "password" : spec.control === "date" ? "date" : "text", { placeholder: placeholders[spec.control] });
+      const i = input(spec.control === "secret" ? "password" : spec.control === "date" ? "date" : "text", { placeholder: placeholder ?? placeholders[spec.control] });
       i.value = typeof init === "string" ? init : "";
-      return { el: i, get: () => (i.value === "" && !required ? undefined : i.value), control: i };
+      return { el: i, get: () => (i.value === "" && !required ? undefined : i.value), set: (v) => (i.value = typeof v === "string" ? v : ""), control: i, plain: true };
     }
     case "struct": {
       const rows = spec.fields.map((f) => ({ name: f.name, row: row(f.label, f.help, sub(f.spec, (init as Record<string, unknown> | undefined)?.[f.name], f.required), f.required, (init as Record<string, unknown> | undefined)?.[f.name] !== undefined) }));
@@ -177,38 +223,42 @@ function many<T>(inits: T[], make: (v?: T) => Field, max = Infinity): { el: HTML
   const rows: Field[] = [];
   const add = (v?: T) => {
     const r = make(v);
-    const rm = h("button", "cmd", "Remove") as HTMLButtonElement;
-    rm.type = "button";
-    const w = h("div", "item", r.el, rm);
-    rm.addEventListener("click", () => {
+    const rm = plainButton("", "close", () => {
       rows.splice(rows.indexOf(r), 1);
       w.remove();
-    });
+    }, "btn quiet icon-only", "Remove");
+    const w = h("div", "item", r.el, rm);
     rows.push(r);
     box.append(w);
   };
   inits.forEach((v) => add(v));
-  const plus = h("button", "cmd", "Add") as HTMLButtonElement;
-  plus.type = "button";
-  plus.addEventListener("click", () => rows.length < max && add());
+  const plus = plainButton("Add", "add", () => rows.length < max && add(), "btn quiet");
   return { el: h("div", "", box, plus), get: () => rows.map((r) => r.get()) };
 }
 
-/** A labelled entry, with its help, a mark where it's required and a way to leave it unset where it's optional. */
+/** A labelled entry, with its help and a mark where it's optional; an optional entry that can't say it's unset has a box to tick to set it. */
 export function row(label: string, help: string | undefined, f: Field, required: boolean, on: boolean): { el: HTMLElement; get(): unknown } {
   const id = "e" + ++uid;
   if (f.control) f.control.id = id;
-  const box = required ? f.el : h("fieldset", "bare", f.el);
-  const use = required ? undefined : input("checkbox");
+  const ticks = !required && !f.plain;
+  const box = ticks ? h("fieldset", "bare", f.el) : f.el;
+  const use = ticks ? (h("input") as HTMLInputElement) : undefined;
   if (use) {
+    use.type = "checkbox";
     use.checked = on;
     use.setAttribute("aria-label", "Set " + label);
     (box as HTMLFieldSetElement).disabled = !on;
     use.addEventListener("change", () => ((box as HTMLFieldSetElement).disabled = !use.checked));
   }
-  const text = h(f.control ? "label" : "span", "label", label, required && h("b", "req", "*"));
+  const text = h(f.control ? "label" : "span", "label", label, !required && h("span", "optional", " (optional)"));
   if (f.control) text.setAttribute("for", id);
-  return { el: h("div", "row", h("div", "head", use, text), help && h("small", "help", help), box), get: () => (required || use?.checked ? f.get() : undefined) };
+  const hint = help && h("div", "help", help);
+  if (hint && f.control) {
+    hint.id = id + "h";
+    f.control.setAttribute("aria-describedby", hint.id);
+  }
+  const el = h("div", `row${f.el.tagName === "LABEL" && f.el.classList.contains("switch") ? " inline" : ""}`, h("div", "head", use, text), hint, box);
+  return { el, get: () => (required || !use || use.checked ? f.get() : undefined) };
 }
 
 /** What a page does for an entry of a key: asks the host for its things, and is told them by `fill`. */
@@ -246,15 +296,25 @@ function lookupField(spec: Spec, init: unknown, required: boolean, name: string,
     clearTimeout(timer);
     if (search) timer = setTimeout(() => look.ask(name, i.value.trim()), 250);
   });
-  return { el: h("span", "", i, list), control: i, get: () => (i.value === "" ? (required && !number ? "" : undefined) : number ? Number(i.value) : i.value) };
+  return { el: h("span", "", i, list), control: i, plain: true, get: () => (i.value === "" ? (required && !number ? "" : undefined) : number ? Number(i.value) : i.value) };
+}
+
+/** An entry of a form, by name, with its row and its field. */
+export interface Entry {
+  name: string;
+  el: HTMLElement;
+  get(): unknown;
+  field: Field;
 }
 
 /** The entries of a form; `was` holds what was entered before, by entry name, and `look` asks for the things an entry of a key may be. */
-export function entries(list: EntryFieldV[], was: Record<string, unknown>, title: string, look?: Lookup): { els: Kid[]; read(): Record<string, unknown> } {
+export function entries(list: EntryFieldV[], was: Record<string, unknown>, title: string, look?: Lookup): { list: Entry[]; els: Kid[]; read(): Record<string, unknown> } {
   const rows = list.map((e) => {
-    const init = was[e.name] ?? e.initial;
-    const f = field(e.spec, init, e.required, look);
-    return { name: e.name, row: row(e.name ? e.label : e.label || title, e.help, f, e.required, init !== undefined) };
+    const init = e.name in was ? was[e.name] : e.initial;
+    const f = field(e.spec, init, e.required, look, e.placeholder);
+    const r = row(e.name ? e.label : e.label || title, e.help, f, e.required, init !== undefined);
+    r.el.dataset.entry = e.name;
+    return { name: e.name, el: r.el, get: r.get, field: f };
   });
-  return { els: rows.map((r) => r.row.el), read: () => Object.fromEntries(rows.map((r) => [r.name, r.row.get()])) };
+  return { list: rows, els: rows.map((r) => r.el), read: () => Object.fromEntries(rows.map((r) => [r.name, r.get()])) };
 }

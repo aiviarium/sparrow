@@ -1,0 +1,52 @@
+@display("Agents")
+agents: section {
+  | An agent builds an interface the way a facet does: as a view. It implements
+  | `sparrow.views` on a facet of its own whose methods are what a person can do there, sends
+  | a view when one is opened and changes it with [patches](#views.state.patches) as it works,
+  | and gets a person's answers as calls of its methods, typed by its schema. There is no
+  | second format and no surface to push: the stream of an `open` call is the surface, and
+  | every renderer that draws a facet's views draws the agent's.
+  |
+  | The format covers what A2UI, the open format for interfaces agents generate, says, each
+  | part typed against the agent's schema rather than written as JSON a renderer has to
+  | trust:
+  |
+  | | A2UI                                         | `sparrow.views`                                                            |
+  | | -------------------------------------------- | -------------------------------------------------------------------------- |
+  | | `createSurface`                              | an `open` call, answered with a whole `view`                               |
+  | | `updateComponents`                           | a `patch` of `insert` and `replace`, or a whole `view`                     |
+  | | `updateDataModel`                            | a `patch` of `set`, on the view's typed [state](#views.state)              |
+  | | `deleteSurface`                              | the end of the `open` call                                                 |
+  | | a component's `id`, an adjacency list         | an element's [id](#views.model.element_id), in a tree of elements          |
+  | | `Row`, `Column`, `List`                      | `stack`, across or down, and a `collection` with `each`                    |
+  | | `Card`, `Tabs`, `Modal`, `Divider`           | `card`, `tabs`, a `link` or `form` presented as a `dialog`, `divider`      |
+  | | `Text` and its variants                      | `text` and its `role`                                                      |
+  | | `Image`, `Icon`, `Video`, `AudioPlayer`      | `media` by its media type, and `icon`                                      |
+  | | `Button` and its variants                    | `action` and its `emphasis`                                                |
+  | | `TextField`, `CheckBox`, `ChoicePicker`, `Slider`, `DateTimeInput` | `input` and a form's entries, by `control` and `choices`  |
+  | | a data binding by JSON pointer               | a `state` source, a path of tags into a value of the state's type          |
+  | | a template of children over a list           | a collection's or a display's `each`, the item at hand                     |
+  | | `checks` and validation functions            | the [constraints](#views.descriptions.constraints) of the schema, and `enabled` |
+  | | an action's event, with context              | a `Call` of the agent's method, its input set from values at hand          |
+  | | `weight`, `justify`, `align`                 | a pane's `width`, a stack's `justify` and `align`                          |
+
+  agent_facet: rule(parts.node) {
+    must {{ offer the interface an agent builds as the views of a facet that implements `sparrow.views`, whose methods take what a person answers, and change it with whole views and patches of the `open` call that shows it }}
+    then {{ every renderer draws it, a person's answer is a call the agent's schema types and the hub authorizes, and the agent's audit shows who answered }}
+  }
+
+  agent_state: rule(parts.node) {
+    should {{ keep what a person enters in the view's state, with inputs and entries bound to it, and read it into the input of the call that sends it, rather than ask for each value with a call of its own }}
+    then {{ a person fills in what the agent asks without a round trip for each value, and sends it once }}
+  }
+
+  agent_in_place: rule(parts.owner) {
+    may {{ show an agent's view inside another view, as a conversation shows the interface an agent built in a message, with a `link` to it presented `inline` }}
+  }
+
+  agent_view_scenario: scenario(views.agents.agent_facet) {
+    given {{ an agent's facet `acme.helper`, which implements `sparrow.views` and has a method `book(room: String, day: Date)`, and a person whose renderer opens its main view }}
+    when {{ the agent asks which room to book, then the person picks one and presses `Book` }}
+    then {{ the open call yields a view with a `state` `room`, an `input` of it with the rooms as `choices` and an `action` of `book` set from the state; the renderer calls `book` with the room picked; the agent answers with a patch that replaces the action with a `notice` that the room is booked }}
+  }
+}

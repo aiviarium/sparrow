@@ -100,9 +100,10 @@ func (c *Checker) value(e ast.Expr, want ty, sc *resolve.Scope, file *resolve.Fi
 	if a := c.aliasTy(want); a.decl != nil {
 		d, want = a.decl, a
 	}
-	if IsStd(d, "sparrow", "sparrow.View") {
-		// A view names the facet's calls, types and members as themselves,
-		// which the Sparrow projection resolves against the facet.
+	if IsStd(d, "sparrow", "sparrow.View") || IsStd(d, "sparrow", "sparrow.NavNode") {
+		// A view and a navigation node name the facet's calls, types and
+		// members as themselves, which the Sparrow projection resolves
+		// against the facet.
 		return
 	}
 	if IsStd(d, "schema", "schema.Name") {

@@ -58,7 +58,7 @@ async function pair() {
 
 /** A sink that remembers what it is given. */
 function sink() {
-  const got = { items: [] as unknown[], data: [] as [string, number[], boolean][], end: undefined as undefined | { value?: unknown; error?: string } };
+  const got = { items: [] as unknown[], data: [] as [string, number[], boolean][], end: undefined as undefined | { value?: unknown; error?: string; code?: string } };
   const s: ChannelSink = {
     item: (v) => got.items.push(v),
     data: (path, bytes, fin = false) => got.data.push([path, [...bytes], fin]),
@@ -111,6 +111,7 @@ describe('openChannel', () => {
     openChannel(cli, 'acme.ports', 'Ports.refuse', null, s, never());
     await ended();
     expect(got.end?.error).toContain('not now');
+    expect(got.end?.code).toBe('unknown'); // the status it ends with, for a caller to tell a failure by
   });
 
   it('carries a result that holds a byte stream: its bytes at their pointer, then the end with the rest', async () => {

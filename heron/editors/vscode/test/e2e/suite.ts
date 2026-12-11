@@ -11,6 +11,9 @@ import type { HeronApi } from "../../src/extension";
 import type { TreeNode } from "../../src/hub/items";
 import type { PreviewState } from "../../src/preview";
 import { fakeHub, withViews, type FakeHub } from "../fakehub";
+import { cold } from "./cold";
+import { navigationTests } from "./navigation";
+import { placesTests } from "./places";
 
 const tests: [string, () => Promise<void>][] = [];
 const it = (name: string, f: () => Promise<void>) => tests.push([name, f]);
@@ -197,7 +200,7 @@ const main = fixture("notes.main.json");
 const note = (id: string, title: string, state: string) => ({ id, title, body: "", state, updatedAt: "2026-01-02T03:04:05Z" });
 let stored = [note("n_7", "Plan the week", "published"), note("n_8", "Ideas", "draft")];
 const answers = (r: { path: string; body: string }) =>
-  r.path.endsWith("/sparrow.views/open") ? { lines: [main] }
+  r.path.endsWith("/sparrow.views/open") ? { lines: [{ view: main }] }
   : r.path.endsWith("/listNotes") ? stored
   : r.path.endsWith("/deleteNote") ? ((stored = stored.filter((n) => n.id !== JSON.parse(r.body).id)), null)
   : undefined;
@@ -226,7 +229,7 @@ it("Add Hub asks for an address and keeps it in the sparrow.hubs setting, once",
 });
 
 let hub: FakeHub | undefined;
-it("the Sparrow tree lists a hub, its facets, the collections of a facet's main view and their things", async () => {
+it("the Sparrow tree lists a hub, its places and, under Facets, its facets as the hub lists them", async () => {
   hub = await fakeHub({ openapi: notes, call: answers });
   await setHubs([hub.url]);
   await vscode.commands.executeCommand("sparrow.hubs.focus");
@@ -234,45 +237,17 @@ it("the Sparrow tree lists a hub, its facets, the collections of a facet's main 
   ok(h && h.kind === "hub" && h.state === "anonymous", `the hub node: ${JSON.stringify(h)}`);
   const hi = treeItem(h);
   ok(hi.label === hub.url.replace("http://", "") && hi.collapsibleState === vscode.TreeItemCollapsibleState.Collapsed, `the hub item: ${hi.label}`);
-  const facets = await api.hubs.tree.getChildren(h);
+  const top = await api.hubs.tree.getChildren(h);
+  ok(top.map((x) => treeItem(x).label).join() === "Notes,Facets", `the places: ${top.map((x) => treeItem(x).label)}`);
+  const page = treeItem(top[0]);
+  ok(top[0].kind === "place" && page.command?.command === "sparrow.place.open" && page.collapsibleState === vscode.TreeItemCollapsibleState.None, "a facet the hub has no navigation for is a place, which opens its view");
+  ok(top[1].kind === "facets", "the facets of the hub, as it lists them, stand last");
+  const facets = await api.hubs.tree.getChildren(top[1]);
   ok(facets.map((x) => treeItem(x).label).join() === "Notes", `the facets: ${facets.map((x) => treeItem(x).label)}`);
   const f = treeItem(facets[0]);
   ok(f.label === "Notes" && f.description === "v1.0.0" && icon(f) === "symbol-misc", `the facet item: ${f.label} ${f.description} ${icon(f)}`);
   ok((f.tooltip as vscode.MarkdownString).value.includes("Notes, written in Markdown."), "the tooltip holds its description");
   ok(f.command?.command === "sparrow.openView", "a click opens its view");
-  const [c] = await api.hubs.tree.getChildren(facets[0]);
-  ok(c.kind === "collection" && treeItem(c).label === "Notes", `the collection: ${JSON.stringify(treeItem(c).label)}`);
-  const things = await api.hubs.tree.getChildren(c);
-  const t = things.map(treeItem);
-  ok(t.map((x) => x.label).join() === "Plan the week,Ideas", `the things: ${t.map((x) => x.label)}`);
-  ok(String(t[0].description).startsWith("Published \u00b7 "), `the description: ${t[0].description}`);
-  const color = (t[0].iconPath as vscode.ThemeIcon).color as unknown as { id: string };
-  ok(color.id === "testing.iconPassed", "a positive status colours the icon");
-  ok((t[0].tooltip === undefined) && t[0].command?.command === "sparrow.entry.open", "a click opens the thing's view");
-});
-
-it("a delete in the tree asks in a modal, is called as the view says, and the list is read again", async () => {
-  const [h] = await api.hubs.tree.getChildren();
-  const [facet] = await api.hubs.tree.getChildren(h);
-  const [c] = await api.hubs.tree.getChildren(facet);
-  const [first] = await api.hubs.tree.getChildren(c);
-  const w = vscode.window as unknown as { showWarningMessage(...a: unknown[]): Promise<string | undefined> };
-  const original = w.showWarningMessage;
-  const asked: unknown[][] = [];
-  w.showWarningMessage = async (...a) => (asked.push(a), a[2] as string);
-  try {
-    await vscode.commands.executeCommand("sparrow.entry.destructive", first);
-  } finally {
-    w.showWarningMessage = original;
-  }
-  ok(asked.length === 1 && (asked[0][1] as { modal: boolean }).modal && asked[0][2] === "Delete note", `asked: ${JSON.stringify(asked)}`);
-  const called = hub!.requests.filter((r) => r.path.endsWith("/deleteNote"));
-  ok(called.length === 1 && called[0].body === '{"id":"n_7"}', `delete: ${called.map((r) => r.body)}`);
-  const left = await until("the list read again", async () => {
-    const l = await api.hubs.tree.getChildren(c);
-    return l.length === 1 ? l : undefined;
-  });
-  ok(treeItem(left[0]).label === "Ideas", "the note is gone from the tree");
 });
 
 it("a facet opens as one editor named after its view, opened again rather than twice, and draws the collection", async () => {
@@ -293,7 +268,7 @@ it("a facet opens as one editor named after its view, opened again rather than t
     return b?.t === "collection" && b.status.state === "done" ? p : undefined;
   });
   const list = shown.body[0];
-  ok(shown.title === "Notes" && shown.version === "1.0.0" && list.t === "collection" && list.entries.map((e) => e.title).join() === "Ideas", JSON.stringify(shown));
+  ok(shown.title === "Notes" && shown.subtitle === "Notes v1.0.0" && list.t === "collection" && list.entries.map((e) => e.title).join() === "Plan the week,Ideas", JSON.stringify(shown));
   await vscode.commands.executeCommand("workbench.action.closeAllEditors");
   await until("the editor to be forgotten", () => (api.hubs.views().length === 0 ? true : undefined));
 });
@@ -311,7 +286,9 @@ it("a hub that wants a sign-in is signed in to, listed, and signed out of, as th
   api.hubs.tree.refresh();
   [h] = await api.hubs.tree.getChildren();
   ok(h.kind === "hub" && h.state === "signed in" && treeItem(h).contextValue === "hub.signedIn", "the hub is signed in");
-  const facets = await api.hubs.tree.getChildren(h);
+  const top = await api.hubs.tree.getChildren(h);
+  ok(top.map((x) => x.kind).join() === "place,facets", `its places: ${top.map((x) => x.kind)}`);
+  const facets = await api.hubs.tree.getChildren(top[1]);
   ok(facets.length === 1 && facets[0].kind === "facet", "its facets are listed, without the views facet");
   await vscode.commands.executeCommand("sparrow.signOut", hub.url);
   ok(hub.idp.revoke.length === 1, "the refresh token was revoked");
@@ -350,7 +327,7 @@ const embedMain = { body: [{ embed: { web: "notes-editor", height: 200, fallback
 const assets = new Map([editor, tools].map((a) => [a.entry.hash, a.bytes]));
 const codedAnswers = (r: { path: string; body: string }) =>
   r.path.startsWith("/sparrow/assets/") ? assets.get(r.path.slice("/sparrow/assets/".length))
-  : r.path.endsWith("/sparrow.views/open") ? { lines: [embedMain] }
+  : r.path.endsWith("/sparrow.views/open") ? { lines: [{ view: embedMain }] }
   : answers(r);
 const hasCommand = async (id: string) => (await vscode.commands.getCommands()).includes(id);
 
@@ -410,7 +387,12 @@ it("a facet's own editor is drawn in a frame of its view, and the host makes its
   await hub!.close();
 });
 
+placesTests(it, () => api);
+navigationTests(it, () => api);
+
 export async function run(): Promise<void> {
+  // A window of its own, opened onto a facet's files by the runner, runs the cold start's tests alone.
+  if (process.env.SPARROW_E2E_COLD) return cold(process.env.SPARROW_E2E_COLD, process.env.SPARROW_E2E_HUB!);
   const failed: string[] = [];
   for (const [name, f] of tests) {
     try {

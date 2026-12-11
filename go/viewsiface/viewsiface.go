@@ -1,10 +1,11 @@
-// Package viewsiface defines sparrow.views v2, the interface by which a facet's
+// Package viewsiface defines sparrow.views v3, the interface by which a facet's
 // views reach a renderer (spec: spec/sparrow/views): the interface document,
 // generated from the spec's own contract by heron/generate.sh and embedded,
-// the facet a hub publishes for it, the model of a view as plain Go types
-// that encode to and decode from Sparrow values, the descriptions a facet's
-// annotations give its definitions, and the view the hub derives for a facet
-// that authors none.
+// the facet a hub publishes for it, the model of a view and of a navigation
+// as plain Go types that encode to and decode from Sparrow values, the
+// descriptions a facet's annotations give its definitions, the views and
+// nodes the hub derives for a facet that authors none, and the patches that
+// carry a view's changes.
 //
 // The definitions match the vectors in test-vectors/views.json: every
 // constructor returns a fresh copy that callers may modify.
@@ -22,25 +23,36 @@ import (
 // FacetName is the interface's and the facet's name; Version their version.
 const (
 	FacetName = "sparrow.views"
-	Version   = "2.3.0"
+	Version   = "3.0.0"
 )
 
 // TypeIds of the interface's types that callers name (sparrow.views.serving).
 const (
-	TypeView    uint64 = 64
-	TypeDisplay uint64 = 72
+	TypeView           uint64 = 64
+	TypeDisplay        uint64 = 80
+	TypeViewUpdate     uint64 = 122
+	TypeOpenNavigation uint64 = 127
+	TypeNavigation     uint64 = 128
+	TypeNavNode        uint64 = 129
 )
 
-// ServiceViews is the interface's only service, and MethodOpen its only
-// method: an OpenView in, a stream of View out.
+// ServiceViews is the interface's only service: MethodOpen takes an
+// OpenView and yields a stream of ViewUpdate, and MethodNavigation takes an
+// OpenNavigation and yields a stream of Navigation.
 const (
-	ServiceViews uint64 = 0
-	MethodOpen   uint64 = 0
+	ServiceViews     uint64 = 0
+	MethodOpen       uint64 = 0
+	MethodNavigation uint64 = 1
 )
 
 // Annotation is the facet annotation that carries a facet's authored views,
-// or names the facet that builds them (sparrow.views.serving.annotation).
-const Annotation = "sparrow.views"
+// or names the facet that builds them (sparrow.views.serving.annotation), and
+// NavigationAnnotation the one that carries its authored navigation
+// (sparrow.views.navigation.authored).
+const (
+	Annotation           = "sparrow.views"
+	NavigationAnnotation = "sparrow.navigation"
+)
 
 //go:embed sparrow.views.sparrow
 var document []byte
@@ -53,7 +65,7 @@ var decoded = sync.OnceValue(func() *schema.Interface {
 	return i
 })
 
-// Interface returns the interface document sparrow.views 2.3.0, written in
+// Interface returns the interface document sparrow.views 3.0.0, written in
 // Sparrow in spec/sparrow/views/contract.spar. It carries no annotations.
 func Interface() *schema.Interface { return decoded().Clone() }
 
@@ -103,18 +115,40 @@ var codec = sync.OnceValue(func() *value.Codec {
 })
 
 // Encode encodes a view as a value of the type View.
-func Encode(v *View) (cbor.Raw, error) {
-	return codec().Encode(schema.Named(TypeView), v.value())
-}
+func Encode(v *View) (cbor.Raw, error) { return encode(TypeView, *v) }
 
 // Decode decodes a value of the type View. A variant of an element that this
 // version does not know decodes as an Element with its Tag and nothing else.
 func Decode(raw []byte) (*View, error) {
-	x, err := codec().Decode(schema.Named(TypeView), raw)
+	v, err := decode[View](TypeView, raw)
+	return &v, err
+}
+
+// EncodeUpdate encodes a value of the type ViewUpdate.
+func EncodeUpdate(u ViewUpdate) (cbor.Raw, error) { return encode(TypeViewUpdate, u) }
+
+// DecodeUpdate decodes a value of the type ViewUpdate.
+func DecodeUpdate(raw []byte) (ViewUpdate, error) { return decode[ViewUpdate](TypeViewUpdate, raw) }
+
+// EncodeNavigation encodes a value of the type Navigation.
+func EncodeNavigation(n Navigation) (cbor.Raw, error) { return encode(TypeNavigation, n) }
+
+// DecodeNavigation decodes a value of the type Navigation.
+func DecodeNavigation(raw []byte) (Navigation, error) {
+	return decode[Navigation](TypeNavigation, raw)
+}
+
+func encode(t uint64, x any) (cbor.Raw, error) {
+	return codec().Encode(schema.Named(t), valueOf(x))
+}
+
+func decode[T any](t uint64, raw []byte) (T, error) {
+	x, err := codec().Decode(schema.Named(t), raw)
 	if err != nil {
-		return nil, err
+		var zero T
+		return zero, err
 	}
-	return viewOf(x.(value.Struct)), nil
+	return modelOf[T](x), nil
 }
 
 // OpenView is the request of the method open (sparrow.views.serving).
@@ -150,4 +184,15 @@ func DecodeOpenView(raw []byte) (OpenView, error) {
 		}
 	}
 	return r, nil
+}
+
+// DecodeOpenNavigation reads the facet of an OpenNavigation, "" for every
+// facet.
+func DecodeOpenNavigation(raw []byte) (string, error) {
+	x, err := codec().Decode(schema.Named(TypeOpenNavigation), raw)
+	if err != nil {
+		return "", err
+	}
+	f, _ := x.(value.Struct)[0].(string)
+	return f, nil
 }

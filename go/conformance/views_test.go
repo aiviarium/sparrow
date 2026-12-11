@@ -129,6 +129,57 @@ func TestWatchedDisplays(t *testing.T) {
 	}, "keyed_stream")
 }
 
+// views.serving.hub_facet.view_patch: what the hub sends for a view that
+// changed from the one it sent last.
+func TestViewPatches(t *testing.T) {
+	each(t, "views.json", func(t *testing.T, v vectors.Vector) {
+		old, err := viewsiface.Decode(v.Hex("old_cbor"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		next, err := viewsiface.Decode(v.Hex("new_cbor"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		u, changed := viewsiface.Changes(old, next)
+		if !v.Has("update_cbor") || v.Fields["update_cbor"] == nil || string(v.Fields["update_cbor"]) == "null" {
+			if changed {
+				t.Fatalf("a change %+v, want none", u)
+			}
+			return
+		}
+		raw, err := viewsiface.EncodeUpdate(u)
+		if err != nil || !changed || !bytes.Equal(raw, v.Hex("update_cbor")) {
+			t.Fatalf("update %x (%v), want %s", raw, err, v.String("update_cbor"))
+		}
+	}, "view_patch")
+}
+
+// views.navigation: the navigation merged from the facets a vector lists,
+// each authoring none.
+func TestNavigations(t *testing.T) {
+	each(t, "views.json", func(t *testing.T, v vectors.Vector) {
+		var facets []json.RawMessage
+		v.Into("facets", &facets)
+		var fs []viewsiface.NavFacet
+		for _, x := range facets {
+			raw, err := vectors.TJSONToCBOR(x)
+			if err != nil {
+				t.Fatal(err)
+			}
+			f, err := schema.DecodeFacet(raw)
+			if err != nil {
+				t.Fatal(err)
+			}
+			fs = append(fs, viewsiface.NavFacet{Facet: f, Allowed: callerOf(t, f, v.String("caller_level"))})
+		}
+		raw, err := viewsiface.EncodeNavigation(viewsiface.Merge(fs))
+		if err != nil || !bytes.Equal(raw, v.Hex("navigation_cbor")) {
+			t.Fatalf("navigation %x (%v)\nwant %s", raw, err, v.String("navigation_cbor"))
+		}
+	}, "navigation")
+}
+
 // annotationOf is the annotation a table row gives, as a facet holds it.
 func annotationOf(key string, hex *string) schema.Annotations {
 	ann := schema.Annotations{}

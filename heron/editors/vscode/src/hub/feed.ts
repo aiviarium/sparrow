@@ -68,7 +68,7 @@ export class CollectionFeed {
 
   constructor(
     private readonly calls: Calls,
-    readonly node: CollectionNode,
+    public node: CollectionNode,
     changed: () => void,
     /** The values of its filters by entry name, which a person's changes replace. */
     public filters: Record<string, unknown> = {},

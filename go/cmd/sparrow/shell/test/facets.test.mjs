@@ -49,15 +49,15 @@ test('a command that starts a job opens the job where the facet that keeps jobs 
   const then = (facet, input = { set: [{ to: [], from: { item: [0] } }] }) => ({ action: { call: { method: 1, set: [{ to: [0], from: { value: { text: 'web' } } }] }, then: { facet, view: 'job', input } } })
   const [restart] = plan(m, mf, [then({ value: { text: 'acme.jobs' } })])
   assert.deepEqual(request(m, restart.me, formInput(m, restart, {})).body, '{"service":"web"}')
-  assert.deepEqual(thenLink(m, restart, { job: 'j_9' }), { t: 'link', facet: 'acme.jobs', view: 'job', label: 'Job', icon: undefined, input: { value: 'j_9' } })
+  assert.deepEqual(thenLink(m, restart, { job: 'j_9' }), { t: 'link', facet: 'acme.jobs', view: 'job', label: 'Job', icon: undefined, emphasis: 'secondary', menu: false, present: 'page', input: { value: 'j_9' } })
   // No way past what the caller may see; an input of a type of this facet can't cross.
-  assert.deepEqual(thenLink(alone, plan(alone, alone.facets['acme.machine'], [then({ value: { text: 'acme.jobs' } })])[0], { job: 'j_9' }), { t: 'text', text: 'acme.jobs' })
+  assert.deepEqual(thenLink(alone, plan(alone, alone.facets['acme.machine'], [then({ value: { text: 'acme.jobs' } })])[0], { job: 'j_9' }), { t: 'text', text: 'acme.jobs', role: 'body' })
   assert.equal(thenLink(m, plan(m, mf, [then({ value: { text: 'acme.jobs' } }, { type: 64, set: [{ to: [], from: { item: [0] } }] })])[0], { job: 'j' }).t, 'note')
   assert.equal(plan(m, mf, [{ link: { view: 'job', facet: { value: { text: 'acme.jobs' } }, label: 'Jobs' } }])[0].facet, 'acme.jobs')
 })
 
 // The main view of acme.jobs: its jobs, each opening the job's view.
-const jobsMain = { body: [{ text: 'Jobs' }, { section: { body: [{ collection: { call: { method: 0 }, path: [0], open: { view: 'job', input: { type: 64, set: [{ to: [], from: { item: [0] } }] } } } }] } }] }
+const jobsMain = { body: [{ text: { text: 'Jobs' } }, { section: { body: [{ collection: { call: { method: 0 }, path: [0], open: { view: 'job', input: { type: 64, set: [{ to: [], from: { item: [0] } }] } } } }] } }] }
 
 test('an entry of a key offers the things of the facet that keeps them, read from its main view', () => {
   const [grant] = plan(m, mf, [{ form: { call: { method: 4 } } }])

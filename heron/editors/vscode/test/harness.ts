@@ -102,6 +102,7 @@ export function fakeHost(say: { confirm?: boolean; input?: string; pick?: number
     async confirm(q, label) { seen.confirmed.push(`${q} [${label}]`); return say.confirm ?? true; },
     async input(o) { seen.inputs.push(o); return say.input; },
     async pick(o) { seen.picks.push(o); const i = o.items[say.pick ?? 0]; return i && { value: i.value }; },
+    done: (t) => void seen.infos.push(t),
     info: (t) => void seen.infos.push(t),
     warn: (t) => void seen.warns.push(t),
     fail: (t) => void seen.fails.push(t),
@@ -122,18 +123,18 @@ export async function openView(model: Model, facet: string, view: ViewJson, answ
   const { host, seen } = fakeHost(say);
   const sent: ToWebview[] = [];
   const f: Facet = model.facets[facet];
-  const session = new Session({ hub: "https://hub.example", facet, host, view: name, delay: 0, embeds }, (m) => sent.push(m), f.title);
-  session.show(calls, planView(model, f, view, input));
-  await settle();
+  const session = new Session({ hub: "https://hub.example", facet, host, view: name, delay: 0, embeds }, (m) => sent.push(m), name ? name[0].toUpperCase() + name.slice(1) : f.title, input);
+  session.update({ calls, view });
   await session.receive({ t: "ready" });
-  const first = sent.shift() as { t: "page"; page: Page };
+  await settle();
+  const first = sent.splice(0).filter((m) => m.t === "page").at(-1)!;
   return {
     session, calls, host, seen, sent, page: first.page, calls_: calls.log,
     /** The blocks the session sent since, the latest of each. */
     async blocks(): Promise<Record<string, Block>> {
       await settle();
       const out: Record<string, Block> = {};
-      for (const m of sent.splice(0)) if (m.t === "block") out[m.block.id] = m.block;
+      for (const m of sent.splice(0)) if (m.t === "page") for (const b of m.page.body) out[b.id] = b;
       return out;
     },
   };

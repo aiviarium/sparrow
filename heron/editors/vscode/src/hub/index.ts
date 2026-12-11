@@ -1,19 +1,26 @@
 // The hub client of the desktop extension: the `sparrow.hubs` setting and its
-// commands, signing in, the Sparrow tree and the editors of views. The
+// commands, signing in, the Sparrow tree of the hubs' navigation and the editors of views. The
 // browser build leaves it out (sparrow.heron.tools.vscode.hub_desktop_only).
 import { join } from "node:path";
 import * as vscode from "vscode";
 import { Code } from "./code";
-import { askFilters, intended, pickCommand, runCommand } from "./commands";
+import { intended, pickCommand, runCommand } from "./commands";
+import { filesFacets } from "./files";
+import { SparrowFiles } from "./filesystem";
 import { FrameServer } from "./frameserver";
 import { Hub, Hubs, unauthenticated } from "./hub";
 import { vscodeHost } from "./host";
 import { hubUrl, hubUrlProblem, readHubs, withHub, withoutHub } from "./hubs";
-import type { CollectionItem, EntryItem } from "./items";
+import type { MoreNode, PlaceNode } from "./items";
+import { collectionOf } from "../../../../../go/cmd/sparrow/shell/nav.js";
 import type { Node } from "../../../../../go/cmd/sparrow/shell/view.js";
 import { Modules } from "./modules";
+import { guessHub, Mount, type MountedHub } from "./mount";
+import { activateNavigation, rememberPlace, type Navigation } from "./navigate";
+import { Navigators } from "./navigator";
 import { Panels, type OpenView } from "./panels";
-import type { ThemeV } from "./protocol";
+import type { Cmd, ThemeV } from "./protocol";
+import type { Trails } from "./target";
 import { HubTree } from "./tree";
 
 /** What the extension's tests reach of the hub client. */
@@ -23,6 +30,10 @@ export interface HubApi {
   tree: HubTree;
   views(): OpenView[];
   onDidOpenView: vscode.Event<OpenView>;
+  /** Which hub and place the window belongs to, the windows of places, and the places `Go to…` and links reach. */
+  navigation: Navigation;
+  /** The trails of places and the way to a location, which the editors of views ask the navigation. */
+  trails: Trails;
 }
 
 const settings = () => vscode.workspace.getConfiguration("sparrow");
@@ -33,7 +44,26 @@ const kindOf = (k: vscode.ColorThemeKind): ThemeV["kind"] => (k === vscode.Color
 
 export function activateHubs(ctx: vscode.ExtensionContext): HubApi {
   const hubs = new Hubs(ctx.secrets);
-  const tree = new HubTree(hubs, configured);
+  const navigators = new Navigators({ hubs, urls: configured, open: (to) => panels.open(to), opened: (hub, at) => rememberPlace(ctx, hub, at) });
+  const log = vscode.window.createOutputChannel("Sparrow");
+  // The files of a facet are a file system of the scheme `sparrow` from the start, so a window opened onto them works before a tree is shown.
+  const mounted = (): MountedHub[] =>
+    configured().map((url) => {
+      const hub = hubs.at(url);
+      return {
+        url,
+        facets: async (fresh) => (fresh && hub.reload(), filesFacets(await hub.model())),
+        open: (facet, method, input, sink, signal) => hub.channel(facet, 0, method, input, sink, signal),
+      };
+    });
+  const files = new SparrowFiles(new Mount(mounted, { log: (t) => log.appendLine(t) }), {
+    signIn: (url) => void offerSignIn(hubs.at(url), "Can't read the files"),
+    addHub: (authority) =>
+      void vscode.window
+        .showInformationMessage(`Sparrow: this window has files of a hub at ${authority}, which you haven't added.`, "Add Hub")
+        .then((a) => a && vscode.commands.executeCommand("sparrow.addHub", guessHub(authority))),
+  });
+  ctx.subscriptions.push(log, files, vscode.workspace.registerFileSystemProvider("sparrow", files, { isCaseSensitive: true }));
   // The code facets bring runs once the person approves it (sparrow.heron.tools.vscode.hub_code_approval): the answers are kept in the global state.
   const code = new Code({
     setting: () => settings().get<string>("code.approve") ?? "ask",
@@ -63,8 +93,9 @@ export function activateHubs(ctx: vscode.ExtensionContext): HubApi {
     host: () => host,
     changed: (hub, facet) => tree.outline.reload(hub, facet),
     signIn: async (hub) => void (await vscode.commands.executeCommand("sparrow.signIn", hub)),
+    memo: ctx.workspaceState,
+    trails: () => trails,
   });
-  const view = vscode.window.createTreeView("sparrow.hubs", { treeDataProvider: tree });
 
   /** The hub a command is for: the tree node it came from, an address it was given, or the one a person picks. */
   async function pick(arg: unknown, placeHolder: string): Promise<Hub | undefined> {
@@ -75,6 +106,9 @@ export function activateHubs(ctx: vscode.ExtensionContext): HubApi {
     const url = await vscode.window.showQuickPick(urls, { placeHolder });
     return url ? hubs.at(url) : undefined;
   }
+
+  /** Keeps a hub among the person's. */
+  const addHub = (url: string) => Promise.resolve(settings().update("hubs", withHub(configured(), url), vscode.ConfigurationTarget.Global));
 
   /** Tells a person a call needs a sign-in, with a button for it. */
   async function offerSignIn(hub: Hub, what: string) {
@@ -94,8 +128,13 @@ export function activateHubs(ctx: vscode.ExtensionContext): HubApi {
     }
   }
 
-  const isEntry = (x: unknown): x is EntryItem => typeof x === "object" && x !== null && (x as { kind?: unknown }).kind === "entry";
-  const isCollection = (x: unknown): x is CollectionItem => typeof x === "object" && x !== null && (x as { kind?: unknown }).kind === "collection";
+  const navigation = activateNavigation({ ctx, hubs, panels, urls: configured, addHub, pick, offerSignIn, workspaces: (hub, at) => navigators.workspaces(hub, at) });
+  navigation.setPlaces(navigators);
+  const tree = new HubTree(navigators, hubs, configured, () => navigation.window.current(), (title) => (view.description = title));
+  const view = vscode.window.createTreeView("sparrow.hubs", { treeDataProvider: tree });
+
+  const isPlace = (x: unknown): x is PlaceNode => typeof x === "object" && x !== null && (x as { kind?: unknown }).kind === "place";
+  const isMore = (x: unknown): x is MoreNode => typeof x === "object" && x !== null && (x as { kind?: unknown }).kind === "more";
 
   /** What a command of the tree or a title changed: the tree's collections and the open views of the facet read again. */
   const changed = (hub: string, facet: string) => {
@@ -103,27 +142,39 @@ export function activateHubs(ctx: vscode.ExtensionContext): HubApi {
     panels.reload(hub, facet);
   };
 
-  /** Presses a command of an entry: the one with the intent asked for, or one a person picks. */
+  /** Presses a command of a thing: the one with the intent asked for, or one a person picks. */
   async function entryCommand(arg: unknown, title: string, only?: (n: Node) => boolean) {
-    if (!isEntry(arg)) return;
-    const env = tree.outline.envOf(arg.collection, host, changed);
-    const n = env && (await pickCommand(host, title, arg.entry.actions, only));
+    if (!isPlace(arg) || !arg.here.thing) return;
+    const env = tree.outline.envOf(arg, host, changed);
+    const n = env && (await pickCommand(host, title, arg.here.thing.actions, only));
     if (env && n) await runCommand(env, n);
+  }
+
+  /** Opens a place of the navigation in an editor, telling the person what stops it. */
+  async function openPlace(arg: unknown) {
+    if (!isPlace(arg)) return;
+    try {
+      await navigators.of(arg.hub).open(arg.here);
+    } catch (e) {
+      if (unauthenticated(e)) await offerSignIn(hubs.at(arg.hub), "Can't open the place");
+      else void vscode.window.showErrorMessage(`Sparrow: can't open the place: ${e instanceof Error ? e.message : e}`);
+    }
   }
 
   ctx.subscriptions.push(
     view,
     tree,
+    navigators,
     panels,
     modules,
     frames,
-    vscode.commands.registerCommand("sparrow.addHub", async () => {
+    vscode.commands.registerCommand("sparrow.addHub", async (address?: unknown) => {
       const text = await vscode.window.showInputBox({
-        title: "Sparrow: Add Hub", prompt: "The hub's web address", placeHolder: "https://hub.example.com",
+        title: "Sparrow: Add Hub", prompt: "The hub's web address", placeHolder: "https://hub.example.com", value: typeof address === "string" ? address : undefined,
         validateInput: (v) => (v.trim() ? hubUrlProblem(v) : undefined),
       });
       const url = text && hubUrl(text);
-      if (url) await settings().update("hubs", withHub(configured(), url), vscode.ConfigurationTarget.Global);
+      if (url) await addHub(url);
     }),
     vscode.commands.registerCommand("sparrow.removeHub", async (arg?: unknown) => {
       const hub = await pick(arg, "Remove which hub?");
@@ -148,6 +199,7 @@ export function activateHubs(ctx: vscode.ExtensionContext): HubApi {
       }
       tree.refresh();
       listed();
+      files.retry();
     }),
     vscode.commands.registerCommand("sparrow.signOut", async (arg?: unknown) => {
       const hub = await pick(arg, "Sign out of which hub?");
@@ -162,46 +214,38 @@ export function activateHubs(ctx: vscode.ExtensionContext): HubApi {
       listed();
     }),
     vscode.commands.registerCommand("sparrow.openView", openView),
-    vscode.commands.registerCommand("sparrow.entry.open", async (arg?: unknown) => {
-      const env = isEntry(arg) && arg.entry.open && tree.outline.envOf(arg.collection, host, changed);
-      if (env && isEntry(arg) && arg.entry.open) await runCommand(env, arg.entry.open);
-    }),
+    vscode.commands.registerCommand("sparrow.place.open", openPlace),
     vscode.commands.registerCommand("sparrow.entry.primary", (arg?: unknown) => entryCommand(arg, "Primary Action", intended("primary"))),
     vscode.commands.registerCommand("sparrow.entry.destructive", (arg?: unknown) => entryCommand(arg, "Destructive Action", intended("destructive"))),
     vscode.commands.registerCommand("sparrow.entry.actions", (arg?: unknown) => entryCommand(arg, "Actions")),
     vscode.commands.registerCommand("sparrow.collection.add", async (arg?: unknown) => {
-      if (!isCollection(arg) || !(arg.node.add?.t === "form" || arg.node.add?.t === "action")) return;
+      if (!isPlace(arg)) return;
+      const s = await navigators.of(arg.hub).snapshot().catch(() => undefined);
+      const c = s && collectionOf(s.m, arg.here.node, arg.here.held);
       const env = tree.outline.envOf(arg, host, changed);
-      if (env) await runCommand(env, arg.node.add);
+      if (env && c?.t === "collection" && (c.add?.t === "form" || c.add?.t === "action")) await runCommand(env, c.add);
     }),
-    vscode.commands.registerCommand("sparrow.collection.search", async (arg?: unknown) => {
-      if (!isCollection(arg) || !arg.feed) return;
-      const text = await vscode.window.showInputBox({ title: `Search ${arg.label}`, value: arg.feed.query, prompt: "Leave it empty to list everything" });
-      if (text !== undefined) await arg.feed.search(text);
-    }),
-    vscode.commands.registerCommand("sparrow.collection.filter", async (arg?: unknown) => {
-      if (!isCollection(arg) || !arg.node.filters.length) return;
-      const env = tree.outline.envOf(arg, host, changed);
-      const values = env && (await askFilters(env, arg.node, `Filter ${arg.label}`, arg.filters));
-      if (values) tree.outline.filter(arg, values);
-    }),
-    vscode.commands.registerCommand("sparrow.collection.more", async (arg?: unknown) => {
-      if (isCollection(arg)) await arg.feed?.more();
-    }),
+    vscode.commands.registerCommand("sparrow.collection.more", (arg?: unknown) => (isMore(arg) ? tree.outline.more(arg) : undefined)),
+    vscode.commands.registerCommand("sparrow.tree.showMore", (arg?: unknown) => (isMore(arg) ? tree.outline.more(arg) : undefined)),
     vscode.commands.registerCommand("sparrow.viewActions", async () => {
       const v = panels.active();
       if (!v) return;
-      const items = v.page.actions.map((a) => ({ label: a.label, description: a.intent === "normal" ? undefined : a.intent, id: a.id }));
+      const flat = (cs: Cmd[]): Cmd[] => cs.flatMap((c) => (c.kind === "menu" ? flat(c.items ?? []) : [c]));
+      const items = flat(v.page.actions).filter((a) => !a.disabled).map((a) => ({ label: a.icon ? `$(${a.icon}) ${a.label}` : a.label, description: a.emphasis === "danger" ? "danger" : undefined, id: a.id }));
       const one = items.length === 1 ? items[0] : await vscode.window.showQuickPick(items, { title: v.page.title });
       if (one) await v.run(one.id);
     }),
     view.onDidCollapseElement((e) => tree.outline.collapsed(e.element)),
     vscode.workspace.onDidChangeConfiguration((e) => {
-      if (e.affectsConfiguration("sparrow.hubs")) tree.refresh();
+      if (e.affectsConfiguration("sparrow.hubs")) (tree.refresh(), files.retry());
       if (e.affectsConfiguration("sparrow.hubs") || e.affectsConfiguration("sparrow.code.approve")) listed();
     }),
     vscode.window.onDidChangeActiveColorTheme(() => modules.theme()),
+    // An editor of a view that a reload of the window left opens again on the place it showed (hub_view_kept).
+    vscode.window.registerWebviewPanelSerializer("sparrow.view", { deserializeWebviewPanel: (panel, state) => panels.restore(panel, state) }),
   );
+  ctx.subscriptions.push(navigation.window.onDidChange(() => tree.refresh()));
   listed();
-  return { hubs: configured, hub: (url) => hubs.at(url), tree, views: () => panels.list(), onDidOpenView: panels.onDidOpen.event };
+  const trails: Trails = { trail: (hub, places) => navigators.trail(hub, places), go: navigation.go };
+  return { hubs: configured, hub: (url) => hubs.at(url), tree, views: () => panels.list(), onDidOpenView: panels.onDidOpen.event, navigation, trails };
 }

@@ -1070,6 +1070,7 @@ const dispatch = {
   'hub.json': checkHub,
   'admin.json': checkAdmin,
   'directory.json': checkDirectory,
+  'files.json': checkFiles,
   'hubfacets.json': checkHubfacets,
   'views.json': checkViews,
   'assets.json': checkAssets,
@@ -1208,6 +1209,52 @@ function checkDirectory(v) {
   check(eqTJ(c[3][0][2], DIRECTORY_METHODS.map(([id, n, i, o, f]) => [id, n, i, o, [], f, {}])), v, 'methods 0-3 with inputs, outputs and flags');
 }
 
+// files.json (spec: sparrow/files/contract.spar), transcribed independently of the generator. Scalars: 0 unit,
+// 1 bool, 3 uint, 6 string, 8 timestamp; [4] is a byte stream. read and watch end their output (0x10), write its input (0x8).
+const FILES_TYPES = [
+  [1, 64, 'FileType', [64, 65], {}],
+  [0, 65, 'FileStat', [[0, 'type', 64, 0, {}], [1, 'size', 3, 0, {}], [2, 'modified', 8, 0, {}], [3, 'created', 8, 1, {}], [4, 'readonly', 1, 1, {}], [5, 'link', 1, 1, {}], [6, 'mediaType', 6, 1, {}]], 0, {}],
+  [0, 66, 'FileEntry', [[0, 'name', 6, 0, {}], [1, 'type', 64, 0, {}], [2, 'size', 3, 1, {}], [3, 'modified', 8, 1, {}], [4, 'link', 1, 1, {}]], 0, {}],
+  [3, 67, 'FileEntries', [0, 66], {}],
+  [1, 68, 'ChangeKind', [66, 67, 68], {}],
+  [0, 69, 'FileChange', [[0, 'kind', 68, 0, {}], [1, 'path', 6, 0, {}]], 0, {}],
+  [0, 70, 'StatInput', [[0, 'path', 6, 0, {}]], 0, {}],
+  [0, 71, 'ListInput', [[0, 'path', 6, 0, {}]], 0, {}],
+  [0, 72, 'ReadInput', [[0, 'path', 6, 0, {}], [1, 'offset', 3, 1, {}], [2, 'length', 3, 1, {}]], 0, {}],
+  [0, 73, 'WriteInput', [[0, 'path', 6, 0, {}], [1, 'data', [4], 0, {}], [2, 'create', 1, 1, {}], [3, 'overwrite', 1, 1, {}]], 0, {}],
+  [0, 74, 'MakeDirectoryInput', [[0, 'path', 6, 0, {}]], 0, {}],
+  [0, 75, 'DeleteInput', [[0, 'path', 6, 0, {}], [1, 'recursive', 1, 1, {}]], 0, {}],
+  [0, 76, 'RenameInput', [[0, 'from', 6, 0, {}], [1, 'to', 6, 0, {}], [2, 'overwrite', 1, 1, {}]], 0, {}],
+  [0, 77, 'WatchInput', [[0, 'path', 6, 0, {}], [1, 'recursive', 1, 1, {}]], 0, {}],
+];
+const FILES_SIGILS = [
+  [64, 'FileType.file', 0, {}], [65, 'FileType.directory', 0, {}], [66, 'ChangeKind.created', 0, {}],
+  [67, 'ChangeKind.changed', 0, {}], [68, 'ChangeKind.deleted', 0, {}]
+];
+const FILES_METHODS = [
+  [0, 'stat', 70, 65, [], 0x1, {}],
+  [1, 'list', 71, 67, [], 0x1, {}],
+  [2, 'read', 72, [4], [], 0x11, {}],
+  [3, 'write', 73, 65, [], 0x8, {}],
+  [4, 'makeDirectory', 74, 0, [], 0x0, {}],
+  [5, 'delete', 75, 0, [], 0x0, {}],
+  [6, 'rename', 76, 0, [], 0x0, {}],
+  [7, 'watch', 77, [3, 69], [], 0x10, {}]
+];
+
+function checkFiles(v) {
+  check(v.type === 'interface', v, `unknown type ${v.type}`);
+  checkSchema(v);
+  const iface = v.input;
+  checkEq(iface[0], 'sparrow.files', v, 'interface name');
+  checkEq(iface[1], '1.0.0', v, 'interface version');
+  const c = canonicalIface(iface);
+  check(eqTJ(c[2], FILES_TYPES), v, 'types 64-77 with names, fields and flags');
+  check(eqTJ(c[4], FILES_SIGILS), v, 'the sigils of FileType and ChangeKind');
+  checkEq(c[3].length, 1, v, 'one service');
+  check(eqTJ(c[3][0], [0, 'Files', FILES_METHODS, {}]), v, 'service 0 Files and methods 0-7 with no errors and no annotations');
+}
+
 // The problems of a document under slices (hub-admin slices), transcribed
 // independently of the Go implementation, as paths joined by "/".
 const SCOPE_PATTERN = /^([a-z0-9-]+(?:\.[a-z0-9-]+)*)\.\*$/;
@@ -1306,47 +1353,106 @@ const HUB_FACETS = {
     types: [[0, 64, 'NodeStatus', [[0, 'offline', [0, 3], 0, {}]], 0, {}]],
     service: [0, 'Nodes', [[0, 'watch', 0, [3, 64], [], 0x10, {}]], {}],
   },
-  // sparrow.views 2.3 (spec/sparrow/views/contract.spar). Scalars: 0 unit, 1 bool, 2 int, 3 uint, 6 string, 10 dynamic.
-  // The four enums, Intent (79), Control (81), Layout (83) and Tone (91), have the sigils 64 to 91, Control.hex last.
+  // sparrow.views 3.0 (spec/sparrow/views/contract.spar): 73 types, 64 View to 136 FileRoot. Scalars: 0 unit, 1 bool,
+  // 2 int, 3 uint, 6 string, 7 bytes, 10 dynamic. The enums' values are the sigils 64 to 138, named Enum.value.
   'sparrow.views': {
-    version: '2.3.0',
+    version: '3.0.0',
     types: [
-      [0, 64, 'View', [[0, 'title', 6, 1, {}], [1, 'summary', 6, 1, {}], [2, 'icon', 6, 1, {}], [3, 'input', 3, 1, {}], [4, 'actions', [0, 65], 1, {}], [5, 'body', [0, 65], 0, {}], [6, 'rest', 6, 1, {}]], 0, {}],
-      [2, 65, 'Element', [[0, 'text', 6, 0, {}], [1, 'show', 71, 0, {}], [2, 'form', 73, 0, {}], [3, 'action', 78, 0, {}], [4, 'link', 74, 0, {}], [5, 'section', 75, 0, {}], [6, 'collection', 84, 0, {}], [7, 'record', 87, 0, {}], [8, 'content', 89, 0, {}], [9, 'metric', 90, 0, {}], [10, 'notice', 92, 0, {}], [11, 'tabs', 82, 0, {}], [12, 'embed', 93, 0, {}]], {}],
-      [0, 66, 'Call', [[0, 'method', 3, 0, {}], [1, 'set', [0, 67], 1, {}]], 0, {}],
-      [0, 67, 'Assign', [[0, 'to', 68, 0, {}], [1, 'from', 69, 0, {}]], 0, {}],
-      [3, 68, 'Path', [0, 3], {}],
-      [2, 69, 'Source', [[0, 'item', 68, 0, {}], [1, 'input', 68, 0, {}], [2, 'value', 70, 0, {}]], {}],
-      [2, 70, 'Literal', [[0, 'bool', 1, 0, {}], [1, 'int', 2, 0, {}], [2, 'text', 6, 0, {}]], {}],
-      [0, 71, 'Show', [[0, 'call', 66, 1, {}], [1, 'display', 72, 1, {}]], 0, {}],
-      [0, 72, 'Display', [[0, 'path', 68, 1, {}], [1, 'fields', [0, 68], 1, {}], [2, 'latest', 1, 1, {}], [3, 'each', [0, 65], 1, {}], [4, 'key', 68, 1, {}], [5, 'remove', 68, 1, {}]], 0, {}],
-      [0, 73, 'Form', [[0, 'call', 66, 0, {}], [1, 'label', 6, 1, {}], [2, 'icon', 6, 1, {}], [3, 'intent', 79, 1, {}], [4, 'confirm', 6, 1, {}], [5, 'result', 72, 1, {}], [6, 'then', 74, 1, {}], [7, 'fields', [0, 80], 1, {}], [8, 'load', 66, 1, {}], [9, 'initial', [0, 67], 1, {}]], 0, {}],
-      [0, 74, 'ViewLink', [[0, 'view', 6, 0, {}], [1, 'label', 6, 1, {}], [2, 'icon', 6, 1, {}], [3, 'input', 76, 1, {}], [4, 'facet', 69, 1, {}]], 0, {}],
-      [0, 75, 'Section', [[0, 'title', 6, 1, {}], [1, 'summary', 6, 1, {}], [2, 'icon', 6, 1, {}], [3, 'collapsed', 1, 1, {}], [4, 'body', [0, 65], 0, {}]], 0, {}],
-      [0, 76, 'ViewInput', [[0, 'type', 3, 1, {}], [1, 'set', [0, 67], 0, {}]], 0, {}],
-      [0, 77, 'OpenView', [[0, 'facet', 6, 1, {}], [1, 'view', 6, 1, {}], [2, 'input', 10, 1, {}]], 0, {}],
-      [0, 78, 'Action', [[0, 'call', 66, 0, {}], [1, 'label', 6, 1, {}], [2, 'icon', 6, 1, {}], [3, 'intent', 79, 1, {}], [4, 'confirm', 6, 1, {}], [5, 'result', 72, 1, {}], [6, 'then', 74, 1, {}]], 0, {}],
-      [1, 79, 'Intent', [64, 65, 66], {}],
-      [0, 80, 'FormField', [[0, 'path', 68, 0, {}], [1, 'label', 6, 1, {}], [2, 'help', 6, 1, {}], [3, 'control', 81, 1, {}], [4, 'options', 84, 1, {}]], 0, {}],
-      [1, 81, 'Control', [67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 91], {}],
-      [0, 82, 'Tabs', [[0, 'tabs', [0, 75], 0, {}]], 0, {}],
-      [1, 83, 'Layout', [79, 80, 81, 82, 83, 84, 85], {}],
-      [0, 84, 'Collection', [[0, 'call', 66, 1, {}], [1, 'path', 68, 1, {}], [2, 'key', 68, 1, {}], [3, 'remove', 68, 1, {}], [4, 'item', 85, 1, {}], [5, 'columns', [0, 68], 1, {}], [6, 'layout', 83, 1, {}], [7, 'parent', 68, 1, {}], [8, 'group', 68, 1, {}], [9, 'open', 74, 1, {}], [10, 'actions', [0, 65], 1, {}], [11, 'add', 73, 1, {}], [12, 'query', 68, 1, {}], [13, 'filters', [0, 80], 1, {}], [14, 'page', 86, 1, {}], [15, 'empty', 6, 1, {}]], 0, {}],
-      [0, 85, 'Item', [[0, 'title', 68, 1, {}], [1, 'subtitle', 68, 1, {}], [2, 'summary', 68, 1, {}], [3, 'status', 68, 1, {}], [4, 'time', 68, 1, {}], [5, 'person', 68, 1, {}], [6, 'image', 68, 1, {}], [7, 'badges', [0, 68], 1, {}]], 0, {}],
-      [0, 86, 'Paging', [[0, 'token', 68, 0, {}], [1, 'next', 68, 0, {}]], 0, {}],
-      [0, 87, 'Record', [[0, 'call', 66, 1, {}], [1, 'path', 68, 1, {}], [2, 'item', 85, 1, {}], [3, 'groups', [0, 88], 1, {}], [4, 'actions', [0, 65], 1, {}]], 0, {}],
-      [0, 88, 'FieldGroup', [[0, 'title', 6, 1, {}], [1, 'fields', [0, 68], 0, {}]], 0, {}],
-      [0, 89, 'Content', [[0, 'call', 66, 1, {}], [1, 'path', 68, 1, {}], [2, 'mediaType', 6, 1, {}], [3, 'actions', [0, 65], 1, {}]], 0, {}],
-      [0, 90, 'Metric', [[0, 'call', 66, 1, {}], [1, 'path', 68, 1, {}], [2, 'label', 6, 1, {}], [3, 'of', 68, 1, {}]], 0, {}],
-      [1, 91, 'Tone', [86, 87, 88, 89, 90], {}],
-      [0, 92, 'Notice', [[0, 'tone', 91, 0, {}], [1, 'title', 6, 1, {}], [2, 'text', 6, 0, {}]], 0, {}],
-      [0, 93, 'Embed', [[0, 'web', 6, 0, {}], [1, 'height', 3, 1, {}], [2, 'fallback', [0, 65], 1, {}]], 0, {}],
+      [0, 64, 'View', [[0, 'title', 6, 1, {}], [1, 'summary', 6, 1, {}], [2, 'icon', 6, 1, {}], [3, 'input', 3, 1, {}], [4, 'state', [0, 65], 1, {}], [5, 'actions', [0, 66], 1, {}], [6, 'body', [0, 66], 0, {}], [7, 'width', 98, 1, {}], [8, 'fill', 1, 1, {}], [9, 'rest', 6, 1, {}]], 0, {}],
+      [0, 65, 'State', [[0, 'name', 6, 0, {}], [1, 'type', 3, 0, {}], [2, 'many', 1, 1, {}], [3, 'initial', 75, 1, {}]], 0, {}],
+      [2, 66, 'Element', [[0, 'text', 70, 0, {}], [1, 'show', 79, 0, {}], [2, 'form', 84, 0, {}], [3, 'action', 83, 0, {}], [4, 'link', 89, 0, {}], [5, 'section', 91, 0, {}], [6, 'collection', 111, 0, {}], [7, 'record', 116, 0, {}], [8, 'content', 118, 0, {}], [9, 'metric', 119, 0, {}], [10, 'notice', 121, 0, {}], [11, 'tabs', 93, 0, {}], [12, 'embed', 92, 0, {}], [13, 'stack', 99, 0, {}], [14, 'grid', 100, 0, {}], [15, 'card', 101, 0, {}], [16, 'split', 102, 0, {}], [17, 'divider', 104, 0, {}], [18, 'input', 105, 0, {}], [19, 'media', 106, 0, {}], [20, 'icon', 108, 0, {}], [21, 'menu', 109, 0, {}]], {}],
+      [2, 67, 'Condition', [[0, 'holds', 75, 0, {}], [1, 'compare', 68, 0, {}], [2, 'not', 67, 0, {}], [3, 'all', [0, 67], 0, {}], [4, 'any', [0, 67], 0, {}]], {}],
+      [0, 68, 'Comparison', [[0, 'source', 75, 0, {}], [1, 'op', 69, 1, {}], [2, 'value', 77, 0, {}]], 0, {}],
+      [1, 69, 'CompareOp', [64, 65, 66], {}],
+      [0, 70, 'Text', [[0, 'id', 6, 1, {}], [1, 'when', 67, 1, {}], [2, 'text', 6, 0, {}], [3, 'role', 71, 1, {}]], 0, {}],
+      [1, 71, 'TextRole', [67, 68, 69, 70, 71], {}],
+      [0, 72, 'Call', [[0, 'method', 3, 0, {}], [1, 'set', [0, 73], 1, {}]], 0, {}],
+      [0, 73, 'Assign', [[0, 'to', 74, 0, {}], [1, 'from', 75, 0, {}]], 0, {}],
+      [3, 74, 'Path', [0, 3], {}],
+      [2, 75, 'Source', [[0, 'item', 74, 0, {}], [1, 'input', 74, 0, {}], [2, 'value', 77, 0, {}], [3, 'state', 76, 0, {}]], {}],
+      [0, 76, 'StateRef', [[0, 'name', 6, 0, {}], [1, 'path', 74, 1, {}]], 0, {}],
+      [2, 77, 'Literal', [[0, 'bool', 1, 0, {}], [1, 'int', 2, 0, {}], [2, 'text', 6, 0, {}]], {}],
+      [0, 78, 'Write', [[0, 'state', 6, 0, {}], [1, 'from', 75, 1, {}]], 0, {}],
+      [0, 79, 'Show', [[0, 'id', 6, 1, {}], [1, 'when', 67, 1, {}], [2, 'call', 72, 1, {}], [3, 'from', 75, 1, {}], [4, 'display', 80, 1, {}]], 0, {}],
+      [0, 80, 'Display', [[0, 'path', 74, 1, {}], [1, 'fields', [0, 74], 1, {}], [2, 'latest', 1, 1, {}], [3, 'each', [0, 66], 1, {}], [4, 'key', 74, 1, {}], [5, 'remove', 74, 1, {}]], 0, {}],
+      [1, 81, 'Emphasis', [72, 73, 74, 75], {}],
+      [1, 82, 'Present', [76, 77, 78, 79], {}],
+      [0, 83, 'Action', [[0, 'id', 6, 1, {}], [1, 'when', 67, 1, {}], [2, 'call', 72, 1, {}], [3, 'label', 6, 1, {}], [4, 'icon', 6, 1, {}], [5, 'emphasis', 81, 1, {}], [6, 'menu', 1, 1, {}], [7, 'enabled', 67, 1, {}], [8, 'confirm', 6, 1, {}], [9, 'result', 80, 1, {}], [10, 'then', 89, 1, {}], [11, 'write', [0, 78], 1, {}], [12, 'undo', 72, 1, {}]], 0, {}],
+      [0, 84, 'Form', [[0, 'id', 6, 1, {}], [1, 'when', 67, 1, {}], [2, 'call', 72, 0, {}], [3, 'label', 6, 1, {}], [4, 'icon', 6, 1, {}], [5, 'emphasis', 81, 1, {}], [6, 'menu', 1, 1, {}], [7, 'enabled', 67, 1, {}], [8, 'confirm', 6, 1, {}], [9, 'result', 80, 1, {}], [10, 'then', 89, 1, {}], [11, 'write', [0, 78], 1, {}], [12, 'fields', [0, 86], 1, {}], [13, 'load', 72, 1, {}], [14, 'initial', [0, 73], 1, {}], [15, 'present', 82, 1, {}], [16, 'steps', [0, 85], 1, {}], [17, 'summary', 6, 1, {}], [18, 'submit', 6, 1, {}]], 0, {}],
+      [0, 85, 'Step', [[0, 'title', 6, 1, {}], [1, 'summary', 6, 1, {}], [2, 'fields', [0, 86], 0, {}]], 0, {}],
+      [0, 86, 'FormField', [[0, 'path', 74, 0, {}], [1, 'label', 6, 1, {}], [2, 'help', 6, 1, {}], [3, 'control', 88, 1, {}], [4, 'options', 111, 1, {}], [5, 'choices', [0, 87], 1, {}], [6, 'state', 6, 1, {}], [7, 'placeholder', 6, 1, {}], [8, 'when', 67, 1, {}]], 0, {}],
+      [0, 87, 'Choice', [[0, 'value', 77, 0, {}], [1, 'label', 6, 1, {}], [2, 'icon', 6, 1, {}]], 0, {}],
+      [1, 88, 'Control', [80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93], {}],
+      [0, 89, 'ViewLink', [[0, 'id', 6, 1, {}], [1, 'when', 67, 1, {}], [2, 'view', 6, 1, {}], [3, 'label', 6, 1, {}], [4, 'icon', 6, 1, {}], [5, 'input', 90, 1, {}], [6, 'facet', 75, 1, {}], [7, 'emphasis', 81, 1, {}], [8, 'menu', 1, 1, {}], [9, 'present', 82, 1, {}], [10, 'url', 75, 1, {}]], 0, {}],
+      [0, 90, 'ViewInput', [[0, 'type', 3, 1, {}], [1, 'set', [0, 73], 0, {}]], 0, {}],
+      [0, 91, 'Section', [[0, 'id', 6, 1, {}], [1, 'when', 67, 1, {}], [2, 'title', 6, 1, {}], [3, 'summary', 6, 1, {}], [4, 'icon', 6, 1, {}], [5, 'collapsed', 1, 1, {}], [6, 'actions', [0, 66], 1, {}], [7, 'emphasis', 81, 1, {}], [8, 'body', [0, 66], 0, {}]], 0, {}],
+      [0, 92, 'Embed', [[0, 'id', 6, 1, {}], [1, 'when', 67, 1, {}], [2, 'web', 6, 0, {}], [3, 'height', 3, 1, {}], [4, 'fallback', [0, 66], 1, {}]], 0, {}],
+      [0, 93, 'Tabs', [[0, 'id', 6, 1, {}], [1, 'when', 67, 1, {}], [2, 'tabs', [0, 91], 0, {}], [3, 'state', 6, 1, {}]], 0, {}],
+      [1, 94, 'Axis', [94, 95], {}],
+      [1, 95, 'Align', [96, 97, 98, 99], {}],
+      [1, 96, 'Justify', [100, 101, 102, 103], {}],
+      [1, 97, 'Density', [104, 105, 106], {}],
+      [1, 98, 'Width', [107, 108, 109], {}],
+      [0, 99, 'Stack', [[0, 'id', 6, 1, {}], [1, 'when', 67, 1, {}], [2, 'axis', 94, 1, {}], [3, 'wrap', 1, 1, {}], [4, 'align', 95, 1, {}], [5, 'justify', 96, 1, {}], [6, 'density', 97, 1, {}], [7, 'body', [0, 66], 0, {}]], 0, {}],
+      [0, 100, 'Grid', [[0, 'id', 6, 1, {}], [1, 'when', 67, 1, {}], [2, 'columns', 3, 1, {}], [3, 'tile', 98, 1, {}], [4, 'density', 97, 1, {}], [5, 'body', [0, 66], 0, {}]], 0, {}],
+      [0, 101, 'Card', [[0, 'id', 6, 1, {}], [1, 'when', 67, 1, {}], [2, 'title', 6, 1, {}], [3, 'summary', 6, 1, {}], [4, 'icon', 6, 1, {}], [5, 'actions', [0, 66], 1, {}], [6, 'emphasis', 81, 1, {}], [7, 'open', 89, 1, {}], [8, 'body', [0, 66], 0, {}]], 0, {}],
+      [0, 102, 'Split', [[0, 'id', 6, 1, {}], [1, 'when', 67, 1, {}], [2, 'panes', [0, 103], 0, {}]], 0, {}],
+      [0, 103, 'Pane', [[0, 'id', 6, 1, {}], [1, 'when', 67, 1, {}], [2, 'title', 6, 1, {}], [3, 'width', 98, 1, {}], [4, 'body', [0, 66], 0, {}]], 0, {}],
+      [0, 104, 'Divider', [[0, 'id', 6, 1, {}], [1, 'when', 67, 1, {}], [2, 'label', 6, 1, {}]], 0, {}],
+      [0, 105, 'Input', [[0, 'id', 6, 1, {}], [1, 'when', 67, 1, {}], [2, 'state', 6, 0, {}], [3, 'label', 6, 1, {}], [4, 'help', 6, 1, {}], [5, 'control', 88, 1, {}], [6, 'options', 111, 1, {}], [7, 'choices', [0, 87], 1, {}], [8, 'placeholder', 6, 1, {}], [9, 'min', 77, 1, {}], [10, 'max', 77, 1, {}], [11, 'step', 77, 1, {}]], 0, {}],
+      [0, 106, 'Media', [[0, 'id', 6, 1, {}], [1, 'when', 67, 1, {}], [2, 'url', 75, 0, {}], [3, 'mediaType', 6, 1, {}], [4, 'alt', 6, 1, {}], [5, 'size', 107, 1, {}]], 0, {}],
+      [1, 107, 'MediaSize', [110, 111, 112, 113, 114, 115], {}],
+      [0, 108, 'Icon', [[0, 'id', 6, 1, {}], [1, 'when', 67, 1, {}], [2, 'name', 6, 0, {}], [3, 'tone', 120, 1, {}], [4, 'label', 6, 1, {}]], 0, {}],
+      [0, 109, 'Menu', [[0, 'id', 6, 1, {}], [1, 'when', 67, 1, {}], [2, 'label', 6, 0, {}], [3, 'icon', 6, 1, {}], [4, 'emphasis', 81, 1, {}], [5, 'items', [0, 66], 0, {}]], 0, {}],
+      [1, 110, 'Layout', [116, 117, 118, 119, 120, 121, 122], {}],
+      [0, 111, 'Collection', [[0, 'id', 6, 1, {}], [1, 'when', 67, 1, {}], [2, 'call', 72, 1, {}], [3, 'path', 74, 1, {}], [4, 'key', 74, 1, {}], [5, 'remove', 74, 1, {}], [6, 'item', 114, 1, {}], [7, 'columns', [0, 74], 1, {}], [8, 'layout', 110, 1, {}], [9, 'parent', 74, 1, {}], [10, 'group', 74, 1, {}], [11, 'open', 89, 1, {}], [12, 'actions', [0, 66], 1, {}], [13, 'commands', [0, 66], 1, {}], [14, 'bulk', [0, 66], 1, {}], [15, 'groupActions', [0, 66], 1, {}], [16, 'add', 84, 1, {}], [17, 'query', 74, 1, {}], [18, 'filters', [0, 86], 1, {}], [19, 'page', 115, 1, {}], [20, 'empty', 6, 1, {}], [21, 'select', 112, 1, {}], [22, 'each', [0, 66], 1, {}], [23, 'sort', [0, 113], 1, {}], [24, 'search', 1, 1, {}], [25, 'density', 97, 1, {}]], 0, {}],
+      [0, 112, 'Selection', [[0, 'state', 6, 0, {}], [1, 'many', 1, 1, {}]], 0, {}],
+      [0, 113, 'Sort', [[0, 'path', 74, 0, {}], [1, 'label', 6, 1, {}], [2, 'descending', 1, 1, {}]], 0, {}],
+      [0, 114, 'Item', [[0, 'title', 74, 1, {}], [1, 'subtitle', 74, 1, {}], [2, 'summary', 74, 1, {}], [3, 'status', 74, 1, {}], [4, 'time', 74, 1, {}], [5, 'person', 74, 1, {}], [6, 'image', 74, 1, {}], [7, 'badges', [0, 74], 1, {}]], 0, {}],
+      [0, 115, 'Paging', [[0, 'token', 74, 0, {}], [1, 'next', 74, 0, {}]], 0, {}],
+      [0, 116, 'Record', [[0, 'id', 6, 1, {}], [1, 'when', 67, 1, {}], [2, 'call', 72, 1, {}], [3, 'path', 74, 1, {}], [4, 'item', 114, 1, {}], [5, 'groups', [0, 117], 1, {}], [6, 'actions', [0, 66], 1, {}]], 0, {}],
+      [0, 117, 'FieldGroup', [[0, 'title', 6, 1, {}], [1, 'fields', [0, 74], 0, {}], [2, 'columns', 3, 1, {}]], 0, {}],
+      [0, 118, 'Content', [[0, 'id', 6, 1, {}], [1, 'when', 67, 1, {}], [2, 'call', 72, 1, {}], [3, 'path', 74, 1, {}], [4, 'mediaType', 6, 1, {}], [5, 'actions', [0, 66], 1, {}]], 0, {}],
+      [0, 119, 'Metric', [[0, 'id', 6, 1, {}], [1, 'when', 67, 1, {}], [2, 'call', 72, 1, {}], [3, 'path', 74, 1, {}], [4, 'label', 6, 1, {}], [5, 'of', 74, 1, {}]], 0, {}],
+      [1, 120, 'Tone', [123, 124, 125, 126, 127], {}],
+      [0, 121, 'Notice', [[0, 'id', 6, 1, {}], [1, 'when', 67, 1, {}], [2, 'tone', 120, 0, {}], [3, 'title', 6, 1, {}], [4, 'text', 6, 0, {}], [5, 'actions', [0, 66], 1, {}]], 0, {}],
+      [2, 122, 'ViewUpdate', [[0, 'view', 64, 0, {}], [1, 'patch', [0, 123], 0, {}]], {}],
+      [2, 123, 'Patch', [[0, 'insert', 124, 0, {}], [1, 'replace', 66, 0, {}], [2, 'remove', 6, 0, {}], [3, 'set', 125, 0, {}]], {}],
+      [0, 124, 'Insert', [[0, 'into', 6, 1, {}], [1, 'before', 6, 1, {}], [2, 'elements', [0, 66], 0, {}]], 0, {}],
+      [0, 125, 'SetState', [[0, 'name', 6, 0, {}], [1, 'value', 10, 1, {}]], 0, {}],
+      [0, 126, 'OpenView', [[0, 'facet', 6, 1, {}], [1, 'view', 6, 1, {}], [2, 'input', 10, 1, {}]], 0, {}],
+      [0, 127, 'OpenNavigation', [[0, 'facet', 6, 1, {}]], 0, {}],
+      [0, 128, 'Navigation', [[0, 'nodes', [0, 129], 0, {}]], 0, {}],
+      [0, 129, 'NavNode', [[0, 'id', 6, 0, {}], [1, 'facet', 6, 1, {}], [2, 'kind', 130, 0, {}], [3, 'title', 6, 1, {}], [4, 'icon', 6, 1, {}], [5, 'summary', 6, 1, {}], [6, 'in', 133, 1, {}], [7, 'for', 134, 1, {}], [8, 'purpose', 131, 1, {}], [9, 'group', 6, 1, {}], [10, 'order', 2, 1, {}], [11, 'open', 89, 1, {}], [12, 'collection', 111, 1, {}], [13, 'badge', 135, 1, {}], [14, 'keywords', [0, 6], 1, {}], [15, 'opens', 132, 1, {}], [16, 'files', [0, 136], 1, {}]], 0, {}],
+      [1, 130, 'NodeKind', [128, 129, 130, 131], {}],
+      [1, 131, 'Purpose', [132, 133, 134, 135], {}],
+      [1, 132, 'OpenMode', [136, 137, 138], {}],
+      [0, 133, 'NodeRef', [[0, 'node', 6, 0, {}], [1, 'facet', 6, 1, {}]], 0, {}],
+      [0, 134, 'ThingKind', [[0, 'kind', 6, 0, {}], [1, 'facet', 6, 1, {}]], 0, {}],
+      [0, 135, 'Badge', [[0, 'call', 72, 0, {}], [1, 'path', 74, 1, {}]], 0, {}],
+      [0, 136, 'FileRoot', [[0, 'facet', 75, 1, {}], [1, 'path', 75, 1, {}], [2, 'label', 6, 1, {}]], 0, {}],
     ],
     sigils: [
-      [64, 'Intent.normal', 0, {}], [65, 'Intent.primary', 0, {}], [66, 'Intent.destructive', 0, {}], [67, 'Control.text', 0, {}], [68, 'Control.multiline', 0, {}], [69, 'Control.markdown', 0, {}], [70, 'Control.code', 0, {}], [71, 'Control.secret', 0, {}], [72, 'Control.choice', 0, {}], [73, 'Control.toggle', 0, {}], [74, 'Control.number', 0, {}], [75, 'Control.date', 0, {}], [76, 'Control.time', 0, {}], [77, 'Control.dateTime', 0, {}], [78, 'Control.file', 0, {}], [79, 'Layout.list', 0, {}], [80, 'Layout.table', 0, {}], [81, 'Layout.grid', 0, {}], [82, 'Layout.tree', 0, {}], [83, 'Layout.timeline', 0, {}], [84, 'Layout.board', 0, {}], [85, 'Layout.log', 0, {}], [86, 'Tone.neutral', 0, {}], [87, 'Tone.info', 0, {}], [88, 'Tone.positive', 0, {}], [89, 'Tone.caution', 0, {}], [90, 'Tone.critical', 0, {}], [91, 'Control.hex', 0, {}]
+      [64, 'CompareOp.equals', 0, {}], [65, 'CompareOp.less', 0, {}], [66, 'CompareOp.greater', 0, {}], [67, 'TextRole.heading', 0, {}], [68, 'TextRole.subheading', 0, {}], [69, 'TextRole.body', 0, {}],
+      [70, 'TextRole.caption', 0, {}], [71, 'TextRole.quote', 0, {}], [72, 'Emphasis.primary', 0, {}], [73, 'Emphasis.secondary', 0, {}], [74, 'Emphasis.quiet', 0, {}], [75, 'Emphasis.danger', 0, {}],
+      [76, 'Present.page', 0, {}], [77, 'Present.inline', 0, {}], [78, 'Present.dialog', 0, {}], [79, 'Present.sheet', 0, {}], [80, 'Control.text', 0, {}], [81, 'Control.multiline', 0, {}],
+      [82, 'Control.markdown', 0, {}], [83, 'Control.code', 0, {}], [84, 'Control.secret', 0, {}], [85, 'Control.choice', 0, {}], [86, 'Control.toggle', 0, {}], [87, 'Control.number', 0, {}],
+      [88, 'Control.date', 0, {}], [89, 'Control.time', 0, {}], [90, 'Control.dateTime', 0, {}], [91, 'Control.file', 0, {}], [92, 'Control.hex', 0, {}], [93, 'Control.slider', 0, {}],
+      [94, 'Axis.vertical', 0, {}], [95, 'Axis.horizontal', 0, {}], [96, 'Align.start', 0, {}], [97, 'Align.center', 0, {}], [98, 'Align.end', 0, {}], [99, 'Align.stretch', 0, {}],
+      [100, 'Justify.start', 0, {}], [101, 'Justify.center', 0, {}], [102, 'Justify.end', 0, {}], [103, 'Justify.between', 0, {}], [104, 'Density.compact', 0, {}], [105, 'Density.regular', 0, {}],
+      [106, 'Density.spacious', 0, {}], [107, 'Width.narrow', 0, {}], [108, 'Width.medium', 0, {}], [109, 'Width.wide', 0, {}], [110, 'MediaSize.icon', 0, {}], [111, 'MediaSize.avatar', 0, {}],
+      [112, 'MediaSize.small', 0, {}], [113, 'MediaSize.medium', 0, {}], [114, 'MediaSize.large', 0, {}], [115, 'MediaSize.banner', 0, {}], [116, 'Layout.list', 0, {}], [117, 'Layout.table', 0, {}],
+      [118, 'Layout.grid', 0, {}], [119, 'Layout.tree', 0, {}], [120, 'Layout.timeline', 0, {}], [121, 'Layout.board', 0, {}], [122, 'Layout.log', 0, {}], [123, 'Tone.neutral', 0, {}],
+      [124, 'Tone.info', 0, {}], [125, 'Tone.positive', 0, {}], [126, 'Tone.caution', 0, {}], [127, 'Tone.critical', 0, {}], [128, 'NodeKind.page', 0, {}], [129, 'NodeKind.area', 0, {}],
+      [130, 'NodeKind.collection', 0, {}], [131, 'NodeKind.set', 0, {}], [132, 'Purpose.home', 0, {}], [133, 'Purpose.browse', 0, {}], [134, 'Purpose.operate', 0, {}], [135, 'Purpose.configure', 0, {}],
+      [136, 'OpenMode.tab', 0, {}], [137, 'OpenMode.keep', 0, {}], [138, 'OpenMode.split', 0, {}]
     ],
-    // open takes an OpenView and returns a stream of View; flag 0x10 (output end) only.
-    service: [0, 'Views', [[0, 'open', 77, [3, 64], [], 0x10, {}]], {}],
+    // open takes an OpenView and returns a stream of ViewUpdate, navigation an OpenNavigation and a stream of
+    // Navigation; the flags of both are 0x10 (output end) only.
+    service: [0, 'Views', [
+      [0, 'open', 126, [3, 122], [], 0x10, {}],
+      [1, 'navigation', 127, [3, 128], [], 0x10, {}]
+    ], {}],
   },
 };
 
@@ -1447,6 +1553,32 @@ function checkViews(v) {
     case 'keyed_stream':
       checkKeyedStream(v, types);
       break;
+    case 'view_patch': {
+      for (const [x, raw, what] of [[v.old, v.old_cbor, 'old'], [v.new, v.new_cbor, 'new']]) {
+        roundTrip(v, x, raw);
+        checkCanonical(v, raw, what);
+        expectOk(() => asView(x), v, `the ${what} view`);
+      }
+      const [before, after] = [viewJSON(types, 64, v.old), viewJSON(types, 64, v.new)];
+      if (v.update === null) {
+        check(eqTJ(before, after) && v.update_cbor === null && v.update_json === null, v, 'nothing is sent for an equal view');
+        break;
+      }
+      roundTrip(v, v.update, v.update_cbor);
+      checkCanonical(v, v.update_cbor, 'update');
+      expectOk(() => checkValue(types, 122, v.update), v, 'a ViewUpdate');
+      check(eqTJ(viewJSON(types, 122, v.update), v.update_json), v, 'JSON form of the update');
+      check(eqTJ(applyUpdate(before, v.update_json), after), v, 'the update applied to the old view is the new one');
+      break;
+    }
+    case 'navigation':
+      for (const f of v.facets) expectOk(() => validateFacet(f), v, 'JS facet validation');
+      check(['use', 'manage'].includes(v.caller_level), v, 'caller level');
+      roundTrip(v, v.navigation, v.navigation_cbor);
+      checkCanonical(v, v.navigation_cbor, 'navigation');
+      expectOk(() => checkValue(types, 128, v.navigation), v, 'a Navigation');
+      check(eqTJ(viewJSON(types, 128, v.navigation), v.navigation_json), v, 'JSON form of the navigation');
+      break;
     case 'authored_views':
       for (const e of v.entries) {
         const a = decodeTJ(unhex(e.annotation_cbor));
@@ -1458,6 +1590,19 @@ function checkViews(v) {
   }
 }
 
+/** A ViewUpdate applied to a view, both in JSON form (spec/sparrow/views/serving view_patch): the whole view, or the patches to the top-level body by element id, in order. */
+function applyUpdate(view, u) {
+  if (u.view) return u.view;
+  const body = [...view.body];
+  const at = (id) => body.findIndex((e) => Object.values(e)[0].id === id);
+  for (const p of u.patch) {
+    if ('remove' in p) body.splice(at(p.remove), 1);
+    else if (p.replace) body[at(Object.values(p.replace)[0].id)] = p.replace;
+    else if (p.insert) body.splice(p.insert.before === undefined ? body.length : at(p.insert.before), 0, ...p.insert.elements);
+  }
+  return { ...view, body };
+}
+
 /**
  * keyed_stream (spec/sparrow/views/rendering watched): the display is a Display, and the stream replayed
  * through it, by this verifier's own reading of the rules, keeps the entries the vector gives after each item.
@@ -1466,8 +1611,8 @@ function checkKeyedStream(v, types) {
   expectOk(() => validateFacet(v.facet), v, 'JS facet validation');
   roundTrip(v, v.display, v.display_cbor);
   checkCanonical(v, v.display_cbor, 'display');
-  expectOk(() => checkValue(types, 72, v.display), v, 'a Display');
-  check(eqTJ(viewJSON(types, 72, v.display), v.display_json), v, 'JSON form of the display');
+  expectOk(() => checkValue(types, 80, v.display), v, 'a Display');
+  check(eqTJ(viewJSON(types, 80, v.display), v.display_json), v, 'JSON form of the display');
   const own = new Map(v.facet[3].map((t) => [t[1], t]));
   const method = v.facet[4].flatMap((svc) => svc[2]).find((m) => m[0] === v.method);
   check(method && method[3][0] === 3, v, 'the method answers a stream');

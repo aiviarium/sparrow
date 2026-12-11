@@ -13,7 +13,6 @@ import (
 	"time"
 
 	"github.com/aiviarium/sparrow/go/bridge"
-	"github.com/aiviarium/sparrow/go/cbor"
 	"github.com/aiviarium/sparrow/go/schema"
 	"github.com/aiviarium/sparrow/go/status"
 	"github.com/aiviarium/sparrow/go/value"
@@ -64,7 +63,7 @@ func OpenAPI(sc *schema.Schema, anonymous bool, assetViews func(*schema.Facet) [
 	paths := obj{}
 	schemas := obj{"Problem": problemSchema}
 	tags := []any{}
-	ifaces := interfaceNames(sc.Annotations["sparrow.interfaces"])
+	ifaces := viewsiface.InterfaceNames(sc.Annotations["sparrow.interfaces"])
 	for i := range sc.Facets {
 		d := newFacetDoc(&sc.Facets[i])
 		tag := obj{"name": d.f.Name}
@@ -77,6 +76,9 @@ func OpenAPI(sc *schema.Schema, anonymous bool, assetViews func(*schema.Facet) [
 		tag["x-sparrow-title"] = d.title()
 		if s := bridge.Text(d.f.Annotations, "sparrow.icon"); s != "" {
 			tag["x-sparrow-icon"] = s
+		}
+		if s := viewsiface.Category(d.f.Annotations); s != "" {
+			tag["x-sparrow-category"] = s
 		}
 		if s := ifaces[string(d.f.Implements)]; s != "" {
 			tag["x-sparrow-interface"] = s
@@ -115,7 +117,7 @@ func OpenAPI(sc *schema.Schema, anonymous bool, assetViews func(*schema.Facet) [
 				op["x-sparrow-idempotent"] = true
 			}
 			op["x-sparrow-effect"] = string(viewsiface.EffectOf(m.Def))
-			if s := viewsiface.Icon(m.Def.Annotations); s != "" {
+			if s := viewsiface.IconName(m.Def.Annotations); s != "" {
 				op["x-sparrow-icon"] = s
 			}
 			d.add(paths, "/sparrow/call/"+d.f.Name+"/"+d.callName(m), "post", op)
@@ -183,14 +185,14 @@ func (d *facetDoc) title() string {
 // open: a facet a client works through
 // (sparrow.views.rendering.finding.client_facet).
 func unlisted(f *schema.Facet, assetViews func(*schema.Facet) []string) bool {
-	switch f.Name {
-	case "sparrow.views", "sparrow.interfaces", "sparrow.nodes":
-		return true
+	var views []string
+	for n := range viewsiface.Authored(f.Annotations) {
+		views = append(views, n)
 	}
-	if viewsiface.Implements(f) || len(viewsiface.Authored(f.Annotations)) > 0 || bridge.Text(f.Annotations, viewsiface.Annotation) != "" || assetViews != nil && len(assetViews(f)) > 0 {
-		return false
+	if assetViews != nil {
+		views = append(views, assetViews(f)...)
 	}
-	return len(viewsiface.Derive(f, nil, func(*schema.Method) bool { return true }).Body) == 0
+	return viewsiface.ClientFacet(f, views)
 }
 
 // viewNames is the names of the views the hub's views facet serves for a
@@ -303,7 +305,7 @@ func ref(to obj, rs []viewsiface.Ref) {
 // roles and units, a union's variants their units, and an enum's values and a
 // union's variants their tones and icons, under their names in the JSON form.
 func (d *facetDoc) semantics(td *schema.TypeDef, out obj) {
-	if s := viewsiface.Icon(td.Annotations); s != "" {
+	if s := viewsiface.IconName(td.Annotations); s != "" {
 		out["x-sparrow-icon"] = s
 	}
 	unit := func(to obj, a schema.Annotations) {
@@ -316,7 +318,7 @@ func (d *facetDoc) semantics(td *schema.TypeDef, out obj) {
 		if s := viewsiface.ToneName(a); s != "" {
 			tones[name] = s
 		}
-		if s := viewsiface.Icon(a); s != "" {
+		if s := viewsiface.IconName(a); s != "" {
 			icons[name] = s
 		}
 	}
@@ -625,36 +627,6 @@ func (d *facetDoc) examples(m *bridge.Method, r *bridge.Route) map[string]obj {
 		if v, ok := convert(m.Output, m.Shape == bridge.ServerStream, ex.Output); ok {
 			out["output"][name] = obj{"value": v}
 		}
-	}
-	return out
-}
-
-// interfaceNames reads a schema's sparrow.interfaces, a map from an interface
-// hash to its [name, version], as the name of each by its hash; none where it
-// is malformed.
-func interfaceNames(raw cbor.Raw) map[string]string {
-	out := map[string]string{}
-	if raw == nil {
-		return out
-	}
-	d := cbor.NewDecoder(raw)
-	n, err := d.MapHead()
-	for i := 0; err == nil && i < n; i++ {
-		var h []byte
-		var name string
-		if h, err = d.Bytes(); err != nil {
-			break
-		}
-		if _, err = d.ArrayHead(); err != nil {
-			break
-		}
-		if name, err = d.Text(); err == nil {
-			err = d.Skip()
-		}
-		out[string(h)] = name
-	}
-	if err != nil {
-		return map[string]string{}
 	}
 	return out
 }

@@ -1,0 +1,94 @@
+{
+  "body": [
+    {
+      "record": {
+        "actions": [
+          {
+            "form": {
+              "call": {
+                "method": 11,
+                "set": [
+                  {
+                    "from": {
+                      "input": []
+                    },
+                    "to": [
+                      0
+                    ]
+                  }
+                ]
+              },
+              "id": "move-task",
+              "load": {
+                "method": 9,
+                "set": [
+                  {
+                    "from": {
+                      "input": []
+                    },
+                    "to": [
+                      0
+                    ]
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "action": {
+              "call": {
+                "method": 12,
+                "set": [
+                  {
+                    "from": {
+                      "input": []
+                    },
+                    "to": [
+                      0
+                    ]
+                  }
+                ]
+              },
+              "id": "delete-task",
+              "menu": true,
+              "then": {}
+            }
+          },
+          {
+            "action": {
+              "call": {
+                "method": 13,
+                "set": [
+                  {
+                    "from": {
+                      "input": []
+                    },
+                    "to": [
+                      0
+                    ]
+                  }
+                ]
+              },
+              "id": "restore-task"
+            }
+          }
+        ],
+        "call": {
+          "method": 9,
+          "set": [
+            {
+              "from": {
+                "input": []
+              },
+              "to": [
+                0
+              ]
+            }
+          ]
+        },
+        "id": "get-task"
+      }
+    }
+  ],
+  "input": 65
+}

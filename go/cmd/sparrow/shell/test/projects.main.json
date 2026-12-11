@@ -1,0 +1,124 @@
+{
+  "body": [
+    {
+      "link": {
+        "id": "view-board",
+        "view": "board"
+      }
+    },
+    {
+      "link": {
+        "id": "view-overview",
+        "view": "overview"
+      }
+    },
+    {
+      "link": {
+        "id": "view-settings",
+        "view": "settings"
+      }
+    },
+    {
+      "link": {
+        "id": "view-workspace",
+        "view": "workspace"
+      }
+    },
+    {
+      "collection": {
+        "actions": [
+          {
+            "action": {
+              "call": {
+                "method": 4,
+                "set": [
+                  {
+                    "from": {
+                      "item": [
+                        0
+                      ]
+                    },
+                    "to": [
+                      0
+                    ]
+                  }
+                ]
+              },
+              "id": "archive-project"
+            }
+          },
+          {
+            "action": {
+              "call": {
+                "method": 5,
+                "set": [
+                  {
+                    "from": {
+                      "item": [
+                        0
+                      ]
+                    },
+                    "to": [
+                      0
+                    ]
+                  }
+                ]
+              },
+              "id": "restore-project"
+            }
+          },
+          {
+            "action": {
+              "call": {
+                "method": 6,
+                "set": [
+                  {
+                    "from": {
+                      "item": [
+                        0
+                      ]
+                    },
+                    "to": [
+                      0
+                    ]
+                  }
+                ]
+              },
+              "id": "delete-project",
+              "menu": true
+            }
+          }
+        ],
+        "add": {
+          "call": {
+            "method": 2
+          },
+          "id": "create-project"
+        },
+        "call": {
+          "method": 0
+        },
+        "id": "list-projects",
+        "open": {
+          "input": {
+            "set": [
+              {
+                "from": {
+                  "item": [
+                    0
+                  ]
+                },
+                "to": []
+              }
+            ],
+            "type": 64
+          },
+          "view": "project"
+        },
+        "query": [
+          0
+        ]
+      }
+    }
+  ]
+}

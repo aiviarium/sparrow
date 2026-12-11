@@ -59,7 +59,7 @@ acme_sketch: sparrow.facet("acme.sketch", version = "1.0.0", case = camel) {
       call = {method = list_boards},
       item = {title = [title], time = [updated_at]},
       open = {view = "board", input = {type = BoardId, set = [{to = [], from = {item = [id]}}]}},
-      actions = [{action = {call = {method = delete_board, set = [{to = [id], from = {item = [id]}}]}, intent = destructive}}],
+      actions = [{action = {call = {method = delete_board, set = [{to = [id], from = {item = [id]}}]}, emphasis = danger}}],
       add = {call = {method = create_board}, label = "New board"},
       empty = "No boards yet.",
     }}],

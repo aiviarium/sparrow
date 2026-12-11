@@ -31,6 +31,7 @@ func main() {
 		{"hub.json", hubVectors},
 		{"admin.json", adminVectors},
 		{"directory.json", directoryVectors},
+		{"files.json", filesVectors},
 		{"hubfacets.json", hubfacetsVectors},
 		{"compat.json", compatVectors},
 		{"bridges.json", bridgesVectors},

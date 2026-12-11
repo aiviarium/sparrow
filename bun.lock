@@ -16,6 +16,7 @@
         "ws": "^8.23.1",
       },
       "devDependencies": {
+        "@aiviarium/sparrow": "workspace:*",
         "@types/node": "22.15.0",
         "@types/vscode": "1.91.0",
         "@types/ws": "^8.18.2",

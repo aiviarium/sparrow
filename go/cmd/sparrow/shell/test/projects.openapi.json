@@ -1,0 +1,1236 @@
+{
+  "components": {
+    "schemas": {
+      "Problem": {
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "detail": {
+            "type": "string"
+          },
+          "details": {
+            "properties": {
+              "type": {
+                "minimum": 0,
+                "type": "integer"
+              },
+              "value": {}
+            },
+            "required": [
+              "type",
+              "value"
+            ],
+            "type": "object"
+          },
+          "status": {
+            "type": "integer"
+          },
+          "title": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "status",
+          "title",
+          "detail",
+          "code"
+        ],
+        "type": "object"
+      },
+      "acme.projects.Activity": {
+        "additionalProperties": false,
+        "description": "One thing that happened in a project.",
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "type": "string",
+            "x-sparrow-role": "id"
+          },
+          "what": {
+            "type": "string",
+            "x-sparrow-role": "title"
+          },
+          "who": {
+            "type": "string",
+            "x-sparrow-role": "person"
+          }
+        },
+        "required": [
+          "id",
+          "who",
+          "what",
+          "at"
+        ],
+        "type": "object",
+        "x-sparrow-tags": {
+          "at": 3,
+          "id": 0,
+          "what": 2,
+          "who": 1
+        },
+        "x-sparrow-type": 72
+      },
+      "acme.projects.ArchiveProjectInput": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/acme.projects.ProjectId",
+            "x-sparrow-role": "id"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object",
+        "x-sparrow-tags": {
+          "id": 0
+        },
+        "x-sparrow-type": 77
+      },
+      "acme.projects.CountOpenTasksInput": {
+        "additionalProperties": false,
+        "properties": {
+          "project": {
+            "$ref": "#/components/schemas/acme.projects.ProjectId"
+          }
+        },
+        "required": [
+          "project"
+        ],
+        "type": "object",
+        "x-sparrow-tags": {
+          "project": 0
+        },
+        "x-sparrow-type": 87
+      },
+      "acme.projects.CreateProjectInput": {
+        "additionalProperties": false,
+        "properties": {
+          "cover": {
+            "$ref": "#/components/schemas/acme.projects.Link"
+          },
+          "name": {
+            "type": "string",
+            "x-sparrow-role": "title"
+          },
+          "summary": {
+            "type": "string",
+            "x-sparrow-role": "summary"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object",
+        "x-sparrow-tags": {
+          "cover": 2,
+          "name": 0,
+          "summary": 1
+        },
+        "x-sparrow-type": 75
+      },
+      "acme.projects.CreateTaskInput": {
+        "additionalProperties": false,
+        "properties": {
+          "assignee": {
+            "type": "string"
+          },
+          "parent": {
+            "$ref": "#/components/schemas/acme.projects.TaskId",
+            "x-sparrow-role": "parent"
+          },
+          "project": {
+            "$ref": "#/components/schemas/acme.projects.ProjectId"
+          },
+          "state": {
+            "$ref": "#/components/schemas/acme.projects.TaskState",
+            "x-sparrow-role": "status"
+          },
+          "title": {
+            "type": "string",
+            "x-sparrow-role": "title"
+          }
+        },
+        "required": [
+          "project",
+          "title"
+        ],
+        "type": "object",
+        "x-sparrow-tags": {
+          "assignee": 3,
+          "parent": 4,
+          "project": 0,
+          "state": 2,
+          "title": 1
+        },
+        "x-sparrow-type": 83
+      },
+      "acme.projects.DeleteProjectInput": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/acme.projects.ProjectId",
+            "x-sparrow-role": "id"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object",
+        "x-sparrow-tags": {
+          "id": 0
+        },
+        "x-sparrow-type": 79
+      },
+      "acme.projects.DeleteTaskInput": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/acme.projects.TaskId",
+            "x-sparrow-role": "id"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object",
+        "x-sparrow-tags": {
+          "id": 0
+        },
+        "x-sparrow-type": 85
+      },
+      "acme.projects.GetProjectInput": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/acme.projects.ProjectId",
+            "x-sparrow-role": "id"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object",
+        "x-sparrow-tags": {
+          "id": 0
+        },
+        "x-sparrow-type": 74
+      },
+      "acme.projects.GetTaskInput": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/acme.projects.TaskId",
+            "x-sparrow-role": "id"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object",
+        "x-sparrow-tags": {
+          "id": 0
+        },
+        "x-sparrow-type": 82
+      },
+      "acme.projects.Link": {
+        "description": "Where a resource is on the web.",
+        "format": "uri",
+        "type": "string",
+        "x-sparrow-type": 67
+      },
+      "acme.projects.ListProjectsInput": {
+        "additionalProperties": false,
+        "properties": {
+          "query": {
+            "type": "string"
+          }
+        },
+        "required": [],
+        "type": "object",
+        "x-sparrow-tags": {
+          "query": 0
+        },
+        "x-sparrow-type": 73
+      },
+      "acme.projects.ListTasksInput": {
+        "additionalProperties": false,
+        "properties": {
+          "project": {
+            "$ref": "#/components/schemas/acme.projects.ProjectId"
+          },
+          "query": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "project"
+        ],
+        "type": "object",
+        "x-sparrow-tags": {
+          "project": 0,
+          "query": 1
+        },
+        "x-sparrow-type": 81
+      },
+      "acme.projects.Markdown": {
+        "contentMediaType": "text/markdown",
+        "description": "Text in CommonMark.",
+        "type": "string",
+        "x-sparrow-type": 66
+      },
+      "acme.projects.MoveTaskInput": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/acme.projects.TaskId",
+            "x-sparrow-role": "id"
+          },
+          "state": {
+            "$ref": "#/components/schemas/acme.projects.TaskState",
+            "x-sparrow-role": "status"
+          }
+        },
+        "required": [
+          "id",
+          "state"
+        ],
+        "type": "object",
+        "x-sparrow-tags": {
+          "id": 0,
+          "state": 1
+        },
+        "x-sparrow-type": 84
+      },
+      "acme.projects.Project": {
+        "additionalProperties": false,
+        "description": "A project as the service keeps it.",
+        "properties": {
+          "cover": {
+            "$ref": "#/components/schemas/acme.projects.Link",
+            "x-sparrow-role": "image"
+          },
+          "doneTasks": {
+            "type": "integer"
+          },
+          "id": {
+            "$ref": "#/components/schemas/acme.projects.ProjectId",
+            "x-sparrow-role": "id"
+          },
+          "members": {
+            "type": "integer"
+          },
+          "name": {
+            "type": "string",
+            "x-sparrow-role": "title"
+          },
+          "openTasks": {
+            "type": "integer"
+          },
+          "readme": {
+            "$ref": "#/components/schemas/acme.projects.Markdown"
+          },
+          "state": {
+            "$ref": "#/components/schemas/acme.projects.ProjectState",
+            "x-sparrow-role": "status"
+          },
+          "summary": {
+            "type": "string",
+            "x-sparrow-role": "summary"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string",
+            "x-sparrow-role": "updated"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "summary",
+          "state",
+          "readme",
+          "openTasks",
+          "doneTasks",
+          "members",
+          "updatedAt"
+        ],
+        "type": "object",
+        "x-sparrow-tags": {
+          "cover": 3,
+          "doneTasks": 7,
+          "id": 0,
+          "members": 8,
+          "name": 1,
+          "openTasks": 6,
+          "readme": 5,
+          "state": 4,
+          "summary": 2,
+          "updatedAt": 9
+        },
+        "x-sparrow-type": 70
+      },
+      "acme.projects.ProjectId": {
+        "description": "Which project, a key that never changes.",
+        "type": "string",
+        "x-sparrow-type": 64
+      },
+      "acme.projects.ProjectState": {
+        "description": "Where a project stands.",
+        "enum": [
+          "active",
+          "paused",
+          "archived"
+        ],
+        "type": "string",
+        "x-sparrow-tones": {
+          "active": "positive",
+          "archived": "neutral",
+          "paused": "caution"
+        },
+        "x-sparrow-type": 68
+      },
+      "acme.projects.RestoreProjectInput": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/acme.projects.ProjectId",
+            "x-sparrow-role": "id"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object",
+        "x-sparrow-tags": {
+          "id": 0
+        },
+        "x-sparrow-type": 78
+      },
+      "acme.projects.RestoreTaskInput": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/acme.projects.TaskId",
+            "x-sparrow-role": "id"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object",
+        "x-sparrow-tags": {
+          "id": 0
+        },
+        "x-sparrow-type": 86
+      },
+      "acme.projects.Task": {
+        "additionalProperties": false,
+        "description": "A task of a project.",
+        "properties": {
+          "assignee": {
+            "type": "string",
+            "x-sparrow-role": "person"
+          },
+          "id": {
+            "$ref": "#/components/schemas/acme.projects.TaskId",
+            "x-sparrow-role": "id"
+          },
+          "parent": {
+            "$ref": "#/components/schemas/acme.projects.TaskId",
+            "x-sparrow-role": "parent"
+          },
+          "project": {
+            "$ref": "#/components/schemas/acme.projects.ProjectId"
+          },
+          "state": {
+            "$ref": "#/components/schemas/acme.projects.TaskState",
+            "x-sparrow-role": "status"
+          },
+          "title": {
+            "type": "string",
+            "x-sparrow-role": "title"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string",
+            "x-sparrow-role": "updated"
+          }
+        },
+        "required": [
+          "id",
+          "project",
+          "title",
+          "state",
+          "updatedAt"
+        ],
+        "type": "object",
+        "x-sparrow-tags": {
+          "assignee": 4,
+          "id": 0,
+          "parent": 5,
+          "project": 1,
+          "state": 3,
+          "title": 2,
+          "updatedAt": 6
+        },
+        "x-sparrow-type": 71
+      },
+      "acme.projects.TaskId": {
+        "description": "Which task, a key that never changes.",
+        "type": "string",
+        "x-sparrow-type": 65
+      },
+      "acme.projects.TaskState": {
+        "description": "Where a task stands, the columns of a board.",
+        "enum": [
+          "todo",
+          "doing",
+          "done"
+        ],
+        "type": "string",
+        "x-sparrow-tones": {
+          "doing": "info",
+          "done": "positive",
+          "todo": "neutral"
+        },
+        "x-sparrow-type": 69
+      },
+      "acme.projects.UpdateProjectInput": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/acme.projects.ProjectId",
+            "x-sparrow-role": "id"
+          },
+          "name": {
+            "type": "string",
+            "x-sparrow-role": "title"
+          },
+          "readme": {
+            "$ref": "#/components/schemas/acme.projects.Markdown"
+          },
+          "summary": {
+            "type": "string",
+            "x-sparrow-role": "summary"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object",
+        "x-sparrow-tags": {
+          "id": 0,
+          "name": 1,
+          "readme": 3,
+          "summary": 2
+        },
+        "x-sparrow-type": 76
+      },
+      "acme.projects.WatchActivityInput": {
+        "additionalProperties": false,
+        "properties": {
+          "project": {
+            "$ref": "#/components/schemas/acme.projects.ProjectId"
+          }
+        },
+        "required": [
+          "project"
+        ],
+        "type": "object",
+        "x-sparrow-tags": {
+          "project": 0
+        },
+        "x-sparrow-type": 80
+      }
+    },
+    "securitySchemes": {
+      "bearer": {
+        "scheme": "bearer",
+        "type": "http"
+      }
+    }
+  },
+  "info": {
+    "title": "acme.projects",
+    "version": "1.0.0"
+  },
+  "openapi": "3.1.0",
+  "paths": {
+    "/sparrow/call/acme.projects/archiveProject": {
+      "post": {
+        "operationId": "acme.projects/archiveProject",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/acme.projects.ArchiveProjectInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An error"
+          }
+        },
+        "summary": "Archive project",
+        "tags": [
+          "acme.projects"
+        ],
+        "x-sparrow-effect": "run",
+        "x-sparrow-method": 4,
+        "x-sparrow-service": "Projects"
+      }
+    },
+    "/sparrow/call/acme.projects/countOpenTasks": {
+      "post": {
+        "description": "How many of a project's tasks are still to do.",
+        "operationId": "acme.projects/countOpenTasks",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/acme.projects.CountOpenTasksInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An error"
+          }
+        },
+        "summary": "Count open tasks",
+        "tags": [
+          "acme.projects"
+        ],
+        "x-sparrow-effect": "read",
+        "x-sparrow-idempotent": true,
+        "x-sparrow-method": 14,
+        "x-sparrow-service": "Tasks"
+      }
+    },
+    "/sparrow/call/acme.projects/createProject": {
+      "post": {
+        "operationId": "acme.projects/createProject",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/acme.projects.CreateProjectInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/acme.projects.Project"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An error"
+          }
+        },
+        "summary": "Create project",
+        "tags": [
+          "acme.projects"
+        ],
+        "x-sparrow-effect": "create",
+        "x-sparrow-method": 2,
+        "x-sparrow-service": "Projects"
+      }
+    },
+    "/sparrow/call/acme.projects/createTask": {
+      "post": {
+        "operationId": "acme.projects/createTask",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/acme.projects.CreateTaskInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/acme.projects.Task"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An error"
+          }
+        },
+        "summary": "Create task",
+        "tags": [
+          "acme.projects"
+        ],
+        "x-sparrow-effect": "create",
+        "x-sparrow-method": 10,
+        "x-sparrow-service": "Tasks"
+      }
+    },
+    "/sparrow/call/acme.projects/deleteProject": {
+      "post": {
+        "operationId": "acme.projects/deleteProject",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/acme.projects.DeleteProjectInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An error"
+          }
+        },
+        "summary": "Delete project",
+        "tags": [
+          "acme.projects"
+        ],
+        "x-sparrow-effect": "delete",
+        "x-sparrow-method": 6,
+        "x-sparrow-service": "Projects"
+      }
+    },
+    "/sparrow/call/acme.projects/deleteTask": {
+      "post": {
+        "operationId": "acme.projects/deleteTask",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/acme.projects.DeleteTaskInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An error"
+          }
+        },
+        "summary": "Delete task",
+        "tags": [
+          "acme.projects"
+        ],
+        "x-sparrow-effect": "delete",
+        "x-sparrow-method": 12,
+        "x-sparrow-service": "Tasks"
+      }
+    },
+    "/sparrow/call/acme.projects/getProject": {
+      "post": {
+        "operationId": "acme.projects/getProject",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/acme.projects.GetProjectInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/acme.projects.Project"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An error"
+          }
+        },
+        "summary": "Get project",
+        "tags": [
+          "acme.projects"
+        ],
+        "x-sparrow-effect": "read",
+        "x-sparrow-idempotent": true,
+        "x-sparrow-method": 1,
+        "x-sparrow-service": "Projects"
+      }
+    },
+    "/sparrow/call/acme.projects/getTask": {
+      "post": {
+        "operationId": "acme.projects/getTask",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/acme.projects.GetTaskInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/acme.projects.Task"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An error"
+          }
+        },
+        "summary": "Get task",
+        "tags": [
+          "acme.projects"
+        ],
+        "x-sparrow-effect": "read",
+        "x-sparrow-idempotent": true,
+        "x-sparrow-method": 9,
+        "x-sparrow-service": "Tasks"
+      }
+    },
+    "/sparrow/call/acme.projects/listProjects": {
+      "post": {
+        "description": "Lists the projects, those that mention the query where one is given.",
+        "operationId": "acme.projects/listProjects",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/acme.projects.ListProjectsInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/acme.projects.Project"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An error"
+          }
+        },
+        "summary": "List projects",
+        "tags": [
+          "acme.projects"
+        ],
+        "x-sparrow-effect": "read",
+        "x-sparrow-idempotent": true,
+        "x-sparrow-method": 0,
+        "x-sparrow-service": "Projects"
+      }
+    },
+    "/sparrow/call/acme.projects/listTasks": {
+      "post": {
+        "description": "Lists a project's tasks, those that mention the query where one is given.",
+        "operationId": "acme.projects/listTasks",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/acme.projects.ListTasksInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/acme.projects.Task"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An error"
+          }
+        },
+        "summary": "Tasks",
+        "tags": [
+          "acme.projects"
+        ],
+        "x-sparrow-effect": "read",
+        "x-sparrow-idempotent": true,
+        "x-sparrow-method": 8,
+        "x-sparrow-service": "Tasks"
+      }
+    },
+    "/sparrow/call/acme.projects/moveTask": {
+      "post": {
+        "operationId": "acme.projects/moveTask",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/acme.projects.MoveTaskInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/acme.projects.Task"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An error"
+          }
+        },
+        "summary": "Move task",
+        "tags": [
+          "acme.projects"
+        ],
+        "x-sparrow-effect": "update",
+        "x-sparrow-method": 11,
+        "x-sparrow-service": "Tasks"
+      }
+    },
+    "/sparrow/call/acme.projects/restoreProject": {
+      "post": {
+        "operationId": "acme.projects/restoreProject",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/acme.projects.RestoreProjectInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An error"
+          }
+        },
+        "summary": "Restore project",
+        "tags": [
+          "acme.projects"
+        ],
+        "x-sparrow-effect": "run",
+        "x-sparrow-method": 5,
+        "x-sparrow-service": "Projects"
+      }
+    },
+    "/sparrow/call/acme.projects/restoreTask": {
+      "post": {
+        "operationId": "acme.projects/restoreTask",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/acme.projects.RestoreTaskInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An error"
+          }
+        },
+        "summary": "Restore task",
+        "tags": [
+          "acme.projects"
+        ],
+        "x-sparrow-effect": "run",
+        "x-sparrow-method": 13,
+        "x-sparrow-service": "Tasks"
+      }
+    },
+    "/sparrow/call/acme.projects/updateProject": {
+      "post": {
+        "operationId": "acme.projects/updateProject",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/acme.projects.UpdateProjectInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/acme.projects.Project"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An error"
+          }
+        },
+        "summary": "Update project",
+        "tags": [
+          "acme.projects"
+        ],
+        "x-sparrow-effect": "update",
+        "x-sparrow-method": 3,
+        "x-sparrow-service": "Projects"
+      }
+    },
+    "/sparrow/call/acme.projects/watchActivity": {
+      "post": {
+        "description": "What happens in a project, as it happens.",
+        "operationId": "acme.projects/watchActivity",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/acme.projects.WatchActivityInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/x-ndjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/acme.projects.Activity"
+                }
+              },
+              "text/event-stream": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "A stream of items: newline-delimited JSON, or server-sent events where Accept names them"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An error"
+          }
+        },
+        "summary": "Activity",
+        "tags": [
+          "acme.projects"
+        ],
+        "x-sparrow-effect": "read",
+        "x-sparrow-idempotent": true,
+        "x-sparrow-method": 7,
+        "x-sparrow-service": "Projects"
+      }
+    }
+  },
+  "security": [
+    {
+      "bearer": []
+    }
+  ],
+  "tags": [
+    {
+      "description": "Projects people work on together, with their tasks.",
+      "name": "acme.projects",
+      "x-sparrow-title": "Projects",
+      "x-sparrow-version": "1.0.0",
+      "x-sparrow-views": [
+        "board",
+        "overview",
+        "project",
+        "settings",
+        "task",
+        "workspace"
+      ]
+    }
+  ]
+}

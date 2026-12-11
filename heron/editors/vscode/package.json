@@ -27,7 +27,10 @@
   "browser": "./dist/web.js",
   "activationEvents": [
     "workspaceContains:**/*.spar",
-    "onStartupFinished"
+    "onStartupFinished",
+    "onFileSystem:sparrow",
+    "onWebviewPanel:sparrow.view",
+    "onUri"
   ],
   "contributes": {
     "languages": [
@@ -131,12 +134,53 @@
         "icon": "$(refresh)"
       },
       {
+        "command": "sparrow.goTo",
+        "title": "Go to…",
+        "category": "Sparrow",
+        "icon": "$(go-to-file)"
+      },
+      {
+        "command": "sparrow.copyLink",
+        "title": "Copy Link",
+        "category": "Sparrow",
+        "icon": "$(link)"
+      },
+      {
+        "command": "sparrow.openLink",
+        "title": "Open Link…",
+        "category": "Sparrow"
+      },
+      {
+        "command": "sparrow.openFilesInNewWindow",
+        "title": "Open Files in New Window",
+        "category": "Sparrow",
+        "icon": "$(empty-window)"
+      },
+      {
+        "command": "sparrow.openAsWorkspace",
+        "title": "Open as Workspace",
+        "category": "Sparrow",
+        "icon": "$(multiple-windows)"
+      },
+      {
+        "command": "sparrow.switchWorkspace",
+        "title": "Switch Workspace…",
+        "category": "Sparrow",
+        "icon": "$(arrow-swap)"
+      },
+      {
+        "command": "sparrow.addFacetFiles",
+        "title": "Add Facet Files to Workspace",
+        "category": "Sparrow",
+        "icon": "$(root-folder)"
+      },
+      {
         "command": "sparrow.openView",
         "title": "Open View",
         "category": "Sparrow"
       },
       {
-        "command": "sparrow.entry.open",
+        "command": "sparrow.place.open",
         "title": "Open",
         "category": "Sparrow"
       },
@@ -165,16 +209,9 @@
         "icon": "$(add)"
       },
       {
-        "command": "sparrow.collection.search",
-        "title": "Search",
-        "category": "Sparrow",
-        "icon": "$(search)"
-      },
-      {
-        "command": "sparrow.collection.filter",
-        "title": "Set Filters",
-        "category": "Sparrow",
-        "icon": "$(filter)"
+        "command": "sparrow.tree.showMore",
+        "title": "Show More",
+        "category": "Sparrow"
       },
       {
         "command": "sparrow.collection.more",
@@ -199,18 +236,33 @@
           "command": "sparrow.viewActions",
           "when": "activeWebviewPanelId == sparrow.view && sparrow.view.actions",
           "group": "navigation"
+        },
+        {
+          "command": "sparrow.copyLink",
+          "when": "activeWebviewPanelId == sparrow.view",
+          "group": "1_sparrow@1"
         }
       ],
       "view/title": [
         {
-          "command": "sparrow.addHub",
+          "command": "sparrow.switchWorkspace",
+          "when": "view == sparrow.hubs && sparrow.window",
+          "group": "navigation@0"
+        },
+        {
+          "command": "sparrow.goTo",
           "when": "view == sparrow.hubs",
           "group": "navigation@1"
         },
         {
-          "command": "sparrow.refresh",
+          "command": "sparrow.addHub",
           "when": "view == sparrow.hubs",
           "group": "navigation@2"
+        },
+        {
+          "command": "sparrow.refresh",
+          "when": "view == sparrow.hubs",
+          "group": "navigation@3"
         }
       ],
       "view/item/context": [
@@ -250,24 +302,34 @@
           "group": "inline@1"
         },
         {
-          "command": "sparrow.collection.search",
-          "when": "view == sparrow.hubs && viewItem =~ /\\bquery\\b/",
-          "group": "inline@2"
-        },
-        {
-          "command": "sparrow.collection.filter",
-          "when": "view == sparrow.hubs && viewItem =~ /\\bfilters\\b/",
-          "group": "inline@3"
-        },
-        {
-          "command": "sparrow.entry.open",
-          "when": "view == sparrow.hubs && viewItem =~ /\\bopen\\b/",
-          "group": "0_open"
-        },
-        {
           "command": "sparrow.entry.actions",
           "when": "view == sparrow.hubs && viewItem =~ /\\bactions\\b/",
           "group": "1_actions"
+        },
+        {
+          "command": "sparrow.place.open",
+          "when": "view == sparrow.hubs && viewItem =~ /^place\\b/",
+          "group": "0_open"
+        },
+        {
+          "command": "sparrow.copyLink",
+          "when": "view == sparrow.hubs && viewItem =~ /^(facet|place)\\b/",
+          "group": "2_share"
+        },
+        {
+          "command": "sparrow.openAsWorkspace",
+          "when": "view == sparrow.hubs && viewItem =~ /\\bworkspace\\b/",
+          "group": "3_files@0"
+        },
+        {
+          "command": "sparrow.openFilesInNewWindow",
+          "when": "view == sparrow.hubs && viewItem =~ /\\bfiles\\b/",
+          "group": "3_files@1"
+        },
+        {
+          "command": "sparrow.addFacetFiles",
+          "when": "view == sparrow.hubs && viewItem =~ /^facet\\b.*\\bfiles\\b/",
+          "group": "3_files@2"
         }
       ],
       "commandPalette": [
@@ -296,8 +358,36 @@
           "when": "!isWeb"
         },
         {
-          "command": "sparrow.entry.open",
+          "command": "sparrow.goTo",
+          "when": "!isWeb"
+        },
+        {
+          "command": "sparrow.copyLink",
+          "when": "activeWebviewPanelId == sparrow.view"
+        },
+        {
+          "command": "sparrow.openLink",
+          "when": "!isWeb"
+        },
+        {
+          "command": "sparrow.openFilesInNewWindow",
+          "when": "!isWeb"
+        },
+        {
+          "command": "sparrow.addFacetFiles",
+          "when": "!isWeb"
+        },
+        {
+          "command": "sparrow.place.open",
           "when": "false"
+        },
+        {
+          "command": "sparrow.openAsWorkspace",
+          "when": "false"
+        },
+        {
+          "command": "sparrow.switchWorkspace",
+          "when": "!isWeb && sparrow.window"
         },
         {
           "command": "sparrow.entry.primary",
@@ -316,11 +406,7 @@
           "when": "false"
         },
         {
-          "command": "sparrow.collection.search",
-          "when": "false"
-        },
-        {
-          "command": "sparrow.collection.filter",
+          "command": "sparrow.tree.showMore",
           "when": "false"
         },
         {
@@ -372,6 +458,26 @@
             "default": "ask",
             "scope": "application",
             "markdownDescription": "Whether the code that a hub's facets bring, their own editors and commands, runs in the editor. `Always` beside a question sets it to `always`."
+          },
+          "sparrow.window": {
+            "type": "object",
+            "default": {},
+            "scope": "window",
+            "properties": {
+              "hub": {
+                "type": "string",
+                "description": "The web address of the hub the window belongs to."
+              },
+              "at": {
+                "type": "string",
+                "description": "The location the window belongs to, as a location text such as `/acme.projects:main`."
+              },
+              "title": {
+                "type": "string",
+                "description": "The place's title."
+              }
+            },
+            "markdownDescription": "The hub and the place of it this window belongs to, so the Sparrow side bar shows that place's own things. `Sparrow: Open Files in New Window` writes it into the window's workspace file; it isn't meant to be set by hand."
           }
         }
       }
@@ -434,6 +540,7 @@
     "ws": "^8.23.1"
   },
   "devDependencies": {
+    "@aiviarium/sparrow": "workspace:*",
     "@types/node": "22.15.0",
     "@types/vscode": "1.91.0",
     "@types/ws": "^8.18.2",

@@ -6,6 +6,21 @@
 export const fallbackIcon = "symbol-misc";
 
 const table: Record<string, string> = {
+  "app-window": "window", "archive-restore": "discard", "bell-dot": "bell-dot", "bell-off": "bell-slash", "bell-ring": "bell-dot",
+  blocks: "extensions", calculator: "symbol-numeric", "check-check": "check-all", circle: "circle-outline", "circle-dot": "circle-filled",
+  "circle-stop": "debug-stop", command: "symbol-key", container: "server-environment", "corner-left-up": "reply", crown: "star-full",
+  eraser: "clear-all", "external-link": "link-external", "file-output": "export", "file-pen": "edit", "file-plus": "new-file",
+  fingerprint: "key", "folder-input": "folder-opened", "folder-kanban": "project", "folder-plus": "new-folder", "folder-tree": "root-folder",
+  "git-fork": "repo-forked", "heart-pulse": "pulse", "id-card": "account", kanban: "project", "key-round": "key",
+  "key-square": "key", keyboard: "keyboard", layers: "layers", "layout-dashboard": "dashboard", library: "library",
+  "list-ordered": "list-ordered", "lock-open": "unlock", "message-square-plus": "comment-add", move: "move", "move-diagonal": "screen-full",
+  "move-right": "arrow-right", "octagon-x": "error", "package-check": "package", paperclip: "attach", "plug-zap": "plug",
+  power: "debug-disconnect", "power-off": "debug-stop", radar: "broadcast", reply: "reply", "rotate-ccw": "discard",
+  ruler: "symbol-ruler", save: "save", "scroll-text": "output", "search-check": "search", send: "send",
+  "server-cog": "server-process", smile: "smiley", "smile-plus": "smiley", "square-check": "checklist", "square-terminal": "terminal",
+  "table-2": "table", "toggle-left": "circle-outline", "toggle-right": "circle-filled", "undo-2": "discard", unlink: "link-external",
+  "user-check": "account", "user-minus": "account", "user-pen": "account", "user-plus": "person-add", "user-x": "account",
+  "users-round": "organization", workflow: "type-hierarchy",
   activity: "pulse", archive: "archive", "at-sign": "mention", "bar-chart": "graph", "bar-chart-2": "graph", beaker: "beaker", bell: "bell",
   bolt: "zap", book: "book", "book-open": "book", bookmark: "bookmark", bot: "robot", box: "package", boxes: "package", brain: "lightbulb",
   building: "organization", "building-2": "organization", bug: "bug", calendar: "calendar", camera: "device-camera", check: "check",

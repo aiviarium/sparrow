@@ -105,6 +105,20 @@ func parcelsDir(t *testing.T) string {
 }
 
 // notesDir is a tree with the notes example, whose views the hub derives.
+// projectsDir is the projects example, its two facets, as a tree of its own.
+func projectsDir(t *testing.T) string {
+	t.Helper()
+	files := map[string]string{}
+	for _, name := range []string{"index.spar", "builds.spar"} {
+		b, err := os.ReadFile(filepath.Join("..", "..", "..", "heron", "examples", "projects", name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		files[name] = string(b)
+	}
+	return langTree(t, files)
+}
+
 func notesDir(t *testing.T) string {
 	t.Helper()
 	b, err := os.ReadFile(filepath.Join("..", "..", "..", "heron", "examples", "notes", "index.spar"))

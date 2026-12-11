@@ -1,0 +1,260 @@
+@display("Navigation")
+navigation: section {
+  | A system of many facets is used as one when a person moves through it as through one
+  | application: its places, the things in them, each thing's pages, and where they are now.
+  | A facet says where its views stand in [nodes](#NavNode), typed values that name its
+  | views, its calls and the kinds of thing it keeps, never code; the hub's views facet
+  | [merges](#views.navigation.merging) the nodes of every facet a caller may open into one
+  | [navigation](#Navigation), and [derives](#views.navigation.derived) a facet's nodes where
+  | it authors none, so a hub of facets that say nothing of navigation is still a tree of
+  | places, grouped by interface and by category.
+  |
+  | A node is a page, which opens one view; an area, a place of places with a home; a
+  | collection, whose things are places of their own; or a set, the things open now in a
+  | place, as files or terminals. A node stands `in` another, or `for` a kind of thing, under
+  | every thing of the kind, with the thing at hand: a host's logs, a project's notes, a
+  | document's history. A node's `purpose` says what it is to the place it stands in, so
+  | every renderer places it the same way, and a place with nodes to browse is a
+  | [workspace](#views.navigation.workspace) that scopes what a person sees until they leave
+  | it.
+  |
+  | ```sparrow
+  | nav("notes", {kind = collection, purpose = browse, icon = "notebook",
+  |   collection = {call = {method = list_notes}, open = {view = "note", input = {type = NoteId, set = [{to = [], from = {item = [id]}}]}}}})
+  | nav("history", {kind = page, for = {kind = "note"}, purpose = operate,
+  |   open = {view = "history", input = {type = NoteId, set = [{to = [], from = {item = []}}]}},
+  |   badge = {call = {method = count_versions, set = [{to = [id], from = {item = []}}]}}})
+  | ```
+
+  @display("Place")
+  place: term {{
+    Where a person can be: a node, or a thing of a collection node.
+  }}
+
+  @display("Thing at hand of a node")
+  node_thing: term {{
+    For a node `for` a kind, and every node under it, the key of the thing it stands under:
+    the [item at hand](#views.model.item_at_hand) of its `open`, its `collection`, its
+    `badge` and its `files`. For the `files` of a collection node opened on a thing,
+    the item at hand is the whole entry, as for the collection's `open`.
+  }}
+
+  @display("Kind of a thing")
+  thing_kind: term {{
+    The kind of the things a collection node holds: the
+    [thing view name](#views.derived.thing_view_name) of the struct its things are, in the
+    facet of the node, as a `ThingKind` names it.
+  }}
+
+  @display("Workspace")
+  workspace: term {{
+    A place with a node of purpose `browse` under it: an area, or a thing of a kind a node
+    `for` it of purpose `browse` stands under, as a host or a project. A person inside one
+    sees its places, and the things they open there are its own, until they leave it.
+  }}
+
+  @display("Location")
+  location: term {{
+    Where a person is: the places from the root down to the one shown, each a node, by its
+    facet's name and its id, and for a thing of a collection node the node with the thing's
+    key; then the view shown, where it isn't the last place's own, with its input; and the
+    values of the view's [state](#views.state) a renderer keeps.
+  }}
+
+  @display("Location text")
+  location_text: term {{
+    A [location](#views.navigation.location) written as text, the path and query of a URI:
+    for each place, `/`, its facet's name, `:` and its node's id, followed for a thing by `@`
+    and the [JSON form](#bridges.json) of its key; then, where a view is shown that isn't the
+    last place's own, `?view=` and its facet's name, `:` and its name, followed by `&input=`
+    and the JSON form of its input where it has one; and `&state.` with each name of the
+    view's state that holds a value, `=` and the JSON form of the value. Each name, id and
+    JSON text is percent-encoded, every octet of its UTF-8 but the unreserved characters of
+    RFC 3986.
+  }}
+
+  location_example: rule(parts.renderer) {
+    must {{ write and read a location as its [text](#views.navigation.location_text) says }}
+    example {{ the history of the note `n_7` in the facet `acme.notes`, opened from the collection node `notes`, is `/acme.notes:notes@%22n_7%22/acme.notes:history` }}
+  }
+
+  @display("Authored navigation")
+  authored: section {
+    navigation_annotation: rule(parts.owner) {
+      must {{ write a facet's nodes in its `sparrow.navigation` annotation, the Sparrow encoding of a `Navigation`, at most 64 KiB in its canonical encoding, whose nodes leave `facet` out and name the facet's own ids }}
+      then {{ a facet's places are part of its definition and hash, as its static views are }}
+    }
+
+    node_ids: rule(parts.owner) {
+      must {{ give each node of a facet an `id` of the grammar `[a-z0-9-]+(\.[a-z0-9-]+)*`, once among the facet's nodes, and set at most one of `in` and `for` }}
+    }
+
+    node_kinds: rule(parts.owner) {
+      must {{ give a node of kind `collection` or `set` a `collection`, and a node of another kind none }}
+    }
+
+    malformed_navigation: rule(parts.hub) {
+      if {{ a facet's `sparrow.navigation` annotation isn't the encoding of a `Navigation`, or is over 64 KiB }}
+      must {{ count the annotation as absent }}
+    }
+
+    malformed_nodes: rule(parts.hub) {
+      must {{ leave out of a facet's nodes one whose `id` breaks the grammar or that an earlier node of the facet has, one that sets both `in` and `for`, one that sets `facet`, and one whose kind and `collection` don't match }}
+    }
+
+    own_navigation_annotation: rule(parts.owner) {
+      may {{ write a `sparrow.navigation` annotation on a facet that implements `sparrow.views`, or names a views provider, whose views its nodes name }}
+    }
+  }
+
+  @display("Merging")
+  merging: section {
+    | The hub's views facet answers `navigation` with one navigation of the caller's schema: the
+    | nodes of every facet, each marked with its facet, the places a caller can't use left out
+    | and the facets of one interface brought together.
+
+    @display("Merged navigation")
+    merged: term {{
+      The navigation the hub's views facet serves a caller: for each facet the caller's schema
+      lists, in ascending order of its listed name, other than a
+      [facet a client works through](#views.rendering.finding.client_facet), its
+      [served nodes](#views.navigation.merging.served_nodes), preceded by a node for each
+      [shared interface](#views.navigation.merging.shared_interface), in ascending order of
+      the interface's name.
+    }}
+
+    @display("Served nodes")
+    served_nodes: term {{
+      A facet's nodes as the hub serves them: those of its `sparrow.navigation` annotation,
+      with the ones [left out](#views.navigation.authored.malformed_nodes), or, where it has
+      none, its [derived nodes](#views.navigation.derived), in their order, each with `facet`
+      set to the facet's listed name, and every facet a `NodeRef`, a `ThingKind` and a
+      `FileRoot` names that is a literal text replaced by the
+      [named facet](#views.descriptions.references.named_facet) it names.
+    }}
+
+    @display("Shared interface")
+    shared_interface: term {{
+      An interface, none of Sparrow's own, whose names start with `sparrow.`, that two or more
+      of the facets the merged navigation holds nodes of implement, as the schema's
+      `sparrow.interfaces` names it.
+    }}
+
+    interface_nodes: rule(parts.hub) {
+      must {{ add, for a shared interface, a node with `facet` `sparrow.views`, the `id` `interface.` followed by the interface's name, kind `area`, titled with the [title](#views.descriptions.title) every one of those facets with a `sparrow.title` has, where there is such a title, and else with the interface's name, with the `group` all their root nodes share where they share one, and set the `in` of each root node of those facets to it }}
+      then {{ a facet for each of many machines stands under its interface, each by its own title }}
+    }
+
+    allowed_nodes: rule(parts.hub) {
+      must {{ leave out a node whose `collection` names in its `call` a method the caller isn't [allowed](#hub.authorization.allowed) to call, and the `badge` of a node whose call names one, and serve a node's `collection` as an [authored view's](#views.serving.authored_served) collection is served }}
+    }
+
+    orphans: rule(parts.hub) {
+      must {{ leave out a node `in` a node the merge leaves out, or `for` a kind of a facet the merged navigation holds no node of, and put a node `in` a node that no facet of the caller's schema has at the root, with no `in` }}
+      then {{ a place a caller can't use takes its places with it, and a node whose parent belongs to a facet that isn't there yet is still found }}
+    }
+
+    navigation_changes: rule(parts.hub) {
+      must {{ send the merged navigation again whenever it would change: when the caller's schema changes, or the caller's effective level on a facet whose nodes it holds }}
+    }
+  }
+
+  @display("Derived nodes")
+  derived: section {
+    | A facet that authors no navigation has places derived from its schema, as its main view
+    | is: one node for the facet, and under it a node for each collection of things and each
+    | view it authors.
+
+    @display("Plain title")
+    plain_title: term {{
+      What a lister is named in navigation: its `sparrow.title`, or else its name in words
+      without its first word where that word gives it the [effect](#views.descriptions.effects.effect)
+      `read`, with the first letter of the rest upper-cased, as `Notes` for `listNotes`.
+    }}
+
+    derived_nodes: rule(parts.hub) {
+      must {{ derive for a facet, in this order: a node `main`, of kind `area` where its [derived main view](#views.derived.main) has a collection of things and of kind `page` otherwise, titled with the facet's [title](#views.descriptions.title), with the facet's `sparrow.icon` as its `icon`, its `sparrow.category` as its `group`, the purpose `configure` where the facet's name starts with `sparrow.` and none otherwise, and an `open` that links to its main view, a `ViewLink` with nothing set; then, `in` it, for each collection of things of its derived main view in their order, a node with the collection's `id`, of kind `collection`, of purpose `browse`, titled with the [plain title](#views.navigation.derived.plain_title) of its lister, holding the collection; and then, `in` it, for each view it authors that takes no input, but its main view, by name in ascending order, a node with the `id` `view.` followed by the name, of kind `page`, whose `open` links to the view }}
+      then {{ a facet of notes is a place with its notes under it, each note opening its view, and the hub's own facets stand with the places that set the system up }}
+    }
+
+    own_derived_nodes: rule(parts.hub) {
+      must {{ derive for a facet that serves its own views, by implementing `sparrow.views` or naming a provider, and authors no navigation, the node `main` alone, of kind `page`, as the rule above titles it and with its icon, group and purpose }}
+      then {{ the hub derives no place from views it doesn't hold }}
+    }
+
+    across_facets: rule(parts.hub) {
+      must {{ serve a node `for` a kind of another facet of the caller's schema under that facet's things, as one of the facet's own, its calls made on its own facet with the thing's key as the item at hand }}
+      example {{ a facet `acme.hosts` that authors `nav("hosts", {kind = collection, for = {kind = "space", facet = "acme.spaces"}, purpose = browse, collection = {call = {method = list_hosts, set = [{to = [space], from = {item = []}}]}}})` shows, under each space of `acme.spaces`, its hosts, listed by `acme.hosts` with that space's key }}
+    }
+
+    derived_example: rule(parts.hub) {
+      must {{ derive for the facet `acme.notes` of the [derived cases](#views.derived.cases), which has no `sparrow.title`, the nodes `{"id": "main", "kind": "area", "title": "acme.notes", "open": {}}` and `{"id": "list-notes", "kind": "collection", "title": "Notes", "in": {"node": "main"}, "purpose": "browse", "collection": …}`, the second holding the collection of its main view, `facet` set to `acme.notes` on both as the merge serves them }}
+    }
+  }
+
+  @display("Drawing a navigation")
+  drawing: section {
+    | A renderer draws the merged navigation as its host draws a tree of places: a side bar, an
+    | activity bar, a list of shelves, a command palette. What the rules require is which places
+    | there are, what stands under what, what each opens and which calls it makes; where and
+    | how each is drawn is the renderer's.
+
+    open_navigation: rule(parts.renderer) {
+      must {{ open `navigation` on the hub's views facet with no `facet`, keep the call open while it draws the navigation, and draw the latest navigation it yields }}
+    }
+
+    node_tree: rule(parts.renderer) {
+      must {{ draw under each node the nodes `in` it, under each thing of a collection node the nodes `for` its [kind](#views.navigation.thing_kind), and the nodes with neither at the root; siblings in ascending `order`, then in the order the navigation lists them; and siblings with one `group` together, under a heading of it, where the first of them stands }}
+    }
+
+    node_opens: rule(parts.renderer) {
+      must {{ open, when a person chooses a node, the view its `open` links to, with the [thing at hand](#views.navigation.node_thing) as the item at hand its input is set from; for an area without `open`, its first node in order that opens a view; and for a thing of a collection node, the view the collection's `open` links to, with the thing at hand }}
+    }
+
+    node_things: rule(parts.renderer) {
+      must {{ draw a collection node's things as a collection is drawn, from its call, made no sooner than the node is shown, as entries a person opens, each with the nodes `for` its kind under it, and a set's things as the places open now in its place, as tabs or a dock }}
+    }
+
+    node_badges: rule(parts.renderer) {
+      must {{ make a node's `badge` call while the node is shown, with the thing at hand, and draw the value its `path` reaches beside the node: an integer only while it's above 0, an enum value only where its [tone](#views.descriptions.tones) isn't `neutral`, in that tone and by its title }}
+    }
+
+    node_titles: rule(parts.renderer) {
+      must {{ title a node with its `title`, or else the title of the view its `open` links to, of its collection's lister, or of its facet; and a thing by the title of its [entry](#views.rendering.collections.thing_entry) }}
+    }
+
+    purposes: rule(parts.renderer) {
+      should {{ place a node by its `purpose`: in a workspace, its `home` as the page it opens on, its `browse` nodes where the person moves through it, and its `operate` and `configure` nodes beside, apart from them, a node without a purpose counting as `operate`; and at the root, the `configure` nodes apart, as the settings of the system, after the others }}
+    }
+
+    workspace_scope: rule(parts.renderer) {
+      should {{ show, while a person is inside a workspace, its places in place of the root's, with the workspace in the trail and its siblings to switch to, and keep the tabs a person opened there apart from those of other workspaces }}
+    }
+
+    trail: rule(parts.renderer) {
+      must {{ draw the [location](#views.navigation.location) shown as a trail of the titles of its places, each a way back to it. A sidebar that already shows the path and the current page can serve as the trail. Keep the command palette distinct from a collection’s filter }}
+    }
+
+    deep_links: rule(parts.renderer) {
+      must {{ keep the location it draws in the address it is opened at, as its [text](#views.navigation.location_text), and open a location's text by going to its places in order, opening each thing by its key }}
+      then {{ a link a person sends opens the same place, the same thing and the same tab }}
+    }
+
+    palette: rule(parts.renderer) {
+      must {{ let a person find a node, by its title, its `keywords` and its facet's title, and a thing of a collection node a person has opened, by its entry's title, and go there, in a list that narrows as they type and that the keyboard alone moves through }}
+    }
+
+    open_modes: rule(parts.renderer) {
+      should {{ open a node as its `opens` says where it keeps tabs: in the tab shown, which the next place replaces, in a tab of its own, or in a group of tabs beside }}
+    }
+
+    file_roots: rule(parts.renderer) {
+      may {{ offer to open a workspace whose node, or whose collection node for a thing, names `files`, as a window or a workspace of the host whose folders are those roots, each the path its `path` gives, `/` without one, of the facet its `facet` names, its node's own without one, read through [`sparrow.files`](#files), omitting a root whose facet or path is given but does not resolve to text }}
+      then {{ a project's files open in an editor as the folders of a window, read and written through the facet that keeps them }}
+    }
+
+    unresolved_nodes: rule(parts.renderer) {
+      must {{ leave out a node whose chain of `in` references repeats a node, and a node whose `open`, `collection` or `badge` doesn't resolve against its facet's definition, as an unresolved element of a view, with every node under it }}
+    }
+  }
+}

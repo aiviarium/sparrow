@@ -10,9 +10,10 @@ sparrow: feature {
   | a service another implements a
   | [service interface](#language.apis.sparrow.interfaces.service_interface), drops the
   | `gateway` kind, which the hub's [bridges](#sparrow.bridges) replace, and adds the
-  | `view(name, value)` and `views_from(name)` statements of a facet, with the `View` type
-  | of `sparrow.views` they're checked against, and the `view_assets` argument that writes
-  | a facet's views as assets ([descriptions and views](#language.apis.sparrow.descriptions)).
+  | `view(name, value)`, `nav(id, value)` and `views_from(name)` statements of a facet, with
+  | the `View` and `NavNode` types of `sparrow.views` they're checked against, and the
+  | `view_assets` argument that writes a facet's views as assets
+  | ([descriptions and views](#language.apis.sparrow.descriptions)).
   | The `facet` and `interface` kinds and their `service` blocks, their `method` and
   | `notification` entries, the `tag` placement, the facet's `tag`, `type_id`, `sigil`,
   | `sparse`, `reserved`, `retired`, `code`, `annotation` and `method_annotation`

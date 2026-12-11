@@ -76,7 +76,7 @@ func TestMeaningsAreWritten(t *testing.T) {
 		t.Fatalf("no field %s", name)
 		return schema.Field{}
 	}
-	if got := viewsiface.Icon(note.Annotations); got != "notebook" {
+	if got := viewsiface.IconName(note.Annotations); got != "notebook" {
 		t.Errorf("the icon of Note: %q", got)
 	}
 	if got, want := viewsiface.Unit(field("size").Annotations), "By"; got != want {
@@ -110,7 +110,7 @@ func TestMeaningsAreWritten(t *testing.T) {
 	got := map[string]string{}
 	for _, id := range level.Values {
 		sg := f.Sigil(id)
-		got[sg.Name] = viewsiface.ToneName(sg.Annotations) + "/" + viewsiface.Icon(sg.Annotations)
+		got[sg.Name] = viewsiface.ToneName(sg.Annotations) + "/" + viewsiface.IconName(sg.Annotations)
 	}
 	want := map[string]string{"Level.ok": "positive/check", "Level.failed": "critical/", "Level.plain": "/"}
 	for k, w := range want {
@@ -118,7 +118,7 @@ func TestMeaningsAreWritten(t *testing.T) {
 			t.Errorf("%s: %q, want %q", k, got[k], w)
 		}
 	}
-	if v := outcome.Fields[0]; viewsiface.ToneName(v.Annotations) != "caution" || viewsiface.Icon(v.Annotations) != "triangle-alert" {
+	if v := outcome.Fields[0]; viewsiface.ToneName(v.Annotations) != "caution" || viewsiface.IconName(v.Annotations) != "triangle-alert" {
 		t.Errorf("the variant warned: %v", v.Annotations)
 	}
 	// A key of another facet's thing carries its reference, on a field, a variant or its alias, and

@@ -1,20 +1,29 @@
-// An open view, held by the extension host: the nodes the shell's resolver
-// makes of the view's elements, each kept up to date by the calls it names, as
-// the blocks a webview draws (sparrow.heron.tools.vscode.hub_open, hub_live). The webview sends
-// what a person did; the host answers with calls and with new blocks. Nothing
-// here touches VS Code, so the tests compare the messages it sends.
-import { bridge, type Bridge } from "../../../../../go/cmd/sparrow/shell/code.js";
+// An open view, held by the extension host (sparrow.heron.tools.vscode.hub_open, hub_live): the view the hub serves, its
+// state, the plan view.js makes of them, and the parts that make the calls its elements name. Each change plans the view
+// again and sends the page as blocks; the webview keeps what it drew for every block of the same id, so what a person
+// entered, chose and scrolled stays (hub_patches). Nothing here touches VS Code, so the tests compare the messages.
 import {
-  checkForm, contentOf, keyed, lanes, markdown, metricOf, nest, along, present, recordOf, reloadable, words,
-  type At, type Body, type CodeEntry, type CollectionNode, type ContentNode, type DisplayJson, type EmbedNode, type Entry, type Facet, type FormEntry, type FormNode, type MetricNode, type Model, type Node, type RecordNode, type Schema, type ShowNode, type ViewJson, type ViewNode,
+  applyWrites, carryState, checkForm, fileName, formInput, initialState, kind, markdown, patchView, planView, shape, thenLink, writeState,
+  type CodeEntry, type Download, type Facet, type FormNode, type LinkNode, type Node, type PatchJson, type State, type Typed, type ViewJson, type ViewNode, type WriteJson, type At,
 } from "../../../../../go/cmd/sparrow/shell/view.js";
-import { codeHost, type State } from "./code";
-import { bodyV, Commands, entryFields, entryV, fieldsV, headingV, lookupAt, problemV } from "./blocks";
-import { execute, runCommand, startOf, targetOf, type CommandEnv, type Host } from "./commands";
-import { CollectionFeed, Lookups, optionsOf, Run } from "./feed";
-import type { Calls } from "./hub";
+import { cmdOf, cmdsOf, headingV, problemV, type Registered } from "./blocks";
+import type { State as CodeState } from "./code";
+import { askNative, type Host } from "./commands";
+import { Lookups } from "./feed";
+import type { Calls, Served } from "./hub";
 import { codicon } from "./icons";
-import type { Block, EntryV, FromWebview, Outcome, Page, ProblemV, ShowItemV, Status, ThemeV, ToWebview } from "./protocol";
+import {
+  CollectionPart, ContentPart, EmbedPart, FormPart, InputPart, MetricPart, RecordPart, ResultPart, ShowPart, SubviewPart, type Part,
+} from "./parts";
+import type { Block, Cmd, CrumbV, FromWebview, Overlay, Page, ProblemV, ThemeV, ToWebview } from "./protocol";
+import type { OpenTarget } from "./target";
+
+/** What an editor keeps of a view across a reload of the window: the values of its state, what its parts kept and where it was scrolled. */
+export interface Memo {
+  state?: Record<string, unknown>;
+  ui?: Record<string, unknown>;
+  scroll?: number;
+}
 
 export interface SessionEnv {
   hub: string;
@@ -24,7 +33,7 @@ export interface SessionEnv {
   view?: string;
   /** How long a change waits for the next before it's sent, in milliseconds. */
   delay: number;
-  /** The view's title, once known. */
+  /** The title the editor shows, once it changes. */
   retitle?(title: string): void;
   /** A command of the view succeeded, and so may have changed what other views and the tree show. */
   changed?(): void;
@@ -33,604 +42,584 @@ export interface SessionEnv {
     /** The address a web asset's frame loads from once the person lets it run; none where it doesn't run. */
     frame(f: Facet, e: CodeEntry): Promise<string | undefined>;
     /** What code keeps across runs. */
-    state: State;
+    state: CodeState;
   };
   /** The main view of a facet of the hub, where an entry of a key finds the things it offers (key_options). */
   main?(facet: string): Promise<ViewJson | undefined>;
+  /** The views of a facet as the hub serves them, for a view opened where its link stands or in a dialog. */
+  views?(facet: string, view: string, input: { type?: number; value: unknown } | undefined, signal: AbortSignal): AsyncIterable<Served>;
+  /** What to keep of the view, whenever it changes. */
+  remember?(memo: Memo): void;
+  /** What was kept of it before. */
+  memo?: Memo;
+  /** The values of the state to start from, as a location's text holds them. */
+  state?: Record<string, unknown>;
 }
 
-/** A node drawn as a block, kept up to date by its calls. */
-interface Binding {
-  readonly id: string;
-  cmds: Commands;
-  block(): Block;
-  start(): void;
-  stop(): void;
-  /** Reads again what a command that succeeded may have changed. */
-  reload(): void;
-  handle?(m: FromWebview): Promise<void> | void;
-  /** The theme changed. */
-  theme?(t: ThemeV): void;
-}
-
-interface Ctx {
-  calls: Calls;
-  env: CommandEnv;
-  bind(n: Node, id: string): Binding;
-  changed(b: Binding): void;
-  /** The values of the collections' filters, kept while the view is open (filters_kept). */
-  kept: Map<string, Record<string, unknown>>;
-  lookups: Lookups;
-  /** What an embed reaches of the session: its environment, theme and webview, and the node that fills the view. */
-  embed: { env: SessionEnv; theme(): ThemeV; post(m: ToWebview): void; fill?: Node };
-}
-
-const done: Status = { state: "done" };
-
-/** A binding's block; one that can't be drawn is a note in its place, and the rest of the view stands (call_errors). */
-function blockOf(b: Binding): Block {
-  try {
-    return b.block();
-  } catch (e) {
-    return { t: "note", id: b.id, text: `This can't be drawn: ${e instanceof Error ? e.message : String(e)}` };
-  }
-}
-
-/** Answers an entry of a key, by the key it asks with, with the things it may be (key_options). */
-async function answerLookup(x: Ctx, id: string, model: Model, f: Facet | undefined, entries: FormEntry[], m: Extract<FromWebview, { t: "lookup" }>) {
-  const look = lookupAt(model, f, entries, m.entry);
-  const got = look && (await x.lookups.choices(look, m.text));
-  if (got) x.embed.post({ t: "options", id, entry: m.entry, options: got.options, search: got.search });
-}
-
-abstract class Base implements Binding {
-  cmds: Commands;
-  constructor(readonly id: string, protected readonly x: Ctx) {
-    this.cmds = new Commands(id + "!");
-  }
-  protected fresh(): Commands {
-    return (this.cmds = new Commands(this.id + "!"));
-  }
-  protected changed = () => this.x.changed(this);
-  abstract block(): Block;
-  start() {}
-  stop() {}
-  reload() {}
-}
-
-/** An element that is no more than what it says, or a command. */
-function plain(n: Node, id: string, cmds: Commands): Block {
-  switch (n.t) {
-    case "note": return { t: "note", id, text: n.text };
-    case "text": return { t: "text", id, md: markdown(n.text) };
-    case "notice": return { t: "notice", id, tone: n.tone, title: n.title, md: markdown(n.text) };
-    case "link": case "form": case "action": return { t: "link", id, command: cmds.add(n) };
-  }
-  return { t: "note", id, text: `This can't be drawn here: ${n.t}.` };
-}
-
-class Plain extends Base {
-  constructor(id: string, x: Ctx, private readonly n: Node) {
-    super(id, x);
-  }
-  block(): Block {
-    return plain(this.n, this.id, this.fresh());
-  }
-}
-
-class Section extends Base {
-  private open: boolean;
-  private kids: Binding[];
-  constructor(id: string, x: Ctx, private readonly n: Extract<Node, { t: "section" }>) {
-    super(id, x);
-    this.open = !n.collapsed;
-    this.kids = n.body.map((c, i) => x.bind(c, `${id}.${i}`));
-  }
-  block(): Block {
-    const n = this.n;
-    return { t: "section", id: this.id, title: n.title, summary: n.summary, icon: n.icon && codicon(n.icon), collapsed: n.collapsed, body: this.kids.map(blockOf) };
-  }
-  // A folded section makes its calls when it's opened.
-  start() {
-    if (this.open) for (const k of this.kids) k.start();
-  }
-  handle(m: FromWebview) {
-    if (m.t === "toggle" && !this.open) {
-      this.open = true;
-      this.start();
-    }
-  }
-  stop() {
-    for (const k of this.kids) k.stop();
-  }
-  reload() {
-    if (this.open) for (const k of this.kids) k.reload();
-  }
-}
-
-class Tabs extends Base {
-  private tabs: Binding[][];
-  constructor(id: string, x: Ctx, private readonly n: Extract<Node, { t: "tabs" }>) {
-    super(id, x);
-    this.tabs = n.tabs.map((t, i) => t.body.map((c, j) => x.bind(c, `${id}.${i}.${j}`)));
-  }
-  block(): Block {
-    return { t: "tabs", id: this.id, tabs: this.n.tabs.map((t, i) => ({ title: t.title, icon: t.icon && codicon(t.icon), body: this.tabs[i].map(blockOf) })) };
-  }
-  start() {
-    for (const k of this.tabs.flat()) k.start();
-  }
-  stop() {
-    for (const k of this.tabs.flat()) k.stop();
-  }
-  reload() {
-    for (const k of this.tabs.flat()) k.reload();
-  }
-}
-
-class Collection extends Base {
-  readonly feed: CollectionFeed;
-  private choices: Record<string, { title: string; value: unknown }[]> = {};
-  private readonly keptAs: string;
-  constructor(id: string, x: Ctx, private readonly n: CollectionNode) {
-    super(id, x);
-    this.keptAs = JSON.stringify([n.me?.id, n.path, n.filters.map((e) => e.name)]);
-    this.feed = new CollectionFeed(x.calls, n, this.changed, x.kept.get(this.keptAs) ?? {});
-  }
-  async start() {
-    for (const e of this.n.filters) if (e.options?.t === "collection") {
-      const c = await optionsOf(this.x.calls, e.options);
-      if (c) this.choices[e.name] = c;
-    }
-    void this.feed.load();
-  }
-  stop() {
-    this.feed.stop();
-  }
-  reload() {
-    if (reloadable(this.n)) void this.feed.load(false);
-  }
-  block(): Block {
-    const { n, feed } = this;
-    const c = this.fresh();
-    const one = (e: Entry, children?: EntryV[]) => entryV(e, c, children);
-    let entries: EntryV[] = [];
-    let groups;
-    switch (n.layout) {
-      case "tree": {
-        const rec = (t: ReturnType<typeof nest>[number]): EntryV => one(t.entry, t.children.length ? t.children.map(rec) : undefined);
-        entries = nest(feed.entries).map(rec);
-        break;
-      }
-      case "timeline": entries = along(feed.entries).map((e) => one(e)); break;
-      case "board": groups = lanes(n, feed.entries).map((l) => ({ title: l.text, tone: l.tone, icon: l.icon && codicon(l.icon), entries: l.entries.map((e) => one(e)) })); break;
-      default: entries = feed.entries.map((e) => one(e));
-    }
-    return {
-      t: "collection", id: this.id, status: feed.status, layout: n.layout, columns: n.columns.map((k) => k.title), entries, ...(groups ? { lanes: groups } : {}),
-      empty: feed.missing.length ? `Set ${feed.missing.map((e) => e.label).join(", ")} to list.` : (n.empty ?? "Nothing here yet."),
-      ...(n.filters.length ? { filters: entryFields(this.x.calls.model, { entries: n.filters, f: n.f }, feed.filters, this.choices) } : {}), ...(n.query ? { search: feed.query ?? "" } : {}), more: feed.next !== undefined,
-      ...(n.add?.t === "form" || n.add?.t === "action" ? { add: c.add(n.add) } : {}),
-    };
-  }
-  async handle(m: FromWebview) {
-    if (m.t === "search") await this.feed.search(m.text);
-    else if (m.t === "filter") {
-      this.x.kept.set(this.keptAs, m.values);
-      await this.feed.filter(m.values);
-    } else if (m.t === "lookup") await answerLookup(this.x, this.id, this.x.calls.model, this.n.f, this.n.filters, m);
-    else if (m.t === "more") await this.feed.more();
-    else if (m.t === "open") {
-      const link = this.feed.entries.find((e) => e.key === m.key)?.open;
-      if (link?.t === "link") await this.x.env.host.open(targetOf(this.x.env, link));
-    }
-  }
-}
-
-class RecordB extends Base {
-  private run: Run;
-  private rec?: ReturnType<typeof recordOf>;
-  private subs = new Map<Node, Binding>();
-  private live = false;
-  constructor(id: string, x: Ctx, private readonly n: RecordNode) {
-    super(id, x);
-    this.run = new Run(x.calls, n.f, this.changed);
-    if (!n.me) this.read(undefined);
-  }
-  private read(value: unknown) {
-    const n = this.n;
-    for (const s of this.subs.values()) s.stop();
-    this.subs.clear();
-    this.rec = n.me ? recordOf(this.x.calls.model, n, value) : recordOf(this.x.calls.model, n);
-    let k = 0;
-    for (const g of this.rec?.groups ?? []) for (const f of g.fields) if (f.kind === "content" || f.kind === "collection") this.subs.set(f.node, this.x.bind(f.node, `${this.id}.f${k++}`));
-    if (this.live) for (const s of this.subs.values()) s.start();
-  }
-  start() {
-    this.live = true;
-    if (this.n.me) void this.run.go(this.n.me, this.n.input, (v) => this.read(v));
-    else {
-      for (const s of this.subs.values()) s.start();
-      this.run.set(done);
-    }
-  }
-  stop() {
-    this.live = false;
-    this.run.stop();
-    for (const s of this.subs.values()) s.stop();
-  }
-  reload() {
-    if (this.n.me && reloadable(this.n)) void this.run.go(this.n.me, this.n.input, (v) => this.read(v), true);
-  }
-  /** The title of the thing, once it is read. */
-  get heading(): string | undefined {
-    return this.rec?.heading.title;
-  }
-  block(): Block {
-    const c = this.fresh();
-    const r = this.rec;
-    return {
-      t: "record", id: this.id, status: this.run.status, ...(r ? { heading: headingV(r.heading) } : {}),
-      groups: (r?.groups ?? []).map((g) => ({ title: g.title, fields: fieldsV(g, c, (n) => blockOf(this.subs.get(n)!)) })),
-      actions: c.all(r?.actions ?? []),
-    };
-  }
-}
-
-class ContentB extends Base {
-  private run: Run;
-  private body?: Body & { actions: Node[] };
-  constructor(id: string, x: Ctx, private readonly n: ContentNode) {
-    super(id, x);
-    this.run = new Run(x.calls, n.f, this.changed);
-  }
-  private take(v: unknown, more: boolean) {
-    const b = contentOf(this.x.calls.model, this.n, v);
-    if (!b) return;
-    const old = this.body;
-    // each item of a stream adds to the body
-    this.body = more && old && old.kind === b.kind && "text" in old && "text" in b ? { ...b, text: old.text + b.text, size: old.size + b.size } : b;
-  }
-  start() {
-    if (!this.n.me) {
-      this.take(undefined, false);
-      this.run.set(done);
-    } else void this.run.go(this.n.me, this.n.input, (v) => this.take(v, this.n.stream), false, () => (this.body = undefined));
-  }
-  stop() {
-    this.run.stop();
-  }
-  reload() {
-    if (this.n.me && reloadable(this.n)) void this.run.go(this.n.me, this.n.input, (v) => this.take(v, false), true);
-  }
-  block(): Block {
-    const c = this.fresh();
-    return { t: "content", id: this.id, status: this.run.status, ...(this.body ? { body: bodyV(this.body) } : {}), actions: c.all(this.body?.actions ?? []) };
-  }
-  handle(m: FromWebview) {
-    const b = this.body;
-    if (m.t !== "save" || !b || b.kind !== "binary") return;
-    const data = b.bytes ? Uint8Array.from(Buffer.from(b.data, "base64")) : new TextEncoder().encode(b.data);
-    return this.x.env.host.save({ name: this.n.f.title + extension(b.type), data });
-  }
-}
-
-const extension = (type: string) => ({ "application/pdf": ".pdf", "application/zip": ".zip", "application/json": ".json" })[type] ?? ".bin";
-
-class MetricB extends Base {
-  private run: Run;
-  private value?: ReturnType<typeof metricOf>;
-  constructor(id: string, x: Ctx, private readonly n: MetricNode) {
-    super(id, x);
-    this.run = new Run(x.calls, n.f, this.changed);
-  }
-  private take = (v: unknown) => (this.value = metricOf(this.x.calls.model, this.n, v) ?? this.value);
-  start() {
-    if (this.n.me) void this.run.go(this.n.me, this.n.input, this.take);
-    else {
-      this.take(undefined);
-      this.run.set(done);
-    }
-  }
-  stop() {
-    this.run.stop();
-  }
-  reload() {
-    if (this.n.me && reloadable(this.n)) void this.run.go(this.n.me, this.n.input, this.take, true);
-  }
-  block(): Block {
-    const v = this.value;
-    return { t: "metric", id: this.id, status: this.run.status, label: v?.label ?? this.n.label, text: v?.text, tone: v?.tone, share: v?.share };
-  }
-}
-
-/** The items a display of a call's result or stream keeps (sparrow.views.rendering.watched). */
-export class ShowState {
-  private head?: string[];
-  private list = true;
-  private items = new Map<string, ReturnType<typeof present>["blocks"]>();
-  private seq = 0;
+/** A planned view: the root page's, or that of a view drawn where its link stands or in a dialog. */
+export class Scope {
+  view?: ViewJson;
+  plan?: ViewNode;
+  state?: State;
+  calls!: Calls;
+  item?: Typed;
+  error?: string;
+  /** The id of the record that stands at the head of the page (record_head). */
+  headId?: string;
+  /** The element that fills the view, where it is alone in it. */
+  fills?: Node;
+  private start?: Record<string, unknown>;
 
   constructor(
-    private readonly calls: Calls,
-    private readonly f: Facet,
-    private readonly schema: Schema,
-    private readonly display: DisplayJson | undefined,
-    private readonly at: At,
-  ) {}
-
-  clear() {
-    this.items.clear();
+    readonly s: Session,
+    readonly facet: string,
+    /** The id of the element this view is drawn in; empty for the page. */
+    readonly at: string,
+    readonly input?: { type?: number; value: unknown },
+    start?: Record<string, unknown>,
+  ) {
+    this.start = start;
   }
 
-  /** A stream opened again: with no key, what it drew is drawn anew by its first item, so no item shows twice. */
-  reopened() {
-    if (!this.display?.key) this.items.clear();
+  get f(): Facet | undefined {
+    return this.calls?.model.facets[this.facet];
   }
 
-  /** What a result, or an item of a stream, adds. */
-  add(x: unknown) {
-    const { model } = this.calls;
-    const k: { key?: string; remove?: string } | undefined = this.display?.key ? keyed(model, this.schema, x, this.display) : {};
-    if (!k) return; // draws nothing
-    if (k.remove !== undefined) {
-      this.items.delete(k.remove);
-      return;
+  /** A view the hub served: whole, its state carried over from the one before, or changed by `patch`, its sets made in the state. */
+  take(calls: Calls, view: ViewJson, patch?: PatchJson[], item?: Typed) {
+    this.calls = calls;
+    if (item) this.item = item;
+    if (patch && this.view && this.state) {
+      const r = patchView(this.view, patch);
+      this.view = r.view;
+      for (const x of r.sets) if (this.state[x.name]) this.state = writeState(this.state, x.name, x.value);
+      return this.replan();
     }
-    if (this.display?.latest) this.items.clear();
-    const p = present(model, this.f, this.schema, x, this.display, this.at);
-    this.head = p.head;
-    this.list = !!p.list;
-    this.items.set(k.key !== undefined ? "k" + k.key : "#" + this.seq++, p.blocks);
+    this.view = view;
+    const f = this.f;
+    if (!f) return this.fail(`the hub has no facet ${this.facet}`);
+    const init = initialState(calls.model, f, view, this.typed(view));
+    if (init.state === undefined) return this.fail(`The view's state doesn't resolve: ${init.error}`);
+    let old = this.state;
+    if (!old && this.start) {
+      // The values a location or an editor kept, as the state's own where it declares them.
+      old = {};
+      for (const [name, v] of Object.entries(this.start)) if (init.state[name] && v !== undefined) old[name] = { ...init.state[name], value: v };
+      this.start = undefined;
+    }
+    this.state = carryState(calls.model, old, init.state);
+    this.replan();
   }
 
-  block(id: string, status: Status, c: Commands): Block {
-    const items: ShowItemV[] = [...this.items.values()].flat().map((b, i) => ({
-      ...(b.tree ? { tree: b.tree } : {}), ...(b.cells ? { cells: b.cells } : {}), each: b.each.map((n, j) => plain(n, `${id}.${i}.${j}`, c)),
-    }));
-    return { t: "show", id, status, ...(this.head ? { head: this.head } : {}), items, list: this.list };
+  /** A view given whole, with nothing to read from the hub: a form or a result in an editor of its own. */
+  fixed(calls: Calls, plan: ViewNode) {
+    this.calls = calls;
+    this.plan = plan;
+    this.state = plan.state;
+    this.headId = undefined;
+    this.fills = undefined;
+  }
+
+  private typed(view: ViewJson): (Typed & { type: number }) | undefined {
+    const i = this.input;
+    const t = i && (i.type !== undefined ? i.type : view.input);
+    const f = this.f;
+    return i && t !== undefined && f?.types[t] ? { type: t, schema: f.types[t].ref, value: i.value } : undefined;
+  }
+
+  private fail(text: string) {
+    this.error = text;
+    this.s.touch();
+  }
+
+  /** Plans the view again for the state it has now. */
+  replan() {
+    const { view, f } = this;
+    if (!view || !f) return;
+    try {
+      const input = this.input && (this.typed(view) ?? { value: this.input.value });
+      this.plan = planView(this.calls.model, f, view, input, this.state, this.item);
+      this.state = this.plan.state;
+      this.error = undefined;
+      const first = this.plan.body[0];
+      // A view with no title of its own whose first element is a record: the thing's view, headed by it.
+      this.headId = !this.at && view.title === undefined && first?.t === "record" ? `b/${first.slot ?? "n0"}` : undefined;
+      this.fills = this.plan.body.length === 1 ? this.plan.body[0] : undefined;
+    } catch (e) {
+      this.error = e instanceof Error ? e.message : String(e);
+    }
+    this.s.touch(true);
+  }
+
+  /** The state with one value written, and the view planned again for what reads it. */
+  set(name: string, value: unknown) {
+    if (!this.state?.[name]) return;
+    this.state = writeState(this.state, name, value);
+    this.replan();
+  }
+
+  /** The writes of an action or a form, in order, with `at` at hand; whether they were made. */
+  apply(writes: WriteJson[] | undefined, at?: At): boolean {
+    if (!writes?.length || !this.state) return true;
+    const r = applyWrites(this.calls.model, this.state, writes, at);
+    if (r.error !== undefined) {
+      this.s.env.host.fail(`The view can't keep what it was told: ${r.error}`);
+      return false;
+    }
+    this.state = r.state;
+    this.replan();
+    return true;
+  }
+
+  /** The values of the state that hold something, by name. */
+  values(): Record<string, unknown> {
+    return Object.fromEntries(Object.entries(this.state ?? {}).filter(([, v]) => v.value !== undefined).map(([k, v]) => [k, v.value]));
   }
 }
 
-class ShowB extends Base {
-  private run: Run;
-  private state: ShowState;
-  constructor(id: string, x: Ctx, private readonly n: ShowNode) {
-    super(id, x);
-    this.run = new Run(x.calls, n.f, this.changed);
-    this.state = new ShowState(x.calls, n.f, n.schema, n.display, n.at);
+/** One drawing of the page: the blocks of its nodes, the parts that stand for the nodes that make calls, and the commands it drew. */
+export class Render {
+  readonly seen = new Set<string>();
+  readonly fresh: Part[] = [];
+  constructor(readonly s: Session) {}
+
+  cmds(scope: Scope, nodes: Node[], prefix: string): Cmd[] {
+    return cmdsOf(nodes, prefix, this.s.cmds, scope);
   }
-  private take = (v: unknown) => {
-    if (!this.n.me?.outStream) this.state.clear();
-    this.state.add(v);
-  };
-  start() {
-    if (this.n.me) void this.run.go(this.n.me, this.n.input, this.take, false, () => this.state.reopened());
+
+  nodes(scope: Scope, nodes: Node[], prefix: string): Block[] {
+    return nodes.map((n, i) => this.node(scope, n, `${prefix}/${n.slot ?? "n" + i}`));
+  }
+
+  /** A node's block; one that can't be drawn is a note in its place, and the rest of the view stands (call_errors). */
+  node(scope: Scope, n: Node, id: string): Block {
+    try {
+      return this.draw(scope, n, id);
+    } catch (e) {
+      return { t: "note", id, text: `This can't be drawn: ${e instanceof Error ? e.message : String(e)}` };
+    }
+  }
+
+  /** The part of a node: the one drawn for the same slot where it is the same node, else a new one. */
+  private part<N extends Node>(scope: Scope, n: N, id: string, make: (memo: unknown) => Part<N>): Part<N> {
+    const s = this.s;
+    const sig = n.sig ?? JSON.stringify([n.t, (n as { me?: { id: number } }).me?.id, (n as { input?: unknown }).input, (n as { value?: unknown }).value]);
+    let p = s.parts.get(id) as (Part<N> & { sig?: string }) | undefined;
+    if (p && p.n.t === n.t && p.sig === sig && p.scope === scope) p.update(n);
     else {
-      this.take(this.n.value);
-      this.run.set(done);
+      if (p) s.retire(p);
+      p = make(s.ui.get(id)) as Part<N> & { sig?: string };
+      p.sig = sig;
+      s.parts.set(id, p);
+      this.fresh.push(p);
     }
+    this.seen.add(id);
+    return p;
   }
-  stop() {
-    this.run.stop();
-  }
-  reload() {
-    if (this.n.me && reloadable(this.n)) void this.run.go(this.n.me, this.n.input, this.take, true);
-  }
-  block(): Block {
-    return this.state.block(this.id, this.run.status, this.fresh());
+
+  private draw(scope: Scope, n: Node, id: string): Block {
+    const s = this.s;
+    switch (n.t) {
+      case "note": return { t: "note", id, text: n.text };
+      case "text": return { t: "text", id, role: n.role, md: markdown(n.text) };
+      case "notice": return { t: "notice", id, tone: n.tone, ...(n.title ? { title: n.title } : {}), md: markdown(n.text), actions: this.cmds(scope, n.actions, id + "#acts") };
+      case "section": {
+        const open = !n.collapsed || (s.ui.get(id) as { open?: boolean } | undefined)?.open === true;
+        return {
+          t: "section", id, ...(n.title ? { title: n.title } : {}), ...(n.summary ? { summary: n.summary } : {}), ...(n.icon ? { icon: codicon(n.icon) } : {}),
+          ...(n.emphasis ? { emphasis: n.emphasis } : {}), folds: n.collapsed, open, actions: this.cmds(scope, n.actions, id + "#acts"), body: open ? this.nodes(scope, n.body, id) : [],
+        };
+      }
+      case "tabs": {
+        const ids = n.tabs.map((t) => (t as { id?: string }).id);
+        const memo = (s.ui.get(id) as { at: number; mounted: number[] } | undefined) ?? { at: 0, mounted: [] };
+        let at = n.state ? ids.indexOf(n.state.value) : -1;
+        if (at < 0) at = Math.max(0, Math.min(memo.at, n.tabs.length - 1));
+        const mounted = new Set([...memo.mounted, at]);
+        s.ui.set(id, { at, mounted: [...mounted] });
+        s.tabs.set(id, { scope, n });
+        return {
+          t: "tabs", id, at,
+          tabs: n.tabs.map((t, i) => ({ title: t.title ?? `Tab ${i + 1}`, ...(t.icon ? { icon: codicon(t.icon) } : {}), ...(mounted.has(i) ? { body: this.nodes(scope, t.body, `${id}/${(t as Node).slot ?? i}`) } : {}) })),
+        };
+      }
+      case "stack": return { t: "stack", id, axis: n.axis, wrap: n.wrap, ...(n.align ? { align: n.align } : {}), ...(n.justify ? { justify: n.justify } : {}), density: n.density, body: this.nodes(scope, n.body, id) };
+      case "grid": return { t: "grid", id, ...(n.columns ? { columns: n.columns } : {}), tile: n.tile, density: n.density, body: this.nodes(scope, n.body, id) };
+      case "card": {
+        const open = n.open?.t === "link" ? cmdOf(n.open, id + "#open", s.cmds, scope) : undefined;
+        return {
+          t: "card", id, ...(n.title ? { title: n.title } : {}), ...(n.summary ? { summary: n.summary } : {}), ...(n.icon ? { icon: codicon(n.icon) } : {}),
+          ...(n.emphasis ? { emphasis: n.emphasis } : {}), ...(open ? { open } : {}), actions: this.cmds(scope, n.actions, id + "#acts"), body: this.nodes(scope, n.body, id),
+        };
+      }
+      case "split": return { t: "split", id, panes: n.panes.map((p, i) => { const pid = `${id}/${(p as Node).slot ?? i}`; return { id: pid, ...(p.title ? { title: p.title } : {}), ...(p.width ? { width: p.width } : {}), body: this.nodes(scope, p.body, pid) }; }) };
+      case "pane": return { t: "stack", id, axis: "vertical", wrap: false, density: "regular", body: this.nodes(scope, n.body, id) };
+      case "divider": return { t: "divider", id, ...(n.label ? { label: n.label } : {}) };
+      case "icon": return { t: "icon", id, icon: codicon(n.name), ...(n.tone ? { tone: n.tone } : {}), ...(n.label ? { label: n.label } : {}) };
+      case "media": return { t: "media", id, ...(n.url ? { url: n.url } : {}), kind: n.kind, alt: n.alt, size: n.size };
+      case "menu": case "action": return { t: "command", id, cmd: cmdOf(n, id, s.cmds, scope)! };
+      case "link":
+        if (n.present === "inline" && !n.url) return this.part(scope, n, id, () => new SubviewPart(id, n, scope)).block(this);
+        return { t: "command", id, cmd: cmdOf(n, id, s.cmds, scope)! };
+      case "form":
+        if (n.present !== "inline") return { t: "command", id, cmd: cmdOf(n, id, s.cmds, scope)! };
+        return this.part(scope, n, id, () => new FormPart(id, n, scope)).block(this);
+      case "input": return this.part(scope, n, id, () => new InputPart(id, n, scope)).block(this);
+      case "collection": return this.part(scope, n, id, (memo) => new CollectionPart(id, n, scope, memo as never)).block(this);
+      case "record": return this.part(scope, n, id, () => new RecordPart(id, n, scope)).block(this);
+      case "content": return this.part(scope, n, id, () => new ContentPart(id, n, scope)).block(this);
+      case "metric": return this.part(scope, n, id, () => new MetricPart(id, n, scope)).block(this);
+      case "show": return this.part(scope, n, id, () => new ShowPart(id, n, scope)).block(this);
+      case "embed": return this.part(scope, n, id, () => new EmbedPart(id, n, scope)).block(this);
+    }
+    return { t: "note", id, text: `This can't be drawn here: ${(n as Node).t}.` };
   }
 }
 
-/** A web asset of the facet in a frame, with the bridge its code asks the host through, or what the view draws where it doesn't run (sparrow.views.code.running). */
-class EmbedB extends Base {
-  private status: Status = { state: "loading" };
-  private src?: string;
-  private height?: number;
-  private link?: Bridge;
-  private kids: Binding[];
-  private gone = new AbortController();
+/** What a form's or an action's call gave: a stream to draw as it comes, or its result, with what to show of it. */
+type Called = { kind: "stream"; items: AsyncIterable<unknown> } | { kind: "done"; result: unknown; show?: unknown };
 
-  constructor(id: string, x: Ctx, private readonly n: EmbedNode) {
-    super(id, x);
-    this.height = n.height;
-    this.kids = n.fallback.map((c, i) => x.bind(c, `${id}.${i}`));
-  }
-  start() {
-    const { n, x } = this;
-    const f = x.calls.model.facets[x.env.facet];
-    const frame = x.embed.env.embeds?.frame;
-    if (!n.asset || !f || !frame) return this.settle();
-    frame(f, n.asset).then(
-      (src) => this.settle(src),
-      (e) => {
-        const p = problemV(x.calls.model, f, e);
-        x.env.host.fail(`${f.title}: can't run ${n.web}: ${p.detail || p.title}`, p.signIn ? x.env.hub : undefined);
-        this.settle();
-      },
-    );
-  }
-  private settle(src?: string) {
-    if (this.gone.signal.aborted) return;
-    this.src = src;
-    this.status = done;
-    if (!src) for (const k of this.kids) k.start();
-    this.changed();
-  }
-  stop() {
-    this.gone.abort();
-    this.link?.close();
-    for (const k of this.kids) k.stop();
-  }
-  reload() {
-    if (!this.src) for (const k of this.kids) k.reload();
-  }
-  block(): Block {
-    const { n, x } = this;
-    return {
-      t: "embed", id: this.id, status: this.status, title: n.web, ...(this.src ? { src: this.src } : {}), ...(this.height === undefined ? {} : { height: this.height }),
-      fill: x.embed.fill === n, fallback: this.src ? [] : this.kids.map((k) => k.block()),
-    };
-  }
-  /** A bridge for the frame as it is now, with its code's calls made as the person. */
-  private connect(): Bridge {
-    const { n, x, id } = this;
-    const { env } = x.embed;
-    this.link?.close();
-    return (this.link = bridge(
-      codeHost({
-        hub: x.env.hub, facet: x.env.facet, asset: n.web, view: env.view ?? "", input: n.input, item: n.item,
-        calls: () => x.calls, host: x.env.host, state: env.embeds!.state, theme: x.embed.theme, signal: this.gone.signal,
-        resize: (height) => {
-          this.height = height;
-          x.embed.post({ t: "resize", id, height });
-        },
-      }),
-      (msg) => x.embed.post({ t: "frame", id, msg }),
-    ));
-  }
-  handle(m: FromWebview) {
-    if (m.t !== "bridge" || !this.src) return;
-    // A frame that loads again asks `initialize` again: its bridge starts afresh.
-    if (!this.link || (m.msg as { method?: unknown }).method === "initialize") this.connect();
-    return this.link!.receive(m.msg);
-  }
-  theme(t: ThemeV) {
-    this.link?.event("theme", t);
-  }
-}
+/** What a person reads once a call of an effect succeeded. */
+const doneWords: Record<string, string> = { create: "Created", update: "Saved", delete: "Deleted", run: "Done", read: "Done" };
 
-class FormB extends Base {
-  private status: Status = { state: "loading" };
-  private initial: Record<string, unknown> = {};
-  private choices: Record<string, { title: string; value: unknown }[]> = {};
-  private outcome?: Outcome;
-  private result?: { show: ShowState; status: Status };
-  private busy = false;
-  private ac = new AbortController();
-
-  constructor(id: string, x: Ctx, private readonly n: FormNode) {
-    super(id, x);
-  }
-  async start() {
-    const { n } = this;
-    try {
-      this.initial = await startOf(this.x.calls, n, this.ac.signal);
-      for (const e of n.entries) if (e.options?.t === "collection") {
-        const c = await optionsOf(this.x.calls, e.options);
-        if (c) this.choices[e.name] = c;
-      }
-      this.status = done;
-    } catch (e) {
-      if (this.ac.signal.aborted) return;
-      this.status = { state: "error", error: problemV(this.x.calls.model, n.f, e) };
-    }
-    this.changed();
-  }
-  stop() {
-    this.ac.abort();
-  }
-  block(): Block {
-    const { n } = this;
-    const c = this.fresh();
-    const command = c.add(n);
-    const out: Outcome | undefined = this.result ? { kind: "result", block: this.result.show.block(this.id + ".out", this.result.status, c) } : this.outcome;
-    return { t: n.t, id: this.id, method: n.me.id, command, entries: entryFields(this.x.calls.model, n, this.initial, this.choices), status: this.status, ...(out ? { out } : {}) } as Block;
-  }
-  async handle(m: FromWebview) {
-    if (m.t === "submit") await this.submit(m.entered);
-    else if (m.t === "lookup") await answerLookup(this.x, this.id, this.x.calls.model, this.n.f, this.n.entries, m);
-  }
-  private async submit(entered: Record<string, unknown>) {
-    const { n } = this;
-    const { calls, env } = this.x;
-    if (this.busy) return;
-    const bad = checkForm(calls.model, n, entered);
-    if (bad.length) {
-      this.result = undefined;
-      this.outcome = { kind: "invalid", messages: bad.map((b) => [...b.at, b.msg].join(" ")) };
-      return this.changed();
-    }
-    if (n.confirm && !(await env.host.confirm(n.confirm, n.label))) return;
-    this.busy = true;
-    this.result = undefined;
-    this.outcome = { kind: "running" };
-    this.changed();
-    try {
-      const out = await execute(calls, n, entered, this.ac.signal);
-      this.outcome = undefined;
-      const show = () => new ShowState(calls, n.f, n.me.output, n.result, n.at);
-      switch (out.kind) {
-        case "stream": {
-          const s = (this.result = { show: show(), status: { state: "live" } as Status });
-          this.changed();
-          for await (const x of out.items) {
-            s.show.add(x);
-            this.changed();
-          }
-          s.status = { state: "ended" };
-          break;
-        }
-        case "then":
-          if (out.link.t === "link") await env.host.open(targetOf(env, out.link));
-          this.outcome = { kind: "done", text: out.link.t === "link" ? "Done." : out.link.text };
-          break;
-        case "done":
-          this.outcome = { kind: "done", text: "Done." };
-          break;
-        case "download":
-          if (out.data) await env.host.save({ name: out.name, data: out.data });
-          this.outcome = { kind: "done", text: out.data ? `Saved ${out.name}.` : "It gave no file." };
-          if (out.rest !== undefined) (this.result = { show: show(), status: done }).show.add(out.rest);
-          break;
-        case "result": {
-          const s = (this.result = { show: show(), status: done });
-          s.show.add(out.result);
-        }
-      }
-      env.changed();
-    } catch (e) {
-      if (!this.ac.signal.aborted) {
-        this.result = undefined;
-        this.outcome = { kind: "error", problem: problemV(calls.model, n.f, e) };
-      }
-    } finally {
-      this.busy = false;
-      this.changed();
-    }
-  }
+interface Over {
+  id: string;
+  kind: Overlay["kind"];
+  title: string;
+  icon?: string;
+  part: Part;
 }
 
 /** A view that is open: what its page is, and what to do with what the webview says. */
 export class Session {
-  private roots: Binding[] = [];
-  private registry = new Map<string, Binding>();
-  private dirty = new Set<Binding>();
+  readonly root: Scope;
+  /** The parts drawn, by the id of their block. */
+  readonly parts = new Map<string, Part>();
+  /** The commands drawn, by id. */
+  readonly cmds = new Map<string, Registered<Scope>>();
+  /** What the person did to blocks that hold no part, and what parts let go of kept, by id. */
+  readonly ui = new Map<string, unknown>();
+  /** The tabs drawn, by id, for a choice of one to write the state. */
+  readonly tabs = new Map<string, { scope: Scope; n: Extract<Node, { t: "tabs" }> }>();
+  private overlays: Over[] = [];
+  private seq = 0;
   private timer?: ReturnType<typeof setTimeout>;
   private ready = false;
-  private calls?: Calls;
-  private view?: ViewNode;
+  private readonly lifetime = new AbortController();
+  private drawn = false;
   private said?: string;
   private ended?: string;
   private failed?: ProblemV;
-  private pageCmds = new Commands("page!");
-  private kept = new Map<string, Record<string, unknown>>();
+  private found?: { calls: Calls; lookups: Lookups };
+  private scroll?: number;
+  private running = new Set<string>();
+  crumbs?: CrumbV[];
   /** How VS Code looks, as its webview last said. */
-  private theme: ThemeV = { kind: "dark", tokens: {} };
+  theme: ThemeV = { kind: "dark", tokens: {} };
   title: string;
 
   constructor(
-    private readonly env: SessionEnv,
+    readonly env: SessionEnv,
     private readonly out: (m: ToWebview) => void,
     title: string,
+    input?: { type?: number; value: unknown },
   ) {
     this.title = title;
+    const memo = env.memo;
+    for (const [k, v] of Object.entries(memo?.ui ?? {})) this.ui.set(k, v);
+    this.scroll = memo?.scroll;
+    this.root = new Scope(this, env.facet, "", input, { ...(memo?.state ?? {}), ...(env.state ?? {}) });
   }
 
-  private command(): CommandEnv {
-    const { hub, facet, host } = this.env;
+  /** A scope for a view drawn in an element of this one. */
+  scope(facet: string, at: string, input?: { type?: number; value: unknown }): Scope {
+    return new Scope(this, facet, at, input);
+  }
+
+  post(m: ToWebview) {
+    if (this.ready) this.out(m);
+  }
+
+  /** What the hub served for the view: a whole view, or a patch of it. */
+  update(got: Served, item?: Typed) {
+    this.said = got.said;
+    this.ended = this.failed = undefined;
+    this.root.take(got.calls, got.view, got.patch, item);
+  }
+
+  /** A view given whole: a form or a result in an editor of its own. */
+  fixed(calls: Calls, plan: ViewNode) {
+    this.root.fixed(calls, plan);
+    this.touch(true);
+  }
+
+  /** The view ended, or couldn't be had. */
+  end(text: string, failed?: ProblemV) {
+    this.ended = text;
+    this.failed = failed;
+    this.touch(true);
+  }
+
+  lookups(): Lookups {
+    const calls = this.root.calls;
+    if (this.found?.calls !== calls) this.found = { calls, lookups: new Lookups(calls, this.env.main && ((f) => this.env.main!(f))) };
+    return this.found.lookups;
+  }
+
+  /** A part let go: its calls stop, and what it keeps stays for one drawn in its place. */
+  retire(p: Part) {
+    const kept = p.keep?.();
+    if (kept !== undefined) this.ui.set(p.id, kept);
+    p.dispose();
+    if (this.parts.get(p.id) === p) this.parts.delete(p.id);
+  }
+
+  /** Something changed: the page is sent again once the changes that come together have. `now` where the plan changed. */
+  touch(_now = false) {
+    if (!this.ready) return;
+    this.timer ??= setTimeout(() => this.flush(), this.env.delay);
+  }
+
+  /** Reads again what may have changed. */
+  reload() {
+    for (const p of this.parts.values()) p.reload();
+  }
+
+  /** The title of the editor: the thing's where the view is a thing's, else the view's. */
+  private titleOf(head?: RecordPart): string {
+    const t = head?.rec?.heading.title;
+    if (t) return t;
+    if (this.root.view?.title !== undefined) return this.root.plan?.title ?? this.title;
+    return this.title;
+  }
+
+  /** Whether the view has commands of its own, for the editor's title. */
+  get hasActions(): boolean {
+    return !!this.root.plan?.actions.length;
+  }
+
+  get page(): Page {
+    const r = new Render(this);
+    this.cmds.clear();
+    this.tabs.clear();
+    const root = this.root;
+    const p = root.plan;
+    const f = root.f;
+    let body: Block[] = [];
+    let actions: Cmd[] = [];
+    if (root.error) body = [{ t: "note", id: "error", text: root.error }];
+    else if (p) {
+      body = r.nodes(root, p.body, "b");
+      actions = r.cmds(root, p.actions, "h");
+    }
+    const overlays: Overlay[] = this.overlays.map((o) => {
+      let block: Block;
+      try {
+        block = o.part.block(r);
+      } catch (e) {
+        block = { t: "note", id: o.id, text: `This can't be drawn: ${e instanceof Error ? e.message : String(e)}` };
+      }
+      return { id: o.id, kind: o.kind, title: o.part instanceof SubviewPart ? o.part.title : o.title, ...(o.icon ? { icon: o.icon } : {}), block };
+    });
+    for (const [id, part] of [...this.parts]) if (!r.seen.has(id)) this.retire(part);
+    for (const part of r.fresh) part.start();
+    const head = root.headId ? (this.parts.get(root.headId) as RecordPart | undefined) : undefined;
+    const title = this.titleOf(head);
+    if (title !== this.title) {
+      this.title = title;
+      this.env.retitle?.(title);
+    }
+    this.remember();
+    const marks = (cs: Cmd[]): Cmd[] => cs.map((c) => ({ ...c, ...(this.running.has(c.id) ? { running: true } : {}), ...(c.items ? { items: marks(c.items) } : {}) }));
     return {
-      hub, facet, host, calls: this.calls!,
+      title, ...(p?.icon ? { icon: codicon(p.icon) } : f?.icon ? { icon: codicon(f.icon) } : {}),
+      ...(p?.summary ? { summary: p.summary } : {}),
+      ...(head?.rec ? { heading: headingV(head.rec.heading) } : {}),
+      ...(head && f ? { subtitle: f.title } : f?.version ? { subtitle: `${f.title} v${f.version}` } : {}),
+      ...(this.said ? { said: this.said } : {}), ...(this.crumbs?.length ? { crumbs: this.crumbs } : {}),
+      actions: marks(actions), body, ...(p?.width ? { width: p.width } : {}), fill: !!p?.fill, overlays,
+      ...(this.ended ? { ended: this.ended } : {}), ...(this.failed ? { failed: this.failed } : {}),
+      ...(!p && !root.error && !this.ended ? { loading: true } : {}),
+    };
+  }
+
+  private remember() {
+    if (!this.env.remember || !this.root.state) return;
+    const ui: Record<string, unknown> = Object.fromEntries(this.ui);
+    for (const [id, p] of this.parts) {
+      const k = p.keep?.();
+      if (k !== undefined) ui[id] = k;
+    }
+    this.env.remember({ state: this.root.values(), ui, ...(this.scroll === undefined ? {} : { scroll: this.scroll }) });
+  }
+
+  /** Sends the page as it is now. */
+  flush() {
+    clearTimeout(this.timer);
+    this.timer = undefined;
+    if (!this.ready) return;
+    const page = this.page;
+    const first = !this.drawn;
+    this.drawn = true;
+    this.out({ t: "page", page, ...(first && this.scroll !== undefined ? { scroll: this.scroll } : {}) });
+  }
+
+  // -- Commands.
+
+  /** Opens an overlay over the view. */
+  private overlay(kind: Over["kind"], title: string, make: (id: string) => Part, icon?: string): string {
+    const id = `~${++this.seq}`;
+    const part = make(id);
+    this.overlays.push({ id, kind, title, part, ...(icon ? { icon } : {}) });
+    part.start();
+    this.touch(true);
+    return id;
+  }
+
+  /** Closes an overlay, and those over it. */
+  close(id: string) {
+    const at = this.overlays.findIndex((o) => o.id === id);
+    if (at < 0) return;
+    for (const o of this.overlays.splice(at)) {
+      o.part.dispose();
+      for (const [k, p] of [...this.parts]) if (k.startsWith(o.id + "/")) this.retire(p);
+    }
+    this.touch(true);
+  }
+
+  /** Follows a link: to a web address, to a view over this one, or to an editor of its own. */
+  follow(l: LinkNode, scope: Scope, o: { title?: string } = {}): Promise<void> | void {
+    const { host, hub } = this.env;
+    if (l.url) return host.external(l.url);
+    if (l.present === "dialog") {
+      this.overlay(l.present, o.title ?? l.label, (id) => new SubviewPart(id, l, scope), l.icon && codicon(l.icon));
+      return;
+    }
+    const to: OpenTarget = {
+      hub, facet: l.facet ?? scope.facet, view: l.view, ...(l.present === "sheet" ? { opens: "split" as const } : {}),
+      ...(l.input ? { input: l.input.type === undefined ? { value: l.input.value } : { type: l.input.type, value: l.input.value } } : {}),
+      ...(o.title ? { title: o.title } : {}),
+    };
+    return host.open(to);
+  }
+
+  /** Makes the call of an action or a form with what was entered: once for each thing chosen where it is a bulk command. */
+  async call(n: FormNode, entered: Record<string, unknown>, signal: AbortSignal): Promise<Called> {
+    const { calls } = this.root;
+    const model = calls.model;
+    const me = n.me!;
+    let out: unknown;
+    for (const x of (n as FormNode & { each?: FormNode[] }).each ?? [n]) {
+      out = await calls.call(x.me!, formInput(model, x, entered), signal);
+      if (me.outStream && (n as { each?: unknown }).each) for await (const y of out as AsyncIterable<unknown>) void y;
+    }
+    if (me.outStream && !(n as { each?: unknown }).each) return { kind: "stream", items: out as AsyncIterable<unknown> };
+    if (me.download) {
+      const d = out as Download;
+      if (d.bytes) await this.env.host.save({ name: fileName(me, d.type), data: d.bytes });
+      return { kind: "done", result: d.rest, ...(d.rest !== undefined ? { show: d.rest } : {}) };
+    }
+    const shows = !!n.result && !n.then && kind(shape(model, me.output)) !== "unit";
+    return { kind: "done", result: out, ...(shows ? { show: out } : {}) };
+  }
+
+  doneText(n: FormNode): string {
+    return doneWords[n.me?.effect ?? "run"] ?? "Done";
+  }
+
+  /** What follows a call that succeeded (rendering.calls): its writes, the view it opens, a way to undo it, and the calls of the views made again. */
+  succeeded(n: FormNode, scope: Scope, result: unknown, o: { say?: boolean; close?: string } = {}) {
+    const { host } = this.env;
+    if (o.close) this.close(o.close);
+    const at = { ...n.at, item: n.me ? { schema: n.me.output, value: result } : n.at.item };
+    if (!scope.apply(n.write, at)) return;
+    const then = n.then ? thenLink(scope.calls.model, n, result) : undefined;
+    if (then?.t === "link") void this.follow(then, scope);
+    else if (then) host.warn(then.text);
+    const undos = ((n as FormNode & { each?: FormNode[] }).each ?? [n]).map((x) => x.undo).filter((u) => !!u);
+    const text = `${n.label}: ${this.doneText(n).toLowerCase()}.`;
+    if (undos.length)
+      host.done(text, async () => {
+        for (const u of undos) await scope.calls.call(u.me, u.input, new AbortController().signal);
+        this.reload();
+        this.env.changed?.();
+      });
+    else if (o.say !== false && !then) host.done(text);
+    this.reload();
+    this.env.changed?.();
+  }
+
+  /** A command outside a form owns its call until its result dialog or its editor closes. */
+  private async invoke(n: FormNode, entered: Record<string, unknown>, scope: Scope) {
+    const ac = new AbortController();
+    const signal = AbortSignal.any([this.lifetime.signal, ac.signal]);
+    const got = await this.call(n, entered, signal);
+    signal.throwIfAborted();
+    if (got.kind === "stream") this.overlay("dialog", n.label, (id) => new StreamPart(id, n, scope, got.items, ac));
+    else if (got.show !== undefined) this.overlay("dialog", n.label, (id) => new ResultPart(id, n, scope, { value: got.show }));
+    return got;
+  }
+
+  /** Presses an action: asks its question, makes its call and what follows it. */
+  private async act(id: string, n: FormNode, scope: Scope) {
+    const { host, hub } = this.env;
+    if (!n.enabled || this.running.has(id)) return;
+    if (n.confirm && !(await host.confirm(n.confirm, n.label, n.emphasis === "danger"))) return;
+    if (!n.me) return void scope.apply(n.write, n.at); // a button that only switches what's shown makes no call
+    this.running.add(id);
+    this.touch();
+    try {
+      const got = await this.invoke(n, {}, scope);
+      const result = got.kind === "done" ? got.result : undefined;
+      this.succeeded(n, scope, result, { say: got.kind === "done" && got.show === undefined });
+    } catch (e) {
+      if (this.lifetime.signal.aborted) return;
+      const p = problemV(scope.calls.model, n.f, e);
+      host.fail(`${n.label} failed: ${p.detail || p.title}`, p.signIn ? hub : undefined);
+    } finally {
+      this.running.delete(id);
+      this.touch();
+    }
+  }
+
+  /**
+   * Presents a form (hub_native_dialogs): one that asks a single simple value, in a dialog of its view, with VS Code's
+   * input box or quick pick; any other over the view, as a dialog, a sheet or a page as the view says.
+   */
+  private async present(n: FormNode, scope: Scope) {
+    if (!n.enabled) return;
+    const kindOf = n.present === "sheet" ? "sheet" : n.present === "page" ? "page" : "dialog";
+    if (kindOf === "dialog" && !n.steps) {
+      const asked = await askNative(this.commandEnv(scope), n, 1);
+      if (asked === "dismissed") return;
+      if (asked) {
+        const bad = checkForm(scope.calls.model, n, asked);
+        if (!bad.length) return this.submitNow(n, scope, asked);
+        this.overlay(kindOf, n.label, (id) => new FormPart(id, n, scope, { presented: true, entered: asked, out: { kind: "invalid", messages: bad.map((b) => [...b.at, b.msg].join(" ")) } }), n.icon && codicon(n.icon));
+        return;
+      }
+    }
+    this.overlay(kindOf, n.label, (id) => new FormPart(id, n, scope, { presented: true }), n.icon && codicon(n.icon));
+  }
+
+  /** Makes a form's call with what a native dialog asked. */
+  private async submitNow(n: FormNode, scope: Scope, entered: Record<string, unknown>) {
+    const { host, hub } = this.env;
+    if (n.confirm && !(await host.confirm(n.confirm, n.label, n.emphasis === "danger"))) return;
+    try {
+      const got = await this.invoke(n, entered, scope);
+      this.succeeded(n, scope, got.kind === "done" ? got.result : undefined, { say: got.kind === "done" && got.show === undefined });
+    } catch (e) {
+      if (this.lifetime.signal.aborted) return;
+      const p = problemV(scope.calls.model, n.f, e);
+      host.fail(`${n.label} failed: ${p.detail || p.title}`, p.signIn ? hub : undefined);
+    }
+  }
+
+  /** What a command of the tree or the palette runs with, for this view's facet. */
+  commandEnv(scope: Scope = this.root) {
+    return {
+      hub: this.env.hub, facet: scope.facet, calls: scope.calls, host: this.env.host,
       changed: () => {
         this.reload();
         this.env.changed?.();
@@ -639,149 +628,84 @@ export class Session {
     };
   }
 
-  /** Draws a view; what an earlier one drew is let go. */
-  show(calls: Calls, view: ViewNode, said?: string) {
-    this.release();
-    this.calls = calls;
-    this.view = view;
-    this.said = said;
-    this.ended = this.failed = undefined;
-    this.title = view.title;
-    this.env.retitle?.(view.title);
-    const env = this.command();
-    const ctx: Ctx = {
-      calls, env, kept: this.kept, lookups: new Lookups(calls, env.main && ((f) => env.main!(f))),
-      changed: (b) => this.touch(b),
-      embed: { env: this.env, theme: () => this.theme, post: (m) => this.out(m), fill: view.body.length === 1 ? view.body[0] : undefined },
-      bind: (n, id) => {
-        const b = this.make(ctx, n, id);
-        this.registry.set(id, b);
-        return b;
-      },
-    };
-    this.roots = view.body.map((n, i) => ctx.bind(n, String(i)));
-    this.retitle();
-    for (const b of this.roots) b.start();
-    this.send();
+  /** Presses a command the page drew. */
+  async run(id: string): Promise<void> {
+    const r = this.cmds.get(id);
+    if (!r) return;
+    const { node: n, scope } = r;
+    if (n.t === "link") return this.follow(n, scope);
+    if (n.t === "action") return this.act(id, n, scope);
+    if (n.t === "form") return this.present(n, scope);
   }
 
-  private make(x: Ctx, n: Node, id: string): Binding {
-    switch (n.t) {
-      case "section": return new Section(id, x, n);
-      case "tabs": return new Tabs(id, x, n);
-      case "collection": return new Collection(id, x, n);
-      case "record": return new RecordB(id, x, n);
-      case "content": return new ContentB(id, x, n);
-      case "metric": return new MetricB(id, x, n);
-      case "show": return new ShowB(id, x, n);
-      case "form": case "action": return new FormB(id, x, n);
-      case "embed": return new EmbedB(id, x, n);
-      default: return new Plain(id, x, n);
-    }
-  }
-
-  /** The view ended, or couldn't be had. */
-  end(text: string, failed?: ProblemV) {
-    this.ended = text;
-    this.failed = failed;
-    this.send();
-  }
-
-  private release() {
-    for (const b of this.roots) b.stop();
-    this.roots = [];
-    this.registry.clear();
-    this.dirty.clear();
-  }
-
-  /** The title of a thing's view, one that opens on a record and has no title of its own: the thing's, else the view's name in words. */
-  private get thing(): string | undefined {
-    const f = this.calls?.model.facets[this.env.facet];
-    const r = this.roots[0];
-    if (!f || this.view?.title !== f.title || !(r instanceof RecordB)) return undefined;
-    return r.heading ?? (this.env.view ? words(this.env.view) : undefined);
-  }
-
-  /** Takes the title the view has now; whether it changed. */
-  private retitle(): boolean {
-    const t = this.thing ?? this.view?.title;
-    if (t === undefined || t === this.title) return false;
-    this.title = t;
-    this.env.retitle?.(t);
-    return true;
-  }
-
-  /** Whether the view has commands of its own, for the editor's title. */
-  get hasActions(): boolean {
-    return !!this.view?.actions.length;
-  }
-
-  /** Reads again what may have changed. */
-  reload() {
-    for (const b of this.roots) b.reload();
-  }
-
-  get page(): Page {
-    const v = this.view;
-    this.pageCmds = new Commands("page!");
-    const f = this.calls?.model.facets[this.env.facet];
-    return {
-      title: this.title, ...(v?.summary ? { summary: v.summary } : {}),
-      ...(this.thing && f ? { subtitle: [f.title, f.version && "v" + f.version].filter(Boolean).join(" ") } : f?.version ? { version: f.version } : {}),
-      ...(this.said ? { said: this.said } : {}),
-      actions: this.pageCmds.all(v?.actions ?? []),
-      body: v ? this.roots.map(blockOf) : [{ t: "note", id: "opening", text: "Opening…" }],
-      ...(this.ended ? { ended: this.ended } : {}), ...(this.failed ? { failed: this.failed } : {}),
-    };
-  }
-
-  private send() {
-    if (this.ready) this.out({ t: "page", page: this.page });
-  }
-
-  private touch(b: Binding) {
-    if (!this.ready) return;
-    this.dirty.add(b);
-    this.timer ??= setTimeout(() => this.flush(), this.env.delay);
-  }
-
-  /** Sends the blocks that changed. */
-  flush() {
-    clearTimeout(this.timer);
-    this.timer = undefined;
-    if (this.retitle()) {
-      this.dirty.clear();
-      return this.send(); // the page's heading changed, so the page goes again
-    }
-    for (const b of this.dirty) if (this.registry.get(b.id) === b) this.out({ t: "block", block: blockOf(b) });
-    this.dirty.clear();
+  /** The commands of the page's head, for the editor's title bar and the palette. */
+  get headCommands(): { id: string; label: string; node: Node }[] {
+    return [...this.cmds].filter(([id]) => id.startsWith("h/")).map(([id, r]) => ({ id, label: (r.node as { label?: string }).label ?? id, node: r.node }));
   }
 
   /** What the webview said. */
   async receive(m: FromWebview): Promise<void> {
-    if (m.t === "ready") {
-      this.ready = true;
-      this.retitle();
-      return this.send();
+    switch (m.t) {
+      case "ready":
+        this.ready = true;
+        this.drawn = false;
+        return this.flush();
+      case "run": return this.run(m.id);
+      case "external": return this.env.host.external(m.url);
+      case "copy": return this.env.host.copy?.(m.text);
+      case "goto": return this.env.host.open({ hub: this.env.hub, facet: m.facet, view: m.view, ...(m.input ? { input: m.input } : {}) });
+      case "close": return this.close(m.id);
+      case "scroll":
+        this.scroll = m.top;
+        return this.remember();
+      case "theme":
+        this.theme = m.theme;
+        for (const p of this.parts.values()) p.theme?.(m.theme);
+        return;
+      case "fold":
+        this.ui.set(m.id, { open: m.open });
+        return this.touch();
+      case "tab": {
+        const t = this.tabs.get(m.id);
+        const memo = (this.ui.get(m.id) as { at: number; mounted: number[] } | undefined) ?? { at: 0, mounted: [] };
+        this.ui.set(m.id, { at: m.at, mounted: [...new Set([...memo.mounted, m.at])] });
+        const tid = t && (t.n.tabs[m.at] as { id?: string } | undefined)?.id;
+        if (t?.n.state && tid !== undefined) return t.scope.set(t.n.state.name, tid);
+        return this.touch();
+      }
     }
-    if (m.t === "run") {
-      const [at] = m.id.split("!");
-      const node = (at === "page" ? this.pageCmds : this.registry.get(at)?.cmds)?.nodes.get(m.id);
-      if (node && this.calls) await runCommand(this.command(), node);
-      return;
+    if ("id" in m) {
+      const p = this.overlays.find((o) => o.id === m.id)?.part ?? this.parts.get(m.id);
+      await p?.handle?.(m);
     }
-    if (m.t === "external") return this.env.host.external(m.url);
-    if (m.t === "goto") return this.env.host.open({ hub: this.env.hub, facet: m.facet, view: m.view, ...(m.input ? { input: m.input } : {}) });
-    if (m.t === "theme") {
-      this.theme = m.theme;
-      for (const b of this.registry.values()) b.theme?.(m.theme);
-      return;
-    }
-    if ("id" in m) await this.registry.get(m.id)?.handle?.(m);
   }
 
   dispose() {
+    this.ready = false;
+    this.lifetime.abort();
     clearTimeout(this.timer);
-    this.release();
+    for (const o of this.overlays) o.part.dispose();
+    for (const p of [...this.parts.values()]) this.retire(p);
+  }
+}
+
+/** The items of a stream an action's call answers, drawn in a dialog as they come. */
+class StreamPart extends ResultPart {
+  dispose() { this.ac.abort(); }
+  constructor(id: string, n: FormNode, scope: Scope, items: AsyncIterable<unknown>, private readonly ac: AbortController) {
+    super(id, n, scope);
+    this.status = { state: "live" };
+    void (async () => {
+      try {
+        for await (const x of items) {
+          this.state.add(x);
+          this.scope.s.touch();
+        }
+        this.status = { state: "done" };
+      } catch (e) {
+        this.status = { state: "error", error: problemV(this.model, n.f, e) };
+      }
+      this.scope.s.touch();
+    })();
   }
 }

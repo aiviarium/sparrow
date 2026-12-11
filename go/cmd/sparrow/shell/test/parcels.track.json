@@ -1,14 +1,19 @@
 {
   "body": [
     {
-      "text": "Look a parcel up by its id, or follow it as it moves."
+      "text": {
+        "id": "intro",
+        "text": "Look a parcel up by its id, or follow it as it moves."
+      }
     },
     {
       "form": {
         "call": {
           "method": 0
         },
+        "id": "find",
         "label": "Find",
+        "present": "inline",
         "result": {
           "fields": [
             [
@@ -32,7 +37,9 @@
         "call": {
           "method": 2
         },
+        "id": "follow",
         "label": "Follow",
+        "present": "inline",
         "result": {
           "latest": true
         }

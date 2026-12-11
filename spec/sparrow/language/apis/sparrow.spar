@@ -241,8 +241,18 @@ sparrow: feature {
     }
 
     authored_views: rule(system.checker) {
-      must {{ write a facet's `view(name, value)` statements of `std/sparrow` into its `sparrow.views` annotation, a map from each name to its value, checked as a `View` of `sparrow.views` in which a method is written as its call, a type as itself and a path as the members it follows, each written as the id or tag the facet gives it, and its `views_from(name)` statement as the annotation's text, the name of the facet of the same node that [provides its views](#sparrow.views.serving.views_provider) }}
+      must {{ write a facet's `view(name, value)` statements of `std/sparrow` into its `sparrow.views` annotation, a map from each name to its value, checked as a `View` of `sparrow.views` in which a method is written as its call, a type as itself, a built-in type by its name, and a path as the members it follows, each written as the id or tag the facet gives it, an enum's value and a union's variant as its name, a `state` source's path from the state's type, and its `views_from(name)` statement as the annotation's text, the name of the facet of the same node that [provides its views](#sparrow.views.serving.views_provider) }}
       example {{ `views_from("views")` in the facet `acme.docs` makes `acme.docs.views` its provider }}
+    }
+
+    view_checks: rule(system.checker) {
+      must {{ report, in a view, two elements with one `id`, an `id` that isn't an [element id](#sparrow.views.model.element_id), two values of its state with one name or a name that breaks its grammar, a `state` source, a write, a `select`, a tabs' or an entry's `state` or an `input` that names a state the view doesn't declare, and a value written into a state that isn't of its type ([writing state](#sparrow.views.state.writing)) }}
+      example {{ `select = {state = "picked"}` on a collection of notes whose key is a `NoteId`, in a view that declares `{name = "picked", type = NoteId}`, is checked; with `type = Int` it's reported }}
+    }
+
+    authored_navigation: rule(system.checker) {
+      must {{ write a facet's `nav(id, value)` statements of `std/sparrow` into its `sparrow.navigation` annotation, a `Navigation` whose nodes are the values in the order written, each with its `id`, checked as a `NavNode` of `sparrow.views` as a view is, and report two nodes of one id, an id that breaks the grammar of node ids, a node with both `in` and `for`, an `in` without a `facet` that names no node of the facet, a `for` without a `facet` that names no [thing view name](#sparrow.views.derived.thing_view_name) of a thing of the facet, and a kind that doesn't match its `collection`. Check the `files` of a collection node against the type of each entry, as for the collection's `open` }}
+      example {{ `nav("notes", {kind = collection, collection = {call = {method = list_notes}}})` is a node of the facet's notes, whose things the nodes `for = {kind = "note"}` stand under }}
     }
 
     watch_keys: rule(system.checker) {

@@ -27,6 +27,8 @@ sparrow: package(version = "2.0.0-draft", sealed = true) {
     "./hub_admin/contract.spar",
     "./directory/",
     "./directory/contract.spar",
+    "./files/",
+    "./files/contract.spar",
     "./hub_facets/",
     "./hub_facets/contract.spar",
     "./sign_in/",
@@ -52,13 +54,17 @@ sparrow: package(version = "2.0.0-draft", sealed = true) {
   @icon("users")
   directory: feature(directory.lookups) {}
 
+  @display("Files")
+  @icon("folder-tree")
+  files: feature(files.mounted) {}
+
   @display("Hub Facets")
   @icon("radio")
   hub_facets: feature(hub_facets.open_to_sessions) {}
 
   @display("Views")
   @icon("layout-grid")
-  views: feature(views.drawn_from_descriptions, views.live_views) {}
+  views: feature(views.drawn_from_descriptions, views.live_views, views.one_format, views.navigable) {}
 
   @display("Bridges")
   @icon("plug")
@@ -127,7 +133,8 @@ sparrow: package(version = "2.0.0-draft", sealed = true) {
   |
   | Version 2.0.0-draft of the Sparrow spec: the core protocol with the Sparrow Web Profile,
   | its [assets](#assets), and the Sparrow Hub Profile with its [hub facets](#hub_facets), the companion documents
-  | [Sparrow Hub Administration](#hub_admin) and [Sparrow Directory](#directory), the
+  | [Sparrow Hub Administration](#hub_admin), [Sparrow Directory](#directory) and
+  | [Sparrow Files](#files), the
   | [views](#views) renderers draw and the [bridges](#bridges) to other protocols, Sparrow's
   | [embedded sign-in](#sign_in), the [language](#language) that services and specs are
   | written in, [Heron](#heron), the layer on the language that specs are made with, and the

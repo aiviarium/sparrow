@@ -1,0 +1,81 @@
+{
+  "body": [
+    {
+      "record": {
+        "actions": [
+          {
+            "action": {
+              "call": {
+                "method": 3,
+                "set": [
+                  {
+                    "from": {
+                      "input": []
+                    },
+                    "to": [
+                      0
+                    ]
+                  }
+                ]
+              },
+              "id": "cancel-build"
+            }
+          },
+          {
+            "action": {
+              "call": {
+                "method": 4,
+                "set": [
+                  {
+                    "from": {
+                      "input": []
+                    },
+                    "to": [
+                      0
+                    ]
+                  }
+                ]
+              },
+              "id": "delete-build",
+              "menu": true,
+              "then": {}
+            }
+          },
+          {
+            "action": {
+              "call": {
+                "method": 5,
+                "set": [
+                  {
+                    "from": {
+                      "input": []
+                    },
+                    "to": [
+                      0
+                    ]
+                  }
+                ]
+              },
+              "id": "build-log"
+            }
+          }
+        ],
+        "call": {
+          "method": 1,
+          "set": [
+            {
+              "from": {
+                "input": []
+              },
+              "to": [
+                0
+              ]
+            }
+          ]
+        },
+        "id": "get-build"
+      }
+    }
+  ],
+  "input": 65
+}

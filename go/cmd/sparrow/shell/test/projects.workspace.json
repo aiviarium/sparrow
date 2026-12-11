@@ -1,0 +1,71 @@
+{
+  "body": [
+    {
+      "text": {
+        "role": "heading",
+        "text": "Shared files"
+      }
+    },
+    {
+      "text": {
+        "role": "subheading",
+        "text": "Templates and assets every project starts from."
+      }
+    },
+    {
+      "input": {
+        "control": "slider",
+        "id": "zoom",
+        "label": "Thumbnail size",
+        "max": {
+          "int": 4
+        },
+        "min": {
+          "int": 1
+        },
+        "state": "zoom",
+        "step": {
+          "int": 1
+        }
+      }
+    },
+    {
+      "media": {
+        "alt": "The shared workspace",
+        "id": "banner",
+        "size": "banner",
+        "url": {
+          "value": {
+            "text": "https://example.com/workspace.png"
+          }
+        },
+        "when": {
+          "compare": {
+            "op": "greater",
+            "source": {
+              "state": {
+                "name": "zoom"
+              }
+            },
+            "value": {
+              "int": 2
+            }
+          }
+        }
+      }
+    }
+  ],
+  "icon": "folder-tree",
+  "state": [
+    {
+      "initial": {
+        "value": {
+          "int": 2
+        }
+      },
+      "name": "zoom",
+      "type": 2
+    }
+  ],
+  "title": "Workspace"
+}

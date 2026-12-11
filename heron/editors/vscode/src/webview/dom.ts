@@ -1,7 +1,7 @@
 // What the webview draws values with: plain DOM, built from text nodes and
 // elements, never from HTML a view or a hub gave (sparrow.heron.tools.vscode.hub_webview_csp).
 import { markdown, safeUrl, when, type MdBlock, type MdInline, type Tone, type Tree } from "../../../../../go/cmd/sparrow/shell/view.js";
-import type { BadgeV, BodyV, ProblemV } from "../hub/protocol";
+import type { BadgeV, BodyV, Cmd, FromWebview, ProblemV } from "../hub/protocol";
 
 export type Kid = Node | string | false | null | undefined;
 
@@ -20,6 +20,151 @@ export const icon = (name: string): HTMLElement => {
 };
 
 export const spinner = () => icon("loading codicon-modifier-spin");
+
+/** What the page says to the host; set by the script. */
+export const say: { send(m: FromWebview): void } = { send: () => undefined };
+
+/** An element with attributes, for what `h` can't say. */
+export function attrs<E extends HTMLElement>(e: E, a: Record<string, string | number | boolean | undefined>): E {
+  for (const [k, v] of Object.entries(a)) if (v !== undefined && v !== false) e.setAttribute(k, v === true ? "" : String(v));
+  return e;
+}
+
+/** A button of the page's own, not a view's command. */
+export function plainButton(label: string, ico: string | undefined, on: (ev: MouseEvent) => void, cls = "btn secondary", tip?: string): HTMLButtonElement {
+  const b = h("button", cls, ico && icon(ico), label && h("span", "label", label)) as HTMLButtonElement;
+  b.type = "button";
+  if (!label && tip) attrs(b, { "aria-label": tip, title: tip });
+  else if (tip) b.title = tip;
+  b.addEventListener("click", (ev) => {
+    ev.stopPropagation();
+    on(ev);
+  });
+  return b;
+}
+
+/** A command as a button by its emphasis: a menu opens its items, a link that leaves the editor says so. `compact` draws an icon with the label as its tooltip. */
+export function button(c: Cmd, compact = false): HTMLButtonElement {
+  const small = compact && !!c.icon;
+  const b = h(
+    "button", `btn ${c.emphasis}${small ? " icon-only" : ""}${c.running ? " running" : ""}`,
+    c.running ? spinner() : c.icon && icon(c.icon), !small && h("span", "label", c.label),
+    c.kind === "menu" && !small && icon("chevron-down"), c.url && !small && icon("link-external"),
+  ) as HTMLButtonElement;
+  b.type = "button";
+  b.dataset.f = c.id;
+  b.disabled = !!c.disabled || !!c.running;
+  if (small) attrs(b, { "aria-label": c.label, title: c.label });
+  else if (c.url) b.title = c.url;
+  if (c.kind === "menu") {
+    attrs(b, { "aria-haspopup": "menu", "aria-expanded": "false" });
+    b.addEventListener("click", (ev) => (ev.stopPropagation(), menu(b, c.items ?? [])));
+  } else b.addEventListener("click", (ev) => (ev.stopPropagation(), say.send({ t: "run", id: c.id })));
+  return b;
+}
+
+/** The commands of a place in a row: those of a menu of more in one behind `…`, the others as buttons. */
+export function commandBar(cmds: Cmd[], compact = false, cls = "acts"): HTMLElement | undefined {
+  if (!cmds.length) return undefined;
+  const more = cmds.filter((c) => c.menu);
+  const shown = cmds.filter((c) => !c.menu);
+  const bar = h("div", cls, ...shown.map((c) => button(c, compact)));
+  attrs(bar, { role: "toolbar" });
+  if (more.length) bar.append(button({ id: "", kind: "menu", label: "More Actions…", icon: "ellipsis", emphasis: "quiet", items: more }, true));
+  return bar;
+}
+
+let openMenu: { el: HTMLElement; from: HTMLElement; close(): void } | undefined;
+
+/** A menu of commands under the button that opened it, moved through with the arrow keys and closed with Escape. */
+export function menu(from: HTMLElement, items: Cmd[] | { label: string; icon?: string; on(): void; current?: boolean; danger?: boolean; disabled?: boolean }[]): void {
+  const again = openMenu?.from === from;
+  openMenu?.close();
+  if (again) return;
+  const list = h("div", "menu");
+  attrs(list, { role: "menu" });
+  const entries = items.map((x) => {
+    const c = "kind" in x ? x : undefined;
+    const label = x.label;
+    const run = c ? () => say.send({ t: "run", id: c.id }) : (x as { on(): void }).on;
+    const danger = c ? c.emphasis === "danger" : (x as { danger?: boolean }).danger;
+    const disabled = c ? c.disabled || c.running : (x as { disabled?: boolean }).disabled;
+    const current = !c && (x as { current?: boolean }).current;
+    const b = h("button", `item${danger ? " danger" : ""}${current ? " current" : ""}`, icon(x.icon ?? (current ? "check" : "blank")), h("span", "", label), c?.url && icon("link-external")) as HTMLButtonElement;
+    b.type = "button";
+    b.disabled = !!disabled;
+    attrs(b, { role: "menuitem", tabindex: -1 });
+    b.addEventListener("click", (ev) => {
+      ev.stopPropagation();
+      close();
+      if (c?.kind === "menu") return menu(from, c.items ?? []);
+      run();
+    });
+    return b;
+  });
+  list.append(...entries);
+  (from.closest("dialog") ?? document.body).append(list);
+  const r = from.getBoundingClientRect();
+  const w = Math.max(list.offsetWidth, 180);
+  list.style.minWidth = `${Math.max(r.width, 180)}px`;
+  list.style.left = `${Math.max(4, Math.min(r.left, window.innerWidth - w - 4))}px`;
+  const below = r.bottom + list.offsetHeight + 4 < window.innerHeight;
+  list.style.top = `${below ? r.bottom + 2 : Math.max(4, r.top - list.offsetHeight - 2)}px`;
+  from.setAttribute("aria-expanded", "true");
+  const live = entries.filter((b) => !b.disabled);
+  live[0]?.focus();
+  const keys = (ev: KeyboardEvent) => {
+    const at = live.indexOf(document.activeElement as HTMLButtonElement);
+    const to = { ArrowDown: at + 1, ArrowUp: at - 1, Home: 0, End: live.length - 1 }[ev.key];
+    if (to !== undefined) {
+      ev.preventDefault();
+      live[(to + live.length) % live.length]?.focus();
+    } else if (ev.key === "Escape" || ev.key === "Tab") {
+      ev.preventDefault();
+      ev.stopPropagation();
+      close();
+      from.focus();
+    }
+  };
+  const away = (ev: Event) => {
+    if (!list.contains(ev.target as Node)) close();
+  };
+  list.addEventListener("keydown", keys);
+  setTimeout(() => document.addEventListener("mousedown", away, true));
+  window.addEventListener("blur", close);
+  function close() {
+    list.remove();
+    from.setAttribute("aria-expanded", "false");
+    document.removeEventListener("mousedown", away, true);
+    window.removeEventListener("blur", close);
+    if (openMenu?.el === list) openMenu = undefined;
+  }
+  openMenu = { el: list, from, close };
+}
+
+/** Grey shapes where what a call answers will be, in the shape it will have. */
+export function skeleton(shape: "rows" | "cards" | "lines" | "tile" | "board" | "table", n = 3): HTMLElement {
+  const one = () => {
+    switch (shape) {
+      case "cards": return h("div", "sk sk-card", h("div", "sk-bar w60"), h("div", "sk-bar w90"), h("div", "sk-bar w40"));
+      case "tile": return h("div", "sk sk-tile", h("div", "sk-bar w40"), h("div", "sk-bar big w60"));
+      case "lines": return h("div", "sk-bar w" + [90, 75, 85, 60][Math.floor(Math.random() * 4)]);
+      case "table": return h("div", "sk sk-row", h("div", "sk-bar w30"), h("div", "sk-bar w20"), h("div", "sk-bar w25"));
+      default: return h("div", "sk sk-row", h("div", "sk-dot"), h("div", "sk-col", h("div", "sk-bar w50"), h("div", "sk-bar w30")));
+    }
+  };
+  const box =
+    shape === "board"
+      ? h("div", "skeleton board", ...Array.from({ length: 3 }, () => h("div", "sk-lane", h("div", "sk-bar w40"), skeleton("cards", 2))))
+      : h("div", `skeleton ${shape}`, ...Array.from({ length: n }, one));
+  attrs(box, { "aria-busy": "true", "aria-label": "Loading" });
+  return box;
+}
+
+/** An empty place, said in words with an icon, and what to do about it. */
+export function empty(text: string, ico = "inbox", ...acts: (HTMLElement | undefined)[]): HTMLElement {
+  return h("div", "empty", icon(ico), h("p", "", text), ...acts);
+}
 
 /** What the page asks of the host; set by the script: to open a link outside the editor, and a view a reference leads to. */
 export const to: { open(url: string): void; goto(t: Extract<Tree, { k: "ref" }>["to"]): void } = { open: () => undefined, goto: () => undefined };
@@ -51,7 +196,7 @@ const picture = (src: string, alt = ""): HTMLElement => {
 };
 export { picture };
 
-export const badge = (b: BadgeV): HTMLElement => h("span", `badge tone-${b.tone}`, b.icon && icon(b.icon), b.text);
+export const badge = (b: BadgeV): HTMLElement => h("span", `badge tone-${b.tone}`, b.icon ? icon(b.icon) : b.tone !== "neutral" && h("span", "dot"), b.text);
 
 export function time(t: { text: string; full: string }): HTMLElement {
   const e = h("time", "time", t.text);
@@ -137,9 +282,7 @@ export function body(b: BodyV | { type: string; kind: "markdown" | "html" | "tex
     case "binary": {
       const e = h("div", "binary", icon("file-binary"), `${b.type}, ${size(b.size)}`);
       if (save) {
-        const s = h("button", "cmd", icon("save"), "Save…");
-        s.addEventListener("click", save);
-        e.append(" ", s);
+        e.append(" ", plainButton("Save…", "save", save));
       }
       return e;
     }
@@ -181,9 +324,7 @@ export function tree(t: Tree): HTMLElement {
       return a;
     }
     case "bytes": {
-      const copy = h("button", "cmd copy", icon("copy"), "Copy") as HTMLButtonElement;
-      copy.type = "button";
-      copy.addEventListener("click", () => void navigator.clipboard?.writeText(t.v));
+      const copy = plainButton("", "copy", () => say.send({ t: "copy", text: t.v }), "btn quiet icon-only", "Copy");
       return h("span", "bytes", h(t.v.includes("\n") ? "pre" : "code", "", t.v), " ", h("small", "note", size(t.size)), " ", copy);
     }
   }
@@ -193,7 +334,7 @@ export function tree(t: Tree): HTMLElement {
 export function table(head: string[], rows: { cells: Kid[]; more?: Kid[] }[]): HTMLElement {
   const more = rows.some((r) => r.more?.length);
   return h(
-    "table", "table",
+    "table", "data",
     h("thead", "", h("tr", "", ...head.map((c) => withScope(h("th", "", c))), more && withScope(h("th", "", "Actions")))),
     h("tbody", "", ...rows.map((r) => h("tr", "", ...r.cells.map((c) => h("td", "", c)), more && h("td", "acts", ...(r.more ?? []))))),
   );
@@ -202,14 +343,27 @@ const withScope = (e: HTMLElement) => (e.setAttribute("scope", "col"), e);
 
 /** What a failed call says, with its code, details and a button to sign in where that helps. */
 export function problem(p: ProblemV, signIn: () => void, retry?: () => void): HTMLElement {
-  return h(
-    "div", "problem", h("p", "", icon("error"), " ", h("b", "", p.title), " ", h("code", "", [p.status, p.code].filter(Boolean).join(" "))),
-    p.detail && h("p", "", p.detail),
-    p.details && h("div", "", h("b", "", p.details.title), tree(p.details.tree)),
-    p.signIn && Object.assign(h("button", "cmd intent-primary", icon("sign-in"), "Sign In"), { onclick: signIn }),
-    !p.signIn && retry && Object.assign(h("button", "cmd", icon("refresh"), "Try again"), { onclick: retry }),
+  const code = [p.status, p.code].filter(Boolean).join(" ");
+  const box = h(
+    "div", "problem", icon("error"),
+    h("div", "say", h("p", "", h("b", "", p.title), code && h("code", "code-tag", code)), p.detail && h("p", "detail", p.detail),
+      p.details && h("details", "", h("summary", "", p.details.title), tree(p.details.tree))),
+    h("div", "acts", p.signIn && plainButton("Sign In", "sign-in", signIn, "btn primary"), !p.signIn && retry && plainButton("Try Again", "refresh", retry)),
   );
+  attrs(box, { role: "alert" });
+  return box;
 }
 
 export const tones: Record<Tone, string> = { neutral: "Note", info: "Info", positive: "Success", caution: "Warning", critical: "Problem" };
-export const toneIcons: Record<Tone, string> = { neutral: "note", info: "info", positive: "pass", caution: "warning", critical: "error" };
+export const toneIcons: Record<Tone, string> = { neutral: "info", info: "info", positive: "pass-filled", caution: "warning", critical: "error" };
+
+/** The initials of a person, drawn as an avatar. */
+export function avatar(name: string): HTMLElement {
+  const words = name.trim().split(/\s+/);
+  const text = (words.length > 1 ? words[0][0] + words[words.length - 1][0] : name.slice(0, 2)).toUpperCase();
+  let hash = 0;
+  for (const c of name) hash = (hash * 31 + c.charCodeAt(0)) >>> 0;
+  const e = h("span", `avatar hue-${hash % 6}`, text);
+  attrs(e, { title: name, "aria-hidden": "true" });
+  return e;
+}

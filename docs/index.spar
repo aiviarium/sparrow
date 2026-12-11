@@ -75,6 +75,7 @@ site {
     area(sparrow.compat)
     area(sparrow.sign_in)
     area(sparrow.views)
+    area(sparrow.files)
     area(sparrow.bridges)
     area(sparrow.language)
     area(sparrow.heron) {

@@ -15,7 +15,7 @@ model: section {
   | {
   |   "title": "Parcels",
   |   "body": [
-  |     {"show": {"call": {"method": 0}, "display": {"fields": [[0], [1]], "each": [
+  |     {"show": {"id": "parcels", "call": {"method": 0}, "display": {"fields": [[0], [1]], "each": [
   |       {"action": {"call": {"method": 1, "set": [{"to": [0], "from": {"item": [0]}}]},
   |                   "label": "Cancel", "confirm": "Cancel this parcel?"}}
   |     ]}}}
@@ -51,13 +51,45 @@ model: section {
   item_at_hand: term {{
     The value an element is drawn for: each item of the list or stream a `Display` shows, or
     the value itself when it's neither, for the elements of its `each`; each thing of a
-    `Collection` for its `open` and its `actions`; the thing of a `Record` for its `actions`;
-    the value a `Content`'s call gives for its `actions`; the result of a `Form`'s or an
-    `Action`'s call for its `result` and its `then`; and the result of a `Form`'s `load` for
-    its `initial`. An element that has no call and stands where there is an item at hand, as
-    a `Record` in a collection's `actions` or a `Show` in a display's `each`, is drawn of it.
-    An element of a view's `body`, or of a section in it, has none.
+    `Collection` for its `open`, its `actions` and its `each`; each thing a person chose of a
+    collection for its `bulk`; the value of its `group` that a group of its entries share
+    for its `group_actions`; the thing of a `Record` for its `actions`; the value a
+    `Content`'s call gives for its `actions`; the result of a `Form`'s or an `Action`'s call
+    for its `result`, its `then` and its `write`, and for an action's `undo` the item at hand
+    of the action; the result of a `Form`'s `load` for its `initial`; and for the elements a
+    container holds, a section, a card, a stack, a grid, a split's panes, a tabs' sections, a
+    menu's items or a notice's actions, the item at hand where the container stands. An
+    element that has no call and stands where there is an item at hand, as a `Record` in a
+    collection's `each` or a `Show` in a display's `each`, is drawn of it. An element of a
+    view's `body` or `actions`, or held by containers there, has none.
   }}
+
+  @display("Template")
+  template: term {{
+    Elements drawn once for each item, as many times as there are items: those of a
+    display's `each`, and a collection's `each`, `actions`, `bulk` and `group_actions`,
+    with every element they hold.
+  }}
+
+  @display("Element id")
+  element_id: term {{
+    The `id` an element gives itself, 1 to 64 of the characters `A`-`Z`, `a`-`z`, `0`-`9`,
+    `_`, `.` and `-`, by which a [patch](#views.state.patches) names it and a renderer keeps
+    what a person did to it.
+  }}
+
+  @display("Ids")
+  ids: section {
+    unique_ids: rule(parts.owner) {
+      must {{ give no two elements of a view the same [element id](#views.model.element_id), counting each element once where the view holds it, a [template](#views.model.template)'s elements included }}
+    }
+
+    id_grammar: rule(parts.renderer) {
+      if {{ an element's `id` isn't an element id, or another element of the view has the same `id` }}
+      must {{ draw the element as if it had no `id` }}
+      then {{ a patch never reaches it, and nothing else about it changes }}
+    }
+  }
 
   @display("References")
   references: section {
@@ -66,7 +98,7 @@ model: section {
     }
 
     unresolved_element: rule(parts.renderer) {
-      if {{ an element names a method the facet doesn't have, a path that doesn't lead through the type it starts from, an `item` source where there is no [item at hand](#views.model.item_at_hand), or an `input` source in a view without an input }}
+      if {{ an element names a method the facet doesn't have, a path that doesn't lead through the type it starts from, an `item` source where there is no [item at hand](#views.model.item_at_hand), an `input` source in a view without an input, or a state the view doesn't declare }}
       must {{ draw a note in its place saying what doesn't resolve, and make none of its calls }}
       then {{ one stale element costs only itself }}
     }
@@ -89,7 +121,7 @@ model: section {
     | empty, so a call whose input has one needs no `set` for it.
 
     assign_sources: rule(parts.renderer) {
-      must {{ fill each `Assign` of a call, in order, by setting the part of the input its `to` path reaches to the value of its source: the part its path reaches of the [item at hand](#views.model.item_at_hand) for `item`, of the view's input for `input`, and the converted literal for `value` }}
+      must {{ fill each `Assign` of a call, in order, by setting the part of the input its `to` path reaches to the value of its source: the part its path reaches of the [item at hand](#views.model.item_at_hand) for `item`, of the view's input for `input`, of the value of the named [state](#views.state) for `state`, and the converted literal for `value` }}
     }
 
     absent_sources: rule(parts.renderer) {
@@ -98,12 +130,12 @@ model: section {
     }
 
     assign_types: rule(parts.renderer) {
-      if {{ an `item` or `input` source reaches a value of another type than the part it sets, after aliases and optionals, and other than the type of the items of a list or a set it sets }}
+      if {{ an `item`, `input` or `state` source reaches a value of another type than the part it sets, after aliases and optionals, and other than the type of the items of a list or a set it sets }}
       must {{ count the element as unresolved }}
     }
 
     assign_items: rule(parts.renderer) {
-      if {{ an `item` or `input` source reaches a value of the type of the items of the list or the set it sets, after aliases and optionals }}
+      if {{ an `item`, `input` or `state` source reaches a value of the type of the items of the list or the set it sets, after aliases and optionals }}
       must {{ add that value to the list or the set, after the items the assignments before it added }}
       then {{ a form that adds the thing at hand to a list starts with it there, and a link opens a view with the keys of several values at hand }}
       example {{ `[{"to": [0], "from": {"item": [0]}}, {"to": [0], "from": {"input": []}}]` sets a `members: List(UserId)` to the item's key and then the view's input }}

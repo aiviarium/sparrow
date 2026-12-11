@@ -107,15 +107,41 @@ derived: section {
     lower case, its words joined by `-`, as `document-info` for `DocumentInfo`.
   }}
 
+  @display("Lookup")
+  lookup: term {{
+    A drawn method of [effect](#views.descriptions.effects.effect) `read`, no
+    [download](#views.derived.download), that isn't idempotent or whose input has something
+    to fill: a person fills it in to see what it gives, as a parcel found by its id.
+  }}
+
+  @display("Derived id")
+  derived_id: term {{
+    The `id` an element of a derived view takes: for the element made of a method, the
+    method's name in words, in lower case, its words joined by `-`, as `get-parcel`; for the
+    section of a service, the service's name so; for the section that holds a collection in a
+    thing's view, the [thing view name](#views.derived.thing_view_name) of the collection's
+    things; and for a link to a view, `view-` and the view's name. Where an element the view
+    holds before it, in the order of its `actions` and then its `body`, each element before
+    the elements it holds, has that id already, the id is followed by `-` and the least number
+    from 2 up that none before it has.
+  }}
+
   @display("Main view")
   main: section {
     derived_layout: rule(parts.hub) {
-      must {{ derive a facet's main view as a `View` without `title` and `input`, whose `body` holds first a `link` to each other view the facet authors, by name in ascending order, with no `label` and no `input`; then a `collection` for each thing with a lister whose input has [nothing to fill](#views.derived.nothing_to_fill) but [filter fields](#views.derived.filter_field), in ascending TypeId order of the things; then a form to open one by its key, as below, for each thing that has a view of its own and no lister, in ascending TypeId order; and then, for each service in ascending ID order that has a drawn method these leave out, a `section` titled with the service's [title](#views.descriptions.title) holding the element of each such method in ascending MethodId order }}
+      must {{ derive a facet's main view as a `View` without `title` and `input`, whose `body` holds first a `link` to each other view the facet authors, by name in ascending order, with no `label` and no `input`; then a `collection` for each thing with a lister whose input has [nothing to fill](#views.derived.nothing_to_fill) but [filter fields](#views.derived.filter_field), in ascending TypeId order of the things; then a form to open one by its key, as below, for each thing that has a view of its own and no lister, in ascending TypeId order; and then, for each service in ascending ID order that has a drawn method these leave out, a `section` titled with the service's [title](#views.descriptions.title), holding in its `body` the body element, as below, of each such method and in its `actions` the command, as below, of each other such method, each in ascending MethodId order; and give every element its [derived id](#views.derived.derived_id) }}
+    }
+
+    lone_lookup: rule(parts.hub) {
+      while {{ a facet's derived main view has no `section`, its `body` would hold no `show`, `collection`, `form` or `link`, and its `actions` hold the form of a lookup }}
+      must {{ move the first such form, with no `present`, from the view's `actions` to the head of its `body` }}
+      then {{ a facet for finding something opens on the form that finds it, the [purpose](#views.rendering.presenting.view_purpose) of its view, and its other lookups and commands stand in the head }}
     }
 
     one_service: rule(parts.hub) {
       while {{ a facet has exactly one service with a drawn method the collections leave out }}
-      must {{ put the elements of its methods in the view's `body` itself, after the collections, with no `section` }}
+      must {{ put the body elements of its methods in the view's `body` itself, after the collections, and its commands in the view's `actions`, with no `section` }}
+      then {{ a facet's commands stand in its page's head, and what it shows in its body }}
     }
 
     left_out: rule(parts.hub) {
@@ -126,12 +152,18 @@ derived: section {
       must {{ derive for a thing a `collection` whose `call` names its lister with no `set`; whose `path` reaches the list, or for a stream of a union the thing's variant, and is left out where the output is the list or the stream of things itself; whose `remove` is the tag of the key type's variant of such a union, where it has one; with `item`, `columns`, `key`, `parent` and `group` left out; whose `open` links to the [thing's view](#views.derived.thing) with its key set from the item's field of role `id`, where the thing has one; whose `actions` hold an element for each thing method of effect `delete` or `run`; and whose `add` is a form of its maker, where it has one }}
     }
 
+    delete_in_menu: rule(parts.hub) {
+      must {{ set `menu` on every `action` and `form` of a derived view whose method's [effect](#views.descriptions.effects.effect) is `delete` }}
+      then {{ removing a thing is a warning in the menu of more commands, never a button beside the others }}
+    }
+
     thing_layout: rule(parts.hub) {
       must {{ give a thing's collection the layout `tree` where the thing has a field of role `parent`, `timeline` where it has a field of role `body` and one of role `created` or `time` and none of role `title`, and none otherwise }}
     }
 
     thing_query: rule(parts.hub) {
-      must {{ give a thing's collection the `query` of its lister's optional `String` field named `query`, `search`, `filter` or `q` in words, where it has one }}
+      must {{ give a thing's collection the `query` of its lister's optional `String` field named `query`, `search`, `filter` or `q` in words, where it has one, and `search` otherwise }}
+      then {{ every derived list can be searched: by the facet where it searches, and by the entries' titles otherwise }}
     }
 
     thing_filters: rule(parts.hub) {
@@ -148,23 +180,20 @@ derived: section {
       must {{ derive for a thing method an `action` whose `call` sets its key part, on an entry of a collection from the item's field of role `id` and on the record of a thing's view from the view's input, where its input has no field but the key part, and a `form` with the same `call` otherwise, each with nothing else set }}
     }
 
-    shown_on_open: rule(parts.hub) {
-      must {{ derive a `show` whose `call` names the method, with no `set` and no `display`, for any other drawn method that is idempotent, of effect `read`, no [download](#views.derived.download), and whose input has nothing to fill }}
-      then {{ a server stream among them is a live list as soon as the view opens, and a call that changes something is made only when a person asks }}
+    @display("Body elements")
+    body_elements: rule(parts.hub) {
+      must {{ derive, for a drawn method that is idempotent, of effect `read`, no [download](#views.derived.download), and whose input has nothing to fill, a `show` whose `call` names the method, with no `set` and no `display` }}
+      then {{ a server stream among the shows is a live list as soon as the view opens, and a call that changes something is made only when a person asks }}
     }
 
-    derived_actions: rule(parts.hub) {
-      must {{ derive an `action` whose `call` names the method, with nothing else set, for any other drawn method whose input is `unit` }}
-      then {{ a download with nothing to fill is one button, whose bytes the renderer [offers to save](#views.rendering.calls) }}
-    }
-
-    derived_forms: rule(parts.hub) {
-      must {{ derive a `form` whose `call` names the method, with nothing else set, for every other drawn method }}
-      then {{ an [upload](#views.derived.upload) is a form whose byte stream is a file entry ([calls](#views.rendering.calls)) }}
+    @display("Commands")
+    commands: rule(parts.hub) {
+      must {{ derive, for every other drawn method, an `action` whose `call` names the method with nothing else set where its input is `unit` and it isn't a [lookup](#views.derived.lookup), and a `form` whose `call` names it, with nothing else set, otherwise, presented `sheet` for a lookup }}
+      then {{ a download with nothing to fill is one button, whose bytes the renderer [offers to save](#views.rendering.calls), an [upload](#views.derived.upload) a form whose byte stream is a file entry, every other form a command that opens a dialog, and a lookup a command that opens a panel beside the view, its result shown there }}
     }
 
     open_by_key: rule(parts.hub) {
-      must {{ derive, to open one by its key, for a thing that has a [view of its own](#views.derived.thing) and that no drawn method lists, a `form` whose `call` names its getter with no `set`, and whose `then` links to the thing's view with its key set from the result's field of role `id`, as an entry's `open` does }}
+      must {{ derive, to open one by its key, for a thing that has a [view of its own](#views.derived.thing) and that no drawn method lists, a `form` whose `call` names its getter with no `set`, presented `inline`, and whose `then` links to the thing's view with its key set from the result's field of role `id`, as an entry's `open` does }}
       then {{ a thing a facet can get but not list is reached from the main view, its key asked with the choices a key entry offers ([calls](#views.rendering.calls)) }}
     }
   }
@@ -176,16 +205,16 @@ derived: section {
     | things that stand under it.
 
     thing_view: rule(parts.hub) {
-      must {{ serve for such a thing, under its [thing view name](#views.derived.thing_view_name) unless the facet authors a view of that name, a derived `View` without `title` whose `input` is its key type, whose `body` holds a `record` of its getter, with the key part set from the view's input, and then a `collection` in a `section` titled with the lister's [title](#views.descriptions.title) for each other thing with a lister whose input is a keyed input of this thing's key type with nothing else to fill but filter fields, its key part set from the view's input, as a thing's collection is derived otherwise }}
+      must {{ serve for such a thing, under its [thing view name](#views.derived.thing_view_name) unless the facet authors a view of that name, a derived `View` without `title` whose `input` is its key type, whose `body` holds a `record` of its getter, with the key part set from the view's input, and then a `collection` in a `section` titled with the lister's [title](#views.descriptions.title) for each other thing with a lister whose input is a keyed input of this thing's key type with nothing else to fill but filter fields, its key part set from the view's input, as a thing's collection is derived otherwise, every element with its [derived id](#views.derived.derived_id) }}
       example {{ a facet whose `Document` has the key type `DocumentId`, and whose `listPages(document: DocumentId)` lists `Page`s, shows a document's pages in the view `document` }}
     }
 
     record_commands: rule(parts.hub) {
-      must {{ give the record of a thing's view `actions` that hold an element for each of its thing methods, as on an entry, where a form of effect `update` has a `load` of the getter with the key part set from the view's input, and `initial` values set from the item at hand for each top-level field of the method's input other than the key part whose name and type a field of the thing has }}
+      must {{ give the record of a thing's view `actions` that hold an element for each of its thing methods, as on an entry, where a form of effect `update` has a `load` of the getter with the key part set from the view's input, and no `initial`, for the form starts from what it loads }}
     }
 
     delete_returns: rule(parts.hub) {
-      must {{ give an `action` of effect `delete` in a thing's view a `then` that links to the facet's main view }}
+      must {{ give an `action` of effect `delete` in a thing's view a `then` that links to the facet's main view, a `ViewLink` with nothing set }}
       then {{ a thing that is gone leaves no view open on it }}
     }
 
@@ -198,44 +227,47 @@ derived: section {
   cases: section {
     | The published test vectors cover these cases at least. Each is one facet `acme.cases`
     | with one service and the method given, named `get`, so of effect `read` unless the case
-    | says otherwise, for a caller with `use` on it unless the case says otherwise.
+    | says otherwise, for a caller with `use` on it unless the case says otherwise. A body
+    | element stands in the view's `body` and a command in its `actions`.
     |
-    | | Method                                                          | Element                             |
-    | | --------------------------------------------------------------- | ----------------------------------- |
-    | | idempotent, input `unit`, output a struct                       | `show` of the call                  |
-    | | idempotent, input a struct whose fields are all optional         | `show` of the call                  |
-    | | idempotent, input a struct with a required field                | `form`                              |
-    | | not idempotent, input `unit`                                    | `action`                            |
-    | | not idempotent, input a struct                                  | `form`                              |
-    | | a notification, input `unit`                                    | `action`                            |
-    | | a notification, input a struct                                  | `form`                              |
-    | | idempotent, input `unit`, output `[3, T]`                        | `show` of the call, a live list     |
-    | | not idempotent, input `unit`, output `[3, T]`                    | `action`                            |
-    | | input `[3, T]`                                                  | none                                |
-    | | idempotent, input `unit`, output `[4]`                          | `action`, a download                |
-    | | idempotent, input `unit`, output a struct with a field `[4]` and a `String` | `action`, a download    |
-    | | idempotent, input `unit`, output a struct with two fields `[4]` | none                                |
-    | | input a struct with a required field and a field `[4]`          | `form`, an upload                   |
-    | | input `[4]`                                                     | `form`, an upload                   |
-    | | input a struct with two fields `[4]`                            | none                                |
-    | | idempotent, effect `update`, input `unit`                       | `action`                            |
-    | | idempotent, input a struct with a required list                 | `show` of the call                  |
-    | | input reaching `dynamic`                                        | none                                |
-    | | annotated `"sparrow.level": "manage"`, caller with `use`        | none                                |
-    | | annotated `"sparrow.level": "manage"`, caller with `manage`     | `form` or `show`, as without it     |
+    | | Method                                                          | Element                                    |
+    | | --------------------------------------------------------------- | ------------------------------------------ |
+    | | idempotent, input `unit`, output a struct                       | `show` of the call, in the body            |
+    | | idempotent, input a struct whose fields are all optional         | `show` of the call, in the body            |
+    | | idempotent, input a struct with a required field                | `form` in the body, the view's purpose: a lookup |
+    | | not idempotent, input `unit`                                    | `form` in the body, the view's purpose: a lookup |
+    | | not idempotent, input `unit`, named `run`                       | `action`, a command                        |
+    | | not idempotent, input a struct, named `run`                     | `form`, a command                          |
+    | | a notification, input `unit`, named `run`                      | `action`, a command                        |
+    | | a notification, input a struct, named `run`                     | `form`, a command                          |
+    | | idempotent, input `unit`, output `[3, T]`                        | `show` of the call, a live list            |
+    | | not idempotent, input `unit`, output `[3, T]`                    | `form` in the body, the view's purpose: a lookup |
+    | | input `[3, T]`                                                  | none                                       |
+    | | idempotent, input `unit`, output `[4]`                          | `action`, a command: a download            |
+    | | idempotent, input `unit`, output a struct with a field `[4]` and a `String` | `action`, a command: a download |
+    | | idempotent, input `unit`, output a struct with two fields `[4]` | none                                       |
+    | | input a struct with a required field and a field `[4]`, named `run` | `form`, a command: an upload           |
+    | | input `[4]`, named `run`                                        | `form`, a command: an upload               |
+    | | input a struct with two fields `[4]`                            | none                                       |
+    | | idempotent, effect `update`, input `unit`                       | `action`, a command                        |
+    | | idempotent, input a struct with a required list                 | `show` of the call, in the body            |
+    | | input reaching `dynamic`                                        | none                                       |
+    | | annotated `"sparrow.level": "manage"`, caller with `use`        | none                                       |
+    | | annotated `"sparrow.level": "manage"`, caller with `manage`     | as without it                              |
     |
     | And for the `parcels` example's facet `acme.parcels` ([JSON form](#bridges.json)):
     |
     | ```json
-    | {"body": [
-    |   {"form": {"call": {"method": 0}}},
-    |   {"form": {"call": {"method": 1}}},
-    |   {"form": {"call": {"method": 2}}}
-    | ]}
+    | {"actions": [
+    |   {"form": {"id": "create-label", "call": {"method": 1}}},
+    |   {"form": {"id": "watch-parcel", "call": {"method": 2}, "present": "sheet"}}
+    |  ],
+    |  "body": [{"form": {"id": "get-parcel", "call": {"method": 0}}}]}
     | ```
     |
-    | `getParcel` and `createLabel` take a required field, `watchParcel` is not idempotent and
-    | takes one, and `uploadScans` and `navigate` take streams, so they aren't drawn.
+    | `getParcel` and `watchParcel` read what a person names, so they are lookups: the first is
+    | the form the view is for, and the second a command that opens beside it. `createLabel` is
+    | a command, and `uploadScans` and `navigate` take streams, so they aren't drawn.
     |
     | Things are covered by a facet `acme.notes` with one service. Its `Note` has the fields
     | `id: NoteId`, `title: String`, `body: String`, `state: NoteState` and
@@ -248,26 +280,25 @@ derived: section {
     |
     | ```json
     | {"body": [
-    |   {"collection": {"call": {"method": 0}, "query": [0],
+    |   {"collection": {"id": "list-notes", "call": {"method": 0}, "query": [0],
     |     "open": {"view": "note", "input": {"type": 64, "set": [{"to": [], "from": {"item": [0]}}]}},
     |     "actions": [
-    |       {"action": {"call": {"method": 4, "set": [{"to": [0], "from": {"item": [0]}}]}}},
-    |       {"action": {"call": {"method": 5, "set": [{"to": [0], "from": {"item": [0]}}]}}}
+    |       {"action": {"id": "archive-note", "call": {"method": 4, "set": [{"to": [0], "from": {"item": [0]}}]}}},
+    |       {"action": {"id": "delete-note", "call": {"method": 5, "set": [{"to": [0], "from": {"item": [0]}}]}, "menu": true}}
     |     ],
-    |     "add": {"call": {"method": 2}}}}
+    |     "add": {"id": "create-note", "call": {"method": 2}}}}
     | ]}
     | ```
     |
     | ```json
     | {"input": 64, "body": [
-    |   {"record": {"call": {"method": 1, "set": [{"to": [0], "from": {"input": []}}]},
+    |   {"record": {"id": "get-note", "call": {"method": 1, "set": [{"to": [0], "from": {"input": []}}]},
     |     "actions": [
-    |       {"form": {"call": {"method": 3, "set": [{"to": [0], "from": {"input": []}}]},
-    |         "load": {"method": 1, "set": [{"to": [0], "from": {"input": []}}]},
-    |         "initial": [{"to": [1], "from": {"item": [1]}}, {"to": [2], "from": {"item": [2]}}]}},
-    |       {"action": {"call": {"method": 4, "set": [{"to": [0], "from": {"input": []}}]}}},
-    |       {"action": {"call": {"method": 5, "set": [{"to": [0], "from": {"input": []}}]},
-    |         "then": {"view": ""}}}
+    |       {"form": {"id": "update-note", "call": {"method": 3, "set": [{"to": [0], "from": {"input": []}}]},
+    |         "load": {"method": 1, "set": [{"to": [0], "from": {"input": []}}]}}},
+    |       {"action": {"id": "archive-note", "call": {"method": 4, "set": [{"to": [0], "from": {"input": []}}]}}},
+    |       {"action": {"id": "delete-note", "call": {"method": 5, "set": [{"to": [0], "from": {"input": []}}]},
+    |         "menu": true, "then": {}}}
     |     ]}}
     | ]}
     | ```

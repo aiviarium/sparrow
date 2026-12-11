@@ -7775,7 +7775,7 @@ async function pump(call, form, m, sink, signal) {
     }
   } catch (e) {
     if (!signal.aborted)
-      sink.end({ error: e.message });
+      sink.end({ error: e.message, ...e instanceof SparrowError ? { code: e.code } : {} });
   }
 }
 export {

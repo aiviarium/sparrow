@@ -3,44 +3,377 @@ package rpc_test
 import (
 	"bytes"
 	"encoding/hex"
+	"fmt"
 	"reflect"
+	"sort"
 	"strings"
 	"testing"
 
 	"github.com/aiviarium/sparrow/go/assets"
 	"github.com/aiviarium/sparrow/go/cbor"
 	"github.com/aiviarium/sparrow/go/lang/rpc"
+	"github.com/aiviarium/sparrow/go/schema"
 	"github.com/aiviarium/sparrow/go/viewsiface"
 )
 
-// A facet writes a view with its calls, types and members by name
+// itemsTree is a facet whose views and places use every member of
+// sparrow.views: the elements, the view's state, the conditions, and the
+// nodes of its navigation
 // (sparrow.language.apis.sparrow.descriptions.authored_views).
-const thingsTree = shead + `
+const itemsTree = shead + `
+items: service {
+  list_items(query?: String, page_token?: String, state?: ItemState): call(ItemPage)
+  get_item(id: ItemId): call(Item)
+  update_item(id: ItemId, title?: String, state?: ItemState): call(Item)
+  delete_item(id: ItemId): call
+  stats(): call(Stats)
+  watch_items(): call(Stream(ItemEvent))
+}
+
+ItemId = String
+
+ItemState: enum {
+  draft: Self
+  published: Self
+}
+
+Meta: type {
+  author: String
+  note?: String
+}
+
+Item: type {
+  id: ItemId
+  title: String
+  body: String
+  state: ItemState
+  updated_at: Timestamp
+  meta?: Meta
+  parent?: ItemId
+}
+
+ItemPage: type {
+  items: List(Item)
+  next_page_token?: String
+}
+
+Stats: type {
+  count: Int
+  limit: Int
+}
+
+Synced: type {}
+
+ItemEvent: union {
+  changed: Item
+  removed: ItemId
+  synced: Synced
+}
+
+acme_items: sparrow.facet("acme.items") {
+  service(items) {
+    list_items = method<idempotent>()
+    get_item = method<idempotent>()
+    update_item = method()
+    delete_item = method()
+    stats = method<idempotent>()
+    watch_items = method<idempotent>()
+  }
+
+  view("", {
+    title = "Items", summary = "All the items.", icon = "boxes", width = wide, fill = true, rest = "More",
+    state = [
+      {name = "query", type = String, initial = ""},
+      {name = "chosen", type = ItemId, many = true},
+      {name = "zoom", type = Int, initial = 2},
+      {name = "tab", type = String, initial = "all"},
+      {name = "agree", type = Bool, initial = true},
+      {name = "pick", type = ItemState},
+      {name = "last", type = Item},
+    ],
+    actions = [
+      {link = {id = "help", view = "help", label = "Help", icon = "circle-help", emphasis = quiet, menu = true, present = dialog}},
+      {link = {id = "docs", url = "https://example.com/docs"}},
+      {link = {id = "job", facet = "acme.jobs", view = "job", input = {set = [{to = [], from = "j_1"}]}}},
+    ],
+    body = [
+      {text = {id = "intro", text = "Welcome.", role = heading, when = {holds = {state = {name = "agree"}}}}},
+      {text = "Plain."},
+      {divider = {id = "rule", label = "Items"}},
+      {icon = {id = "star", name = "star", tone = positive, label = "Starred"}},
+      {media = {id = "logo", url = "https://example.com/logo.png", media_type = "image/png", alt = "Logo", size = avatar}},
+      {input = {id = "q", state = "query", label = "Search", help = "Words of a title.", control = text, placeholder = "find"}},
+      {input = {id = "z", state = "zoom", control = slider, min = 1, max = 4, step = 1}},
+      {input = {id = "p", state = "pick", control = choice, choices = [{value = "draft", label = "Draft", icon = "pencil"}, {value = "published"}]}},
+      {input = {id = "o", state = "chosen", control = choice, options = {call = {method = list_items}, path = [items], key = [id], item = {title = [title]}}}},
+      {stack = {id = "row", axis = horizontal, wrap = true, align = center, justify = between, density = compact, body = [{text = "a"}, {text = "b"}]}},
+      {grid = {id = "tiles", columns = 3, tile = narrow, density = spacious, body = []}},
+      {card = {id = "card", title = "Card", summary = "A card.", icon = "square", emphasis = primary,
+        actions = [{action = {id = "card-go", call = {method = stats}, label = "Go"}}], open = {view = "help"}, body = [{text = "in a card"}]}},
+      {split = {id = "split", panes = [
+        {id = "left", title = "Left", width = narrow, body = [{text = "l"}]},
+        {body = []},
+      ]}},
+      {menu = {id = "more", label = "More", icon = "ellipsis", emphasis = secondary, items = [{action = {id = "more-go", call = {method = stats}, label = "Go"}}]}},
+      {notice = {id = "careful", tone = caution, title = "Careful", text = "Items are public.", actions = [{link = {id = "careful-help", view = "help"}}]}},
+      {tabs = {id = "tabs", state = "tab", tabs = [
+        {id = "all", title = "All", summary = "Every one.", icon = "list", collapsed = true, emphasis = quiet,
+          actions = [{action = {id = "all-go", call = {method = stats}, label = "Go"}}], body = []},
+        {id = "none", title = "None", body = []},
+      ]}},
+      {section = {id = "section", title = "Section", summary = "Some.", icon = "folder", collapsed = true, emphasis = secondary,
+        actions = [{action = {id = "section-go", call = {method = stats}, label = "Go"}}], body = [{text = "in a section"}]}},
+      {embed = {id = "editor", web = "editor", height = 400, fallback = [{text = "Edit in a client that runs code."}]}},
+      {metric = {id = "used", call = {method = stats}, path = [count], of = [limit], label = "Used"}},
+      {show = {id = "stats", call = {method = stats}, display = {fields = [[count], [limit]]}}},
+      {show = {id = "last-title", from = {state = {name = "last", path = [title]}}}},
+      {show = {id = "feed", call = {method = watch_items}, display = {
+        path = [changed], key = [changed, id], remove = [removed], latest = true, fields = [[title]],
+        each = [{metric = {id = "feed-title", path = [title]}}],
+      }}},
+      {collection = {
+        id = "all-items",
+        call = {method = list_items}, path = [items], key = [id],
+        item = {title = [title], subtitle = [body], summary = [body], status = [state], time = [updated_at], person = [title], image = [title], badges = [[state]]},
+        columns = [[title], [state]], layout = table, group = [state], density = compact, search = true,
+        sort = [{path = [title], label = "Title", descending = true}],
+        open = {view = "item", input = {type = ItemId, set = [{to = [], from = {item = [id]}}]}},
+        actions = [{action = {id = "delete", call = {method = delete_item, set = [{to = [id], from = {item = [id]}}]}, emphasis = danger, icon = "trash",
+          undo = {method = update_item, set = [{to = [id], from = {item = [id]}}]}}}],
+        commands = [{action = {id = "reload", call = {method = stats}, label = "Reload"}}],
+        bulk = [{action = {id = "forget", label = "Forget the chosen", write = [{state = "chosen"}]}}],
+        group_actions = [{action = {id = "publish-all", label = "Publish all", write = [{state = "pick", from = {item = []}}]}}],
+        add = {id = "new", call = {method = update_item}, label = "New", fields = [
+          {path = [title], label = "Title", help = "Its title.", control = multiline, placeholder = "A title", when = {holds = {state = {name = "agree"}}}},
+          {path = [state], control = choice, choices = [{value = "draft", label = "Draft", icon = "pencil"}], options = {call = {method = list_items}, path = [items]}},
+        ]},
+        query = [query],
+        filters = [{path = [state], label = "State", state = "pick"}],
+        page = {token = [page_token], next = [next_page_token]},
+        empty = "No items yet.",
+        select = {state = "chosen", many = true},
+        each = [{text = "an item"}],
+        when = {not = {compare = {source = {state = {name = "zoom"}}, op = less, value = 1}}},
+      }},
+      {collection = {id = "live", call = {method = watch_items}, path = [changed], key = [changed, id], remove = [removed], parent = [parent]}},
+    ],
+  })
+
+  view("item", {
+    input = ItemId,
+    state = [{name = "saved", type = Bool}, {name = "step", type = Int, initial = 1}],
+    body = [
+      {record = {
+        id = "item", call = {method = get_item, set = [{to = [id], from = {input = []}}]},
+        path = [], item = {title = [title]},
+        groups = [{title = "Facts", fields = [[state], [updated_at]], columns = 2}],
+        actions = [
+          {form = {
+            id = "edit", call = {method = update_item, set = [{to = [id], from = {input = []}}]},
+            load = {method = get_item, set = [{to = [id], from = {input = []}}]},
+            initial = [{to = [title], from = {item = [title]}}],
+            steps = [{title = "Title", summary = "Say it.", fields = [{path = [title], label = "Title"}]}],
+            present = sheet, summary = "Change the title.", submit = "Save",
+            label = "Edit", icon = "pencil", emphasis = primary, menu = true,
+            enabled = {all = [{holds = {input = []}}, {any = [{holds = {state = {name = "saved"}}}, {not = {holds = {state = {name = "saved"}}}}]}]},
+            confirm = "Save it?", result = {fields = [[title]]}, then = {view = "item", input = {type = ItemId, set = [{to = [], from = {input = []}}]}},
+            write = [{state = "saved", from = true}],
+          }},
+        ],
+      }},
+      {content = {
+        id = "text", call = {method = get_item, set = [{to = [id], from = {input = []}}]}, path = [body], media_type = "text/markdown",
+        actions = [{action = {id = "text-go", call = {method = stats}, label = "Go"}}],
+      }},
+    ],
+  })
+
+  nav("items", {kind = collection, title = "Items", icon = "boxes", summary = "All the items.", purpose = browse, group = "Work", order = 2,
+    keywords = ["list", "all"], opens = keep,
+    collection = {call = {method = list_items}, path = [items], key = [id],
+      open = {view = "item", input = {type = ItemId, set = [{to = [], from = {item = [id]}}]}}}})
+  nav("history", {kind = page, for = {kind = "item"}, purpose = operate,
+    open = {view = "item", input = {type = ItemId, set = [{to = [], from = {item = []}}]}},
+    badge = {call = {method = get_item, set = [{to = [id], from = {item = []}}]}, path = [state]}})
+  nav("history.files", {kind = set, in = {node = "history"}, collection = {call = {method = list_items}},
+    files = [{facet = "acme.files", path = {item = []}, label = "Files"}]})
+  nav("elsewhere", {kind = page, for = {kind = "space", facet = "acme.spaces"}, purpose = home, opens = split,
+    open = {view = "item", input = {type = ItemId, set = [{to = [], from = {item = []}}]}}})
+  nav("settings", {kind = area, in = {node = "main", facet = "acme.hub"}, purpose = configure})
+}
+`
+
+// seen records the members of the model's structs that a value sets, as
+// "Type.Member".
+func seen(v reflect.Value, out map[string]bool) {
+	switch v.Kind() {
+	case reflect.Pointer:
+		if !v.IsNil() {
+			seen(v.Elem(), out)
+		}
+	case reflect.Slice:
+		for i := range v.Len() {
+			seen(v.Index(i), out)
+		}
+	case reflect.Struct:
+		for i := range v.NumField() {
+			f := v.Type().Field(i)
+			switch {
+			case f.Tag.Get("sp") == "" && f.Anonymous:
+				seen(v.Field(i), out)
+			case f.Tag.Get("sp") != "":
+				if !v.Field(i).IsZero() {
+					out[v.Type().Name()+"."+f.Name] = true
+				}
+				seen(v.Field(i), out)
+			}
+		}
+	}
+}
+
+// members records every member of the structs a type reaches.
+func members(t reflect.Type, out map[string]bool) {
+	switch t.Kind() {
+	case reflect.Pointer, reflect.Slice:
+		members(t.Elem(), out)
+	case reflect.Struct:
+		for i := range t.NumField() {
+			f := t.Field(i)
+			switch {
+			case f.Tag.Get("sp") == "" && f.Anonymous:
+				members(f.Type, out)
+			case f.Tag.Get("sp") != "":
+				if k := t.Name() + "." + f.Name; !out[k] {
+					out[k] = true
+					members(f.Type, out)
+				}
+			}
+		}
+	}
+}
+
+// Every member of a view and of a node, which the model gives, is one an
+// author can write, and lands in the annotation.
+func TestAuthoredEveryMember(t *testing.T) {
+	m, res := build(t, map[string]string{"index.spar": itemsTree})
+	if res.Diags.HasErrors() {
+		t.Fatal(diags(res))
+	}
+	ann := m.Facets[0].Def.Annotations
+	got := map[string]bool{}
+	for name, raw := range viewsiface.Authored(ann) {
+		v, err := viewsiface.Decode(raw)
+		if err != nil {
+			t.Fatalf("view %q: %v", name, err)
+		}
+		seen(reflect.ValueOf(v), got)
+	}
+	nav, err := viewsiface.DecodeNavigation(ann[viewsiface.NavigationAnnotation])
+	if err != nil {
+		t.Fatal(err)
+	}
+	seen(reflect.ValueOf(nav.Nodes), got)
+	want := map[string]bool{}
+	members(reflect.TypeFor[viewsiface.View](), want)
+	members(reflect.TypeFor[viewsiface.NavNode](), want)
+	delete(want, "NavNode.Facet") // the hub names it
+	var missing []string
+	for k := range want {
+		if !got[k] {
+			missing = append(missing, k)
+		}
+	}
+	sort.Strings(missing)
+	if len(missing) > 0 {
+		t.Errorf("the facet's views and nodes never set %s", strings.Join(missing, ", "))
+	}
+}
+
+// thingsWith is a facet of things, with the statements of its views and its
+// navigation where STMTS stands.
+func thingsWith(stmts string) string {
+	return strings.Replace(shead+`
 things: service {
   get(id: String): call(Thing)
   list(): call(Stream(Thing))
   rename(id: String, name: String): call(Thing)
+  count(parent: String): call(Int)
 }
 
 Thing: type {
   id: String
   name: String
   size?: Int
+  parent?: Thing
 }
 
 Draft: type {
   name: String
 }
 
-acme_things: sparrow.facet("acme.things", case = camel) {
+acme_things: sparrow.facet("acme.things") {
   service(things) {
     get = method<idempotent>()
     list = method<idempotent>()
     rename = method()
+    count = method<idempotent>()
   }
+  STMTS
+}
+`, "STMTS", stmts, 1)
+}
 
+// authored is a view of the facet the tree builds, decoded from its annotation.
+func authored(t *testing.T, m *rpc.Model, name string) *viewsiface.View {
+	t.Helper()
+	raw, ok := viewsiface.Authored(m.Facets[0].Def.Annotations)[name]
+	if !ok {
+		t.Fatalf("the facet authors no view %q", name)
+	}
+	v, err := viewsiface.Decode(raw)
+	if err != nil {
+		t.Fatalf("view %q: %v", name, err)
+	}
+	return v
+}
+
+func buildOK(t *testing.T, src string) *rpc.Model {
+	t.Helper()
+	m, res := build(t, map[string]string{"index.spar": src})
+	if res.Diags.HasErrors() {
+		t.Fatal(diags(res))
+	}
+	return m
+}
+
+func text(s string) viewsiface.Source {
+	return viewsiface.Source{Tag: viewsiface.SourceValue, Value: viewsiface.Literal{Tag: viewsiface.LiteralText, Text: s}}
+}
+
+func item(p ...uint64) viewsiface.Source {
+	return viewsiface.Source{Tag: viewsiface.SourceItem, Item: append([]uint64{}, p...)}
+}
+
+func input(p ...uint64) viewsiface.Source {
+	return viewsiface.Source{Tag: viewsiface.SourceInput, Input: append([]uint64{}, p...)}
+}
+
+// state is a source that reaches the part of a value of state a path follows,
+// all of it where there is none.
+func state(name string, p ...uint64) viewsiface.Source {
+	ref := viewsiface.StateRef{Name: name}
+	if len(p) > 0 {
+		ref.Path = p
+	}
+	return viewsiface.Source{Tag: viewsiface.SourceState, State: ref}
+}
+
+// A facet writes a view with its calls, types and members by name, and each
+// compiles to the ids and tags the facet gives them.
+func TestAuthoredViews(t *testing.T) {
+	m := buildOK(t, thingsWith(`
   view("", {
-    body = [{link = {view = "thing", label = "A thing", input = {type = Thing, set = [{to = [id], from = {value = {text = "t_1"}}}]}}}],
+    body = [{link = {view = "thing", label = "A thing", input = {type = Thing, set = [{to = [id], from = "t_1"}]}}}],
     rest = "More",
   })
 
@@ -49,66 +382,48 @@ acme_things: sparrow.facet("acme.things", case = camel) {
     input = Thing,
     body = [
       {text = "A thing."},
+      {text = {text = "Another.", role = caption}},
       {show = {call = {method = get, set = [{to = [id], from = {input = [id]}}]}, display = {fields = [[name], [size]]}}},
       {show = {call = {method = list}, display = {each = [
-        {action = {call = {method = rename, set = [{to = [id], from = {item = [id]}}, {to = [name], from = {value = {text = "x"}}}]}, label = "Reset", confirm = "Sure?"}},
+        {action = {id = "reset", call = {method = rename, set = [{to = [id], from = {item = [id]}}, {to = [name], from = "x"}]}, label = "Reset", confirm = "Sure?"}},
       ]}}},
-      {form = {call = {method = rename}, then = {view = "thing", input = {type = Thing, set = [{to = [id], from = {item = [id]}}]}}}},
-      {action = {call = {method = rename}, then = {facet = "acme.jobs", view = "job", input = {set = [{to = [], from = {item = [id]}}]}}}},
+      {form = {id = "edit", call = {method = rename}, present = inline, then = {view = "thing", input = {type = Thing, set = [{to = [id], from = {input = [id]}}]}}}},
+      {action = {call = {method = rename}, then = {facet = "acme.jobs", view = "job", input = {set = [{to = [], from = {input = [id]}}]}}}},
       {section = {title = "More", body = [{link = {view = ""}}]}},
     ],
-  })
-}
-`
-
-// An authored view lands in the facet's sparrow.views annotation as
-// viewsiface reads it, with the ids the facet gives what it names.
-func TestAuthoredViews(t *testing.T) {
-	m, res := build(t, map[string]string{"index.spar": thingsTree})
-	if res.Diags.HasErrors() {
-		t.Fatal(diags(res))
-	}
+  })`))
 	f := m.Facets[0]
-	views := viewsiface.Authored(f.Def.Annotations)
-	if len(views) != 2 {
-		t.Fatalf("authored views %v", views)
-	}
 	thing := sparrowType(t, f, "Thing").ID
 	get, list, rename := sparrowMethod(t, m, "get").ID, sparrowMethod(t, m, "list").ID, sparrowMethod(t, m, "rename").ID
 	if get != 0 || list != 1 || rename != 2 {
 		t.Fatalf("method ids %d %d %d", get, list, rename)
 	}
-	id, name, size := sparrowField(t, sparrowType(t, f, "Thing"), "id").Tag, sparrowField(t, sparrowType(t, f, "Thing"), "name").Tag, sparrowField(t, sparrowType(t, f, "Thing"), "size").Tag
-	item := func(p ...uint64) viewsiface.Source { return viewsiface.Source{Tag: viewsiface.SourceItem, Path: p} }
-	text := func(s string) viewsiface.Source {
-		return viewsiface.Source{Tag: viewsiface.SourceValue, Value: viewsiface.Literal{Tag: viewsiface.LiteralText, Text: s}}
-	}
+	// The tags of Thing: id, name, size, parent.
+	rename2 := viewsiface.Call{Method: rename, Set: []viewsiface.Assign{{To: []uint64{0}, From: item(0)}, {To: []uint64{1}, From: text("x")}}}
 	jobs := text("acme.jobs")
-	rename2 := viewsiface.Call{Method: rename, Set: []viewsiface.Assign{{To: []uint64{id}, From: item(id)}, {To: []uint64{name}, From: text("x")}}}
 	want := map[string]*viewsiface.View{
-		"": {Rest: "More", Body: []viewsiface.Element{{Tag: viewsiface.ElementLink, Link: viewsiface.ViewLink{View: "thing", Label: "A thing",
-			Input: &viewsiface.ViewInput{Type: thing, Set: []viewsiface.Assign{{To: []uint64{id}, From: text("t_1")}}}}}}},
+		"": {Rest: "More", Body: []viewsiface.Element{viewsiface.El(viewsiface.ViewLink{View: "thing", Label: "A thing",
+			Input: &viewsiface.ViewInput{Type: thing, Set: []viewsiface.Assign{{To: []uint64{0}, From: text("t_1")}}}})}},
 		"thing": {Title: "Thing", Input: thing, Body: []viewsiface.Element{
-			{Tag: viewsiface.ElementText, Text: "A thing."},
-			{Tag: viewsiface.ElementShow, Show: viewsiface.Show{
-				Call:    &viewsiface.Call{Method: get, Set: []viewsiface.Assign{{To: []uint64{id}, From: viewsiface.Source{Tag: viewsiface.SourceInput, Path: []uint64{id}}}}},
-				Display: &viewsiface.Display{Fields: [][]uint64{{name}, {size}}}}},
-			{Tag: viewsiface.ElementShow, Show: viewsiface.Show{
+			viewsiface.El(viewsiface.Text{Text: "A thing."}),
+			viewsiface.El(viewsiface.Text{Text: "Another.", Role: viewsiface.TextCaption}),
+			viewsiface.El(viewsiface.Show{
+				Call:    &viewsiface.Call{Method: get, Set: []viewsiface.Assign{{To: []uint64{0}, From: input(0)}}},
+				Display: &viewsiface.Display{Fields: [][]uint64{{1}, {2}}}}),
+			viewsiface.El(viewsiface.Show{
 				Call: &viewsiface.Call{Method: list},
 				Display: &viewsiface.Display{Each: []viewsiface.Element{
-					{Tag: viewsiface.ElementAction, Action: viewsiface.Action{Call: rename2, Label: "Reset", Confirm: "Sure?"}}}}}},
-			{Tag: viewsiface.ElementForm, Form: viewsiface.Form{Action: viewsiface.Action{Call: viewsiface.Call{Method: rename},
-				Then: &viewsiface.ViewLink{View: "thing", Input: &viewsiface.ViewInput{Type: thing, Set: []viewsiface.Assign{{To: []uint64{id}, From: item(id)}}}}}}},
-			{Tag: viewsiface.ElementAction, Action: viewsiface.Action{Call: viewsiface.Call{Method: rename},
-				Then: &viewsiface.ViewLink{View: "job", Facet: &jobs, Input: &viewsiface.ViewInput{Set: []viewsiface.Assign{{To: []uint64{}, From: item(id)}}}}}},
-			{Tag: viewsiface.ElementSection, Section: viewsiface.Section{Title: "More", Body: []viewsiface.Element{{Tag: viewsiface.ElementLink}}}},
+					viewsiface.El(viewsiface.Action{Command: viewsiface.Command{Common: viewsiface.Common{ID: "reset"}, Call: &rename2, Label: "Reset", Confirm: "Sure?"}})}}}),
+			viewsiface.El(viewsiface.Form{Command: viewsiface.Command{Common: viewsiface.Common{ID: "edit"}, Call: &viewsiface.Call{Method: rename},
+				Then: &viewsiface.ViewLink{View: "thing", Input: &viewsiface.ViewInput{Type: thing, Set: []viewsiface.Assign{{To: []uint64{0}, From: input(0)}}}}},
+				Present: viewsiface.PresentInline}),
+			viewsiface.El(viewsiface.Action{Command: viewsiface.Command{Call: &viewsiface.Call{Method: rename},
+				Then: &viewsiface.ViewLink{View: "job", Facet: &jobs, Input: &viewsiface.ViewInput{Set: []viewsiface.Assign{{To: []uint64{}, From: input(0)}}}}}}),
+			viewsiface.El(viewsiface.Section{Title: "More", Body: []viewsiface.Element{viewsiface.El(viewsiface.ViewLink{})}}),
 		}},
 	}
 	for n, w := range want {
-		got, err := viewsiface.Decode(views[n])
-		if err != nil || !reflect.DeepEqual(got, w) {
-			t.Errorf("view %q (%v):\ngot  %+v\nwant %+v", n, err, got, w)
-		}
+		same(t, "view "+n, authored(t, m, n), w)
 	}
 }
 
@@ -117,14 +432,11 @@ func TestAuthoredViews(t *testing.T) {
 // manifest in its sparrow.assets, which `generate sparrow` writes beside it
 // (sparrow.language.apis.sparrow.descriptions.view_assets).
 func TestViewAssets(t *testing.T) {
-	inline, res := build(t, map[string]string{"index.spar": thingsTree})
-	if res.Diags.HasErrors() {
-		t.Fatal(diags(res))
-	}
-	m, res := build(t, map[string]string{"index.spar": strings.Replace(thingsTree, `sparrow.facet("acme.things", case = camel)`, `sparrow.facet("acme.things", case = camel, view_assets = true)`, 1)})
-	if res.Diags.HasErrors() {
-		t.Fatal(diags(res))
-	}
+	views := `
+  view("", {body = [{link = {view = "thing"}}]})
+  view("thing", {title = "Thing", input = Thing, body = [{text = "A thing."}]})`
+	inline := buildOK(t, thingsWith(views))
+	m := buildOK(t, strings.Replace(thingsWith(views), `sparrow.facet("acme.things")`, `sparrow.facet("acme.things", view_assets = true)`, 1))
 	f := m.Facets[0]
 	if _, ok := f.Def.Annotations[viewsiface.Annotation]; ok {
 		t.Fatal("the facet still carries its views in the annotation")
@@ -177,17 +489,7 @@ func TestViewAssets(t *testing.T) {
 
 // view_assets on a facet with no view to write is reported.
 func TestViewAssetsWithoutViews(t *testing.T) {
-	_, res := build(t, map[string]string{"index.spar": shead + `
-things: service {
-  get(id: String): call(String)
-}
-
-acme_things: sparrow.facet("acme.things", view_assets = true) {
-  service(things) {
-    get = method()
-  }
-}
-`})
+	_, res := build(t, map[string]string{"index.spar": strings.Replace(thingsWith(""), `sparrow.facet("acme.things")`, `sparrow.facet("acme.things", view_assets = true)`, 1)})
 	if !strings.Contains(diags(res), "authors no view") {
 		t.Fatalf("diagnostics: %s", diags(res))
 	}
@@ -196,61 +498,161 @@ acme_things: sparrow.facet("acme.things", view_assets = true) {
 // A facet names its views provider with views_from(…), as the annotation's
 // text.
 func TestViewsFrom(t *testing.T) {
-	m, res := build(t, map[string]string{"index.spar": shead + `
-things: service {
-  get(id: String): call(String)
-}
-
-acme_things: sparrow.facet("acme.things") {
-  service(things) {
-    get = method()
-  }
-  views_from("acme.things.views")
-}
-`})
-	if res.Diags.HasErrors() {
-		t.Fatal(diags(res))
-	}
-	var provider string
+	m := buildOK(t, thingsWith(`views_from("acme.things.views")`))
 	d := cbor.NewDecoder(m.Facets[0].Def.Annotations["sparrow.views"])
-	if provider, _ = d.Text(); provider != "acme.things.views" {
+	if provider, _ := d.Text(); provider != "acme.things.views" {
 		t.Fatalf("sparrow.views is %q", provider)
 	}
+}
+
+// A view declares the values of state it keeps, by type; a source reaches
+// one, a condition tests values, and a command writes one when it succeeds
+// (sparrow.views.state).
+func TestViewState(t *testing.T) {
+	m := buildOK(t, thingsWith(`
+  view("", {
+    input = Thing,
+    state = [
+      {name = "q", type = String, initial = "x"},
+      {name = "picked", type = String, many = true},
+      {name = "n", type = Int, initial = {input = [size]}},
+      {name = "last", type = Thing, initial = {input = []}},
+      {name = "flag", type = Bool, initial = true},
+    ],
+    body = [
+      {show = {id = "s", from = {state = {name = "last"}}, display = {fields = [[name]]},
+        when = {all = [
+          {holds = {state = {name = "last", path = [id]}}},
+          {compare = {source = {state = {name = "n"}}, op = greater, value = -3}},
+          {not = {holds = {input = [size]}}},
+          {any = [{compare = {source = {input = [name]}, value = "x"}}, {holds = {state = {name = "flag"}}}]},
+        ]}}},
+      {action = {id = "remember", label = "Remember", enabled = {holds = {state = {name = "q"}}},
+        write = [{state = "last", from = {input = []}}, {state = "q", from = {input = [name]}}, {state = "picked"}, {state = "flag", from = false}]}},
+      {form = {id = "rename", call = {method = rename}, fields = [{path = [name], state = "q"}], write = [{state = "last", from = {item = []}}]}},
+    ],
+  })`))
+	f := m.Facets[0]
+	thing := sparrowType(t, f, "Thing").ID
+	rename := sparrowMethod(t, m, "rename").ID
+	got := authored(t, m, "")
+	lit := func(l viewsiface.Literal) *viewsiface.Source {
+		return &viewsiface.Source{Tag: viewsiface.SourceValue, Value: l}
+	}
+	input0 := input()
+	wantState := []viewsiface.State{
+		{Name: "q", Type: schema.TypeString, Initial: lit(viewsiface.Literal{Tag: viewsiface.LiteralText, Text: "x"})},
+		{Name: "picked", Type: schema.TypeString, Many: true},
+		{Name: "n", Type: schema.TypeInt, Initial: &viewsiface.Source{Tag: viewsiface.SourceInput, Input: []uint64{2}}},
+		{Name: "last", Type: thing, Initial: &input0},
+		{Name: "flag", Type: schema.TypeBool, Initial: lit(viewsiface.Literal{Tag: viewsiface.LiteralBool, Bool: true})},
+	}
+	same(t, "state", got.State, wantState)
+	compare := func(src viewsiface.Source, op uint64, l viewsiface.Literal) viewsiface.Condition {
+		return viewsiface.Condition{Tag: viewsiface.ConditionCompare, Compare: viewsiface.Comparison{Source: src, Op: viewsiface.CompareOp(op), Value: l}}
+	}
+	holds := func(src viewsiface.Source) viewsiface.Condition {
+		return viewsiface.Condition{Tag: viewsiface.ConditionHolds, Holds: src}
+	}
+	when := &viewsiface.Condition{Tag: viewsiface.ConditionAll, All: []viewsiface.Condition{
+		holds(state("last", 0)),
+		compare(state("n"), uint64(viewsiface.OpGreater), viewsiface.Literal{Tag: viewsiface.LiteralInt, Int: -3}),
+		{Tag: viewsiface.ConditionNot, Not: &viewsiface.Condition{Tag: viewsiface.ConditionHolds, Holds: input(2)}},
+		{Tag: viewsiface.ConditionAny, Any: []viewsiface.Condition{
+			compare(input(1), 0, viewsiface.Literal{Tag: viewsiface.LiteralText, Text: "x"}),
+			holds(state("flag")),
+		}},
+	}}
+	want := []viewsiface.Element{
+		viewsiface.El(viewsiface.Show{Common: viewsiface.Common{ID: "s", When: when}, From: &viewsiface.Source{Tag: viewsiface.SourceState, State: viewsiface.StateRef{Name: "last"}},
+			Display: &viewsiface.Display{Fields: [][]uint64{{1}}}}),
+		viewsiface.El(viewsiface.Action{Command: viewsiface.Command{Common: viewsiface.Common{ID: "remember"}, Label: "Remember",
+			Enabled: &viewsiface.Condition{Tag: viewsiface.ConditionHolds, Holds: state("q")},
+			Write: []viewsiface.Write{{State: "last", From: &input0}, {State: "q", From: ptr(input(1))}, {State: "picked"},
+				{State: "flag", From: lit(viewsiface.Literal{Tag: viewsiface.LiteralBool})}}}}),
+		viewsiface.El(viewsiface.Form{Command: viewsiface.Command{Common: viewsiface.Common{ID: "rename"}, Call: &viewsiface.Call{Method: rename},
+			Write: []viewsiface.Write{{State: "last", From: ptr(item())}}},
+			Fields: []viewsiface.FormField{{Path: []uint64{1}, State: "q"}}}),
+	}
+	// The compare's op is left out where the author leaves it, which is equality.
+	want[0].Show.When.All[3].Any[0].Compare.Op = 0
+	same(t, "body", got.Body, want)
+}
+
+func ptr[T any](v T) *T { return &v }
+
+// dump writes a value of the model compactly, leaving out what is unset.
+func dump(v reflect.Value) string {
+	switch v.Kind() {
+	case reflect.Pointer:
+		if v.IsNil() {
+			return "nil"
+		}
+		return "&" + dump(v.Elem())
+	case reflect.Slice:
+		var parts []string
+		for i := range v.Len() {
+			parts = append(parts, dump(v.Index(i)))
+		}
+		return "[" + strings.Join(parts, " ") + "]"
+	case reflect.Struct:
+		var parts []string
+		for i := range v.NumField() {
+			if f := v.Field(i); !f.IsZero() {
+				parts = append(parts, v.Type().Field(i).Name+":"+dump(f))
+			}
+		}
+		return "{" + strings.Join(parts, " ") + "}"
+	}
+	return fmt.Sprint(v.Interface())
+}
+
+// same reports got and want that differ, as the values of the model that
+// they are.
+func same(t *testing.T, what string, got, want any) {
+	t.Helper()
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("%s:\ngot  %s\nwant %s", what, dump(reflect.ValueOf(got)), dump(reflect.ValueOf(want)))
+	}
+}
+
+// checkViews builds the facet with the statements and reports what its
+// diagnostics don't say: a statement whose want is empty compiles.
+func checkViews(t *testing.T, cases map[string]string) {
+	t.Helper()
+	for stmts, want := range cases {
+		_, res := build(t, map[string]string{"index.spar": thingsWith(stmts)})
+		got := diags(res)
+		switch {
+		case want == "" && res.Diags.HasErrors():
+			t.Errorf("%s:\n%s", stmts, got)
+		case want != "" && !strings.Contains(got, want):
+			t.Errorf("%s:\ngot  %q\nwant %q", stmts, got, want)
+		}
+	}
+}
+
+// inView is the statement of a view `a` with an input, some state and the
+// elements.
+func inView(body string) string {
+	return `view("a", {input = Thing,
+    state = [{name = "n", type = Int}, {name = "q", type = String}, {name = "many", type = String, many = true}, {name = "last", type = Thing}],
+    body = [` + body + `]})`
 }
 
 // A view that names what its facet lacks, or a facet that has views of two
 // kinds, is reported at the place.
 func TestViewDiagnostics(t *testing.T) {
-	facet := func(stmts string) string {
-		return shead + `
-things: service {
-  get(id: String): call(Thing)
-  list(): call(Stream(Thing))
-}
-
-Thing: type {
-  id: String
-  parent?: Thing
-}
-
-acme_things: sparrow.facet("acme.things") {
-  service(things) {
-    get = method()
-    list = method()
-  }
-  ` + stmts + `
-}
-`
-	}
-	for stmts, want := range map[string]string{
+	checkViews(t, map[string]string{
 		`view("a", {body = [{show = {call = {method = fetch}}}]})`:                                                                               "acme.things has no call fetch",
 		`view("a", {input = Gadget, body = []})`:                                                                                                 "acme.things has no type Gadget",
-		`view("a", {body = [{show = {call = {method = get, set = [{to = [key], from = {value = {text = "x"}}}]}}}]})`:                            "GetInput has no member key",
+		`view("a", {body = [{show = {call = {method = get, set = [{to = [key], from = "x"}]}}}]})`:                                               "GetInput has no member key",
 		`view("a", {body = [{show = {call = {method = list}, display = {fields = [[id], [nope]]}}}]})`:                                           "Thing has no member nope",
-		`view("a", {body = [{action = {call = {method = get, set = [{to = [id], from = {item = [id]}}]}}}]})`:                                    "the item at hand has no member id: there is no value to follow it from",
-		`view("a", {body = [{action = {call = {method = get, set = [{to = [id], from = {input = [id]}}]}}}]})`:                                   "the view's input has no member id",
 		`view("a", {body = [{show = {call = {method = list}, display = {fields = [[parent], [parent, parent]]}}}]})`:                             "", // optionals and the type's own members are followed
 		`view("a", {body = [{shows = {}}]})`:                                                                                                     "an element has no member shows",
+		`view("a", {body = [{text = "a", divider = {}}]})`:                                                                                       "an element is one of text, show,",
+		`view("a", {body = [{text = 3}]})`:                                                                                                       "text is written as text",
+		`view("a", {})`:                                                                                                                          "a view has no body",
 		`view("A b", {body = []})`:                                                                                                               `"A b" isn't a view name`,
 		"view(\"a\", {body = []})\n  view(\"a\", {body = []})":                                                                                   `acme.things has a view named "a" already`,
 		"view(\"a\", {body = []})\n  views_from(\"acme.things.views\")":                                                                          `acme.things has view("a", …) already`,
@@ -258,22 +660,163 @@ acme_things: sparrow.facet("acme.things") {
 		"views_from(\"a\")\n  views_from(\"b\")":                                                                                                 `acme.things has views_from("a") already`,
 		`view("a", {body = [{link = {facet = "acme.jobs", view = "job", input = {type = Thing, set = []}}}]})`:                                   "leaves the input's type out",
 		`view("a", {input = Thing, body = [{link = {facet = "acme.jobs", input = {set = [{to = [], from = {input = []}}]}}}]})`:                  "sets its whole input from one value of a built-in type",
-		`view("a", {body = [{link = {facet = "Acme"}}]})`:                                                                                        "isn't a facet's name",
+		`view("a", {body = [{link = {facet = "Acme"}}]})`:                                                                                        "that isn't a facet's name",
 		`view("a", {input = Thing, body = [{link = {facet = {input = [parent]}}}]})`:                                                             "a link's facet is a String",
 		`view("a", {input = Thing, body = [{link = {facet = {input = [id]}, view = "x", input = {set = [{to = [], from = {input = [id]}}]}}}]})`: "",
-	} {
-		_, res := build(t, map[string]string{"index.spar": facet(stmts)})
-		got := diags(res)
-		if want == "" {
-			if res.Diags.HasErrors() {
-				t.Errorf("%s:\n%s", stmts, got)
+		`view("a", {body = [{link = {url = "https://example.com"}}]})`:                                                                           "",
+	})
+}
+
+// What a view reads at hand: the item, the input, and what a call yields
+// (sparrow.views.model.item_at_hand).
+func TestViewItemAtHand(t *testing.T) {
+	checkViews(t, map[string]string{
+		// No input, no item.
+		`view("a", {body = [{action = {call = {method = get, set = [{to = [id], from = {item = [id]}}]}}}]})`:  "there is no item at hand",
+		`view("a", {body = [{action = {call = {method = get, set = [{to = [id], from = {input = [id]}}]}}}]})`: "the view has no input",
+		`view("a", {body = [{text = {text = "x", when = {holds = {item = []}}}}]})`:                            "there is no item at hand",
+		`view("a", {body = [{show = {}}]})`:       "a show with no call or source shows the item at hand",
+		`view("a", {body = [{record = {}}]})`:     "a record with no call draws the item at hand",
+		`view("a", {body = [{collection = {}}]})`: "a collection with no call draws the item at hand",
+		// A path follows the type at hand.
+		inView(`{action = {call = {method = get, set = [{to = [id], from = {input = [nope]}}]}}}`): "Thing has no member nope",
+		// The elements of a display and of a collection see each thing.
+		inView(`{show = {call = {method = list}, display = {each = [{action = {call = {method = get, set = [{to = [id], from = {item = [id]}}]}}}]}}}`):                                                                "",
+		inView(`{show = {call = {method = list}, display = {each = [{action = {call = {method = get, set = [{to = [id], from = {item = [nope]}}]}}}]}}}`):                                                              "Thing has no member nope",
+		inView(`{show = {call = {method = list}, display = {each = [{metric = {path = [size]}}]}}}`):                                                                                                                   "",
+		inView(`{collection = {call = {method = list}, actions = [{action = {call = {method = get, set = [{to = [id], from = {item = [id]}}]}, undo = {method = get, set = [{to = [id], from = {item = [id]}}]}}}]}}`): "",
+		// A group's actions see the value the group is by.
+		inView(`{collection = {call = {method = list}, group = [name], group_actions = [{action = {call = {method = get, set = [{to = [id], from = {item = []}}]}}}]}}`):   "",
+		inView(`{collection = {call = {method = list}, group = [name], group_actions = [{action = {call = {method = get, set = [{to = [id], from = {item = [id]}}]}}}]}}`): "string has no member id",
+		// What follows a call sees its result: a command's write, its then and its result.
+		inView(`{action = {call = {method = rename}, write = [{state = "last", from = {item = []}}]}}`):                                         "",
+		inView(`{action = {call = {method = rename}, write = [{state = "last", from = {item = [nope]}}]}}`):                                     "Thing has no member nope",
+		inView(`{action = {call = {method = rename}, then = {view = "a", input = {type = Thing, set = [{to = [id], from = {item = [id]}}]}}}}`): "",
+		inView(`{action = {call = {method = rename}, result = {fields = [[name], [nope]]}}}`):                                                   "Thing has no member nope",
+		`view("a", {body = [{action = {then = {view = "a", input = {type = Thing, set = [{to = [id], from = {item = [id]}}]}}}}]})`:             "there is no item at hand",
+		// An action with no call acts on the item at hand, and its undo sees it too.
+		inView(`{collection = {call = {method = list}, actions = [{action = {write = [{state = "q", from = {item = [name]}}]}}]}}`):                                   "",
+		`view("a", {body = [{action = {call = {method = get, set = [{to = [id], from = "x"}]}, undo = {method = get, set = [{to = [id], from = {item = [id]}}]}}}]})`: "there is no item at hand",
+		// A form's initial values come from what its load gives.
+		inView(`{form = {call = {method = rename}, load = {method = get, set = [{to = [id], from = {input = [id]}}]}, initial = [{to = [name], from = {item = [name]}}]}}`): "",
+		inView(`{form = {call = {method = rename}, load = {method = get, set = [{to = [id], from = {input = [id]}}]}, initial = [{to = [name], from = {item = [nope]}}]}}`): "Thing has no member nope",
+		inView(`{form = {label = "x"}}`): "a form has a call",
+		inView(`{form = {call = {method = rename}, fields = [{path = [id], label = "Id"}, {path = [nope]}]}}`): "RenameInput has no member nope",
+	})
+}
+
+// What a view says of its state is checked: its names, its types, where it is
+// read and where it is written (sparrow.language.apis.sparrow.descriptions.view_checks).
+func TestViewStateDiagnostics(t *testing.T) {
+	checkViews(t, map[string]string{
+		`view("a", {state = [{name = "x", type = String}, {name = "x", type = Int}], body = []})`:                                          "the view declares the state x twice",
+		`view("a", {state = [{name = "X", type = String}], body = []})`:                                                                    `"X" isn't the name of a value of state`,
+		`view("a", {state = [{name = "x", type = Gadget}], body = []})`:                                                                    "acme.things has no type Gadget, and it is no built-in type",
+		`view("a", {state = [{name = "x"}], body = []})`:                                                                                   "a state has no type",
+		`view("a", {state = [{type = String}], body = []})`:                                                                                "a state has no name",
+		`view("a", {state = [{name = "x", type = Thing, many = true}, {name = "z", type = Uuid}, {name = "w", type = Float}], body = []})`: "",
+		// A state a view reads or writes is one it declares.
+		`view("a", {body = [{input = {state = "nope"}}]})`:                                        "the view declares no state nope",
+		`view("a", {body = [{action = {write = [{state = "nope"}]}}]})`:                           "the view declares no state nope",
+		`view("a", {body = [{show = {from = {state = {name = "nope"}}}}]})`:                       "the view declares no state nope",
+		`view("a", {body = [{text = {text = "x", when = {holds = {state = {name = "nope"}}}}}]})`: "the view declares no state nope",
+		inView(`{collection = {call = {method = list}, select = {state = "nope"}}}`):              "the view declares no state nope",
+		inView(`{form = {call = {method = rename}, fields = [{path = [name], state = "nope"}]}}`): "the view declares no state nope",
+		inView(`{tabs = {state = "nope", tabs = []}}`):                                            "the view declares no state nope",
+		// A state starts as a literal or a part of the view's input.
+		`view("a", {state = [{name = "a", type = String}, {name = "b", type = String, initial = {state = {name = "a"}}}], body = []})`: "the initial value of a state is a literal or a part of the view's input",
+		`view("a", {state = [{name = "b", type = String, initial = {item = []}}], body = []})`:                                         "the initial value of a state is a literal or a part of the view's input",
+		`view("a", {input = Thing, state = [{name = "n", type = Int, initial = {input = [name]}}], body = []})`:                        "its initial value is a",
+		`view("a", {input = Thing, state = [{name = "n", type = Int, initial = {input = [size]}}], body = []})`:                        "",
+		// A value is written into a state of its own type.
+		inView(`{action = {write = [{state = "n", from = {input = [name]}}]}}`):                                        "the value written is a",
+		inView(`{action = {write = [{state = "q", from = {input = [name]}}, {state = "last", from = {input = []}}]}}`): "",
+		inView(`{action = {write = [{state = "many", from = {input = [name]}}]}}`):                                     "the state many holds",
+		inView(`{form = {call = {method = rename}, fields = [{path = [name], state = "n"}]}}`):                         "the entry is a",
+		inView(`{form = {call = {method = rename}, fields = [{path = [name], state = "q"}]}}`):                         "",
+		inView(`{collection = {call = {method = list}, select = {state = "n"}}}`):                                      "a select chooses the key of an entry",
+		inView(`{collection = {call = {method = list}, select = {state = "q"}}}`):                                      "",
+		inView(`{collection = {call = {method = list}, select = {state = "q", many = true}}}`):                         "a select with many chooses several keys",
+		inView(`{collection = {call = {method = list}, select = {state = "many"}}}`):                                   "a select chooses one key, and the state many holds a list",
+		inView(`{collection = {call = {method = list}, select = {state = "many", many = true}}}`):                      "",
+		inView(`{tabs = {state = "n", tabs = []}}`):                                                                    "the id of the section shown by tabs",
+		inView(`{tabs = {state = "q", tabs = []}}`):                                                                    "",
+		// An element has one id, written in the grammar, and its enums and
+		// literals are what the contract gives.
+		inView(`{text = {id = "a", text = "x"}}, {divider = {id = "a"}}`):                                     `two elements of the view have the id "a"`,
+		inView(`{text = {id = "a b", text = "x"}}`):                                                           `"a b" isn't an element id`,
+		inView(`{notice = {tone = info}}`):                                                                    "a notice has no text",
+		inView(`{notice = {tone = fine, text = "x"}}`):                                                        "tone is one of neutral, info, positive, caution, critical",
+		inView(`{action = {emphasis = loud}}`):                                                                "emphasis is one of primary, secondary, quiet, danger",
+		inView(`{action = {emphasis = danger, menu = maybe}}`):                                                "menu is true or false",
+		inView(`{text = {text = "x", when = {compare = {source = {input = [name]}, value = {text = "x"}}}}}`): "a literal is true or false, a whole number or text",
+		inView(`{text = {text = "x", when = {holds = {input = []}, not = {holds = {input = []}}}}}`):          "a condition is one of holds, compare, not, all, any",
+		inView(`{text = {text = "x", when = {all = {holds = {input = []}}}}}`):                                "all is written as a list",
+		inView(`{stack = {axis = vertical, bodys = []}}`):                                                     "a stack has no member bodys",
+		inView(`{stack = {axis = vertical}}`):                                                                 "a stack has no body",
+	})
+}
+
+// The paths of a collection, of its items and of what a view does with them
+// compile to the tags of the facet's types.
+func TestAuthoredCollection(t *testing.T) {
+	m := buildOK(t, itemsTree)
+	f := m.Facets[0]
+	itemID := sparrowType(t, f, "ItemId").ID
+	list, get, update, del, stats := sparrowMethod(t, m, "list_items").ID, sparrowMethod(t, m, "get_item").ID, sparrowMethod(t, m, "update_item").ID,
+		sparrowMethod(t, m, "delete_item").ID, sparrowMethod(t, m, "stats").ID
+	// The tags of Item: id, title, body, state, updated_at, meta, parent; of
+	// ItemPage: items, next_page_token; of ListItemsInput: query, page_token, state.
+	byID := func(v *viewsiface.View, id string) viewsiface.Element {
+		for _, e := range v.Body {
+			if e.Tag == viewsiface.ElementCollection && e.Collection.ID == id {
+				return e
 			}
-			continue
 		}
-		if !strings.Contains(got, want) {
-			t.Errorf("%s:\ngot  %q\nwant %q", stmts, got, want)
-		}
+		t.Fatalf("no collection %q", id)
+		return viewsiface.Element{}
 	}
+	forItem := func(method uint64) *viewsiface.Call {
+		return &viewsiface.Call{Method: method, Set: []viewsiface.Assign{{To: []uint64{0}, From: item(0)}}}
+	}
+	command := func(id, label string, write ...viewsiface.Write) viewsiface.Element {
+		return viewsiface.El(viewsiface.Action{Command: viewsiface.Command{Common: viewsiface.Common{ID: id}, Label: label, Write: write}})
+	}
+	want := viewsiface.El(viewsiface.Collection{
+		Common: viewsiface.Common{ID: "all-items", When: &viewsiface.Condition{Tag: viewsiface.ConditionNot, Not: &viewsiface.Condition{Tag: viewsiface.ConditionCompare,
+			Compare: viewsiface.Comparison{Source: state("zoom"), Op: viewsiface.OpLess, Value: viewsiface.Literal{Tag: viewsiface.LiteralInt, Int: 1}}}}},
+		Call: &viewsiface.Call{Method: list}, Path: []uint64{0}, Key: []uint64{0},
+		Item:    &viewsiface.Item{Title: []uint64{1}, Subtitle: []uint64{2}, Summary: []uint64{2}, Status: []uint64{3}, Time: []uint64{4}, Person: []uint64{1}, Image: []uint64{1}, Badges: [][]uint64{{3}}},
+		Columns: [][]uint64{{1}, {3}}, Layout: viewsiface.LayoutTable, Group: []uint64{3}, Density: viewsiface.DensityCompact, Search: true,
+		Sort: []viewsiface.Sort{{Path: []uint64{1}, Label: "Title", Descending: true}},
+		Open: &viewsiface.ViewLink{View: "item", Input: &viewsiface.ViewInput{Type: itemID, Set: []viewsiface.Assign{{To: []uint64{}, From: item(0)}}}},
+		Actions: []viewsiface.Element{viewsiface.El(viewsiface.Action{
+			Command: viewsiface.Command{Common: viewsiface.Common{ID: "delete"}, Call: forItem(del), Icon: "trash", Emphasis: viewsiface.EmphasisDanger}, Undo: forItem(update)})},
+		Commands:     []viewsiface.Element{viewsiface.El(viewsiface.Action{Command: viewsiface.Command{Common: viewsiface.Common{ID: "reload"}, Call: &viewsiface.Call{Method: stats}, Label: "Reload"}})},
+		Bulk:         []viewsiface.Element{command("forget", "Forget the chosen", viewsiface.Write{State: "chosen"})},
+		GroupActions: []viewsiface.Element{command("publish-all", "Publish all", viewsiface.Write{State: "pick", From: ptr(item())})},
+		Add: &viewsiface.Form{Command: viewsiface.Command{Common: viewsiface.Common{ID: "new"}, Call: &viewsiface.Call{Method: update}, Label: "New"}, Fields: []viewsiface.FormField{
+			{Path: []uint64{1}, Label: "Title", Help: "Its title.", Control: viewsiface.ControlMultiline, Placeholder: "A title",
+				When: &viewsiface.Condition{Tag: viewsiface.ConditionHolds, Holds: state("agree")}},
+			{Path: []uint64{2}, Control: viewsiface.ControlChoice, Choices: []viewsiface.Choice{{Value: viewsiface.Literal{Tag: viewsiface.LiteralText, Text: "draft"}, Label: "Draft", Icon: "pencil"}},
+				Options: &viewsiface.Collection{Call: &viewsiface.Call{Method: list}, Path: []uint64{0}}},
+		}},
+		Query: []uint64{0}, Filters: []viewsiface.FormField{{Path: []uint64{2}, Label: "State", State: "pick"}},
+		Page: &viewsiface.Paging{Token: []uint64{1}, Next: []uint64{1}}, Empty: "No items yet.",
+		Select: &viewsiface.Selection{State: "chosen", Many: true}, Each: []viewsiface.Element{viewsiface.El(viewsiface.Text{Text: "an item"})},
+	})
+	same(t, "collection", byID(authored(t, m, ""), "all-items"), want)
+	// A stream is kept by a key, an entry's removal is the key of the entry
+	// to drop, and a thing stands under its parent.
+	live := viewsiface.El(viewsiface.Collection{Common: viewsiface.Common{ID: "live"}, Call: &viewsiface.Call{Method: sparrowMethod(t, m, "watch_items").ID},
+		Path: []uint64{0}, Key: []uint64{0, 0}, Remove: []uint64{1}, Parent: []uint64{6}})
+	same(t, "live collection", byID(authored(t, m, ""), "live"), live)
+	// A record shows one thing: its paths start at what its call gives.
+	rec := authored(t, m, "item").Body[0]
+	wantRec := viewsiface.El(viewsiface.Record{Common: viewsiface.Common{ID: "item"}, Call: &viewsiface.Call{Method: get, Set: []viewsiface.Assign{{To: []uint64{0}, From: input()}}},
+		Path: []uint64{}, Item: &viewsiface.Item{Title: []uint64{1}}, Groups: []viewsiface.FieldGroup{{Title: "Facts", Fields: [][]uint64{{3}, {4}}, Columns: 2}},
+		Actions: rec.Record.Actions})
+	same(t, "record", rec, wantRec)
 }
 
 // The facet of a watch: a stream of events, first the things there are, then
@@ -299,7 +842,7 @@ Event: union {
   synced: Synced
 }
 
-acme_things: sparrow.facet("acme.things", case = camel) {
+acme_things: sparrow.facet("acme.things") {
   service(things) {
     get = method<idempotent>()
     watch = method<idempotent>()
@@ -319,8 +862,8 @@ func watchView(display string) string { return strings.Replace(watchTree, "DISPL
 // (sparrow.language.apis.sparrow.descriptions.watch_keys).
 func TestWatchDisplay(t *testing.T) {
 	forget := func(m *rpc.Model) viewsiface.Element {
-		call := viewsiface.Call{Method: sparrowMethod(t, m, "forget").ID, Set: []viewsiface.Assign{{To: []uint64{0}, From: viewsiface.Source{Tag: viewsiface.SourceItem, Path: []uint64{0, 0}}}}}
-		return viewsiface.Element{Tag: viewsiface.ElementAction, Action: viewsiface.Action{Call: call, Label: "Forget"}}
+		call := viewsiface.Call{Method: sparrowMethod(t, m, "forget").ID, Set: []viewsiface.Assign{{To: []uint64{0}, From: item(0, 0)}}}
+		return viewsiface.El(viewsiface.Action{Command: viewsiface.Command{Call: &call, Label: "Forget"}})
 	}
 	for display, want := range map[string]func(m *rpc.Model) *viewsiface.Display{
 		// An event is the item: its variants are followed by name.
@@ -332,17 +875,8 @@ func TestWatchDisplay(t *testing.T) {
 			return &viewsiface.Display{Path: []uint64{0}, Key: []uint64{0, 0}, Remove: []uint64{1}, Fields: [][]uint64{{1}}, Latest: true}
 		},
 	} {
-		m, res := build(t, map[string]string{"index.spar": watchView(display)})
-		if res.Diags.HasErrors() {
-			t.Fatalf("%s:\n%s", display, diags(res))
-		}
-		view, err := viewsiface.Decode(viewsiface.Authored(m.Facets[0].Def.Annotations)[""])
-		if err != nil {
-			t.Fatal(err)
-		}
-		if got := view.Body[0].Show.Display; !reflect.DeepEqual(got, want(m)) {
-			t.Errorf("%s:\ngot  %+v\nwant %+v", display, got, want(m))
-		}
+		m := buildOK(t, watchView(display))
+		same(t, display, authored(t, m, "").Body[0].Show.Display, want(m))
 	}
 }
 
@@ -368,183 +902,105 @@ func TestWatchDisplayDiagnostics(t *testing.T) {
 	}
 }
 
-// The facet of the things views: a thing with a key, its list, its page and
-// its commands.
-const notesTree = shead + `
-notes: service {
-  list_notes(query?: String, page_token?: String, state?: NoteState): call(NotePage)
-  get_note(id: NoteId): call(Note)
-  update_note(id: NoteId, title?: String): call(Note)
-  delete_note(id: NoteId): call
-  stats(): call(Stats)
-}
-
-NoteId = String
-
-NoteState: enum {
-  draft: Self
-  published: Self
-}
-
-Note: type {
-  id: NoteId
-  title: String
-  body: String
-  state: NoteState
-  updated_at: Timestamp
-}
-
-NotePage: type {
-  notes: List(Note)
-  next_page_token?: String
-}
-
-Stats: type {
-  count: Int
-  limit: Int
-}
-
-acme_notes: sparrow.facet("acme.notes", case = camel) {
-  service(notes) {
-    list_notes = method<idempotent>()
-    get_note = method<idempotent>()
-    update_note = method()
-    delete_note = method()
-    stats = method<idempotent>()
-  }
-
-  view("", {
-    title = "Notes",
-    summary = "All notes.",
-    icon = "notebook",
-    actions = [{link = {view = "help", icon = "circle-help"}}],
-    body = [
-      {collection = {
-        call = {method = list_notes},
-        path = [notes],
-        item = {title = [title], status = [state], time = [updated_at], badges = [[state]]},
-        columns = [[title], [state]],
-        layout = table,
-        open = {view = "note", input = {type = NoteId, set = [{to = [], from = {item = [id]}}]}},
-        actions = [{action = {call = {method = delete_note, set = [{to = [id], from = {item = [id]}}]}, intent = destructive, icon = "trash"}}],
-        add = {call = {method = update_note}, label = "New"},
-        query = [query],
-        filters = [{path = [state], label = "State"}],
-        page = {token = [page_token], next = [next_page_token]},
-        empty = "No notes yet.",
-      }},
-      {metric = {call = {method = stats}, path = [count], of = [limit], label = "Used"}},
-      {notice = {tone = caution, title = "Careful", text = "Notes are public."}},
-      {tabs = {tabs = [{title = "A", body = [{text = "a"}]}, {title = "B", summary = "More", collapsed = true, body = []}]}},
-    ],
-  })
-
-  view("note", {
-    input = NoteId,
-    body = [
-      {record = {
-        call = {method = get_note, set = [{to = [id], from = {input = []}}]},
-        groups = [{title = "Facts", fields = [[state], [updated_at]]}],
-        actions = [{form = {
-          call = {method = update_note, set = [{to = [id], from = {input = []}}]},
-          load = {method = get_note, set = [{to = [id], from = {input = []}}]},
-          initial = [{to = [title], from = {item = [title]}}],
-          fields = [{path = [title], label = "Title", help = "Its title", control = multiline}],
-          intent = primary,
-        }}],
-      }},
-      {content = {call = {method = get_note, set = [{to = [id], from = {input = []}}]}, path = [body], media_type = "text/markdown"}},
-      {embed = {web = "editor", height = 400, fallback = [{text = "Edit it in a client that runs code."}]}},
-    ],
-  })
-}
-`
-
-// A view of things compiles every element of the 2.1 model, with its calls, types
-// and members by name.
-func TestAuthoredThingViews(t *testing.T) {
-	m, res := build(t, map[string]string{"index.spar": notesTree})
-	if res.Diags.HasErrors() {
-		t.Fatal(diags(res))
-	}
+// A facet writes its places with nav(…), in the order written, in its
+// sparrow.navigation annotation, with the thing at hand of each
+// (sparrow.language.apis.sparrow.descriptions.authored_navigation).
+func TestAuthoredNavigation(t *testing.T) {
+	m := buildOK(t, thingsWith(`
+  nav("things", {kind = collection, title = "Things", purpose = browse,
+    collection = {call = {method = list}, open = {view = "history", input = {type = Thing, set = [{to = [id], from = {item = [id]}}]}}}})
+  nav("history", {kind = page, for = {kind = "thing"}, title = "History",
+    open = {view = "history", input = {type = Thing, set = [{to = [id], from = {item = []}}]}},
+    badge = {call = {method = count, set = [{to = [parent], from = {item = []}}]}}})
+  nav("history.later", {kind = page, in = {node = "history"},
+    open = {view = "history", input = {type = Thing, set = [{to = [id], from = {item = []}}]}}})
+  nav("hosts", {kind = page, for = {kind = "space", facet = "acme.spaces"},
+    open = {view = "history", input = {type = Thing, set = [{to = [id], from = {item = []}}]}}})
+  nav("settings", {kind = area, in = {node = "main", facet = "acme.hub"}})`))
 	f := m.Facets[0]
-	views := viewsiface.Authored(f.Def.Annotations)
-	id := sparrowType(t, f, "NoteId").ID
-	list, get, update, del, stats := sparrowMethod(t, m, "listNotes").ID, sparrowMethod(t, m, "getNote").ID, sparrowMethod(t, m, "updateNote").ID,
-		sparrowMethod(t, m, "deleteNote").ID, sparrowMethod(t, m, "stats").ID
-	// The tags of Note: id, title, body, state, updatedAt.
-	fromItem := func(to []uint64, path ...uint64) viewsiface.Assign {
-		return viewsiface.Assign{To: to, From: viewsiface.Source{Tag: viewsiface.SourceItem, Path: path}}
+	thing := sparrowType(t, f, "Thing").ID
+	list, count := sparrowMethod(t, m, "list").ID, sparrowMethod(t, m, "count").ID
+	history := &viewsiface.ViewLink{View: "history", Input: &viewsiface.ViewInput{Type: thing, Set: []viewsiface.Assign{{To: []uint64{0}, From: item()}}}}
+	nav, err := viewsiface.DecodeNavigation(f.Def.Annotations[viewsiface.NavigationAnnotation])
+	if err != nil {
+		t.Fatal(err)
 	}
-	fromInput := func(to ...uint64) viewsiface.Assign {
-		return viewsiface.Assign{To: to, From: viewsiface.Source{Tag: viewsiface.SourceInput, Path: []uint64{}}}
-	}
-	getNote := viewsiface.Call{Method: get, Set: []viewsiface.Assign{fromInput(0)}}
-	want := map[string]*viewsiface.View{
-		"": {Title: "Notes", Summary: "All notes.", Icon: "notebook",
-			Actions: []viewsiface.Element{{Tag: viewsiface.ElementLink, Link: viewsiface.ViewLink{View: "help", Icon: "circle-help"}}},
-			Body: []viewsiface.Element{
-				{Tag: viewsiface.ElementCollection, Collection: viewsiface.Collection{
-					Call: &viewsiface.Call{Method: list}, Path: []uint64{0},
-					Item:    &viewsiface.Item{Title: []uint64{1}, Status: []uint64{3}, Time: []uint64{4}, Badges: [][]uint64{{3}}},
-					Columns: [][]uint64{{1}, {3}}, Layout: viewsiface.LayoutTable,
-					Open: &viewsiface.ViewLink{View: "note", Input: &viewsiface.ViewInput{Type: id, Set: []viewsiface.Assign{fromItem([]uint64{}, 0)}}},
-					Actions: []viewsiface.Element{{Tag: viewsiface.ElementAction, Action: viewsiface.Action{
-						Call: viewsiface.Call{Method: del, Set: []viewsiface.Assign{fromItem([]uint64{0}, 0)}}, Icon: "trash", Intent: viewsiface.IntentDestructive}}},
-					Add:   &viewsiface.Form{Action: viewsiface.Action{Call: viewsiface.Call{Method: update}, Label: "New"}},
-					Query: []uint64{0}, Filters: []viewsiface.FormField{{Path: []uint64{2}, Label: "State"}}, Page: &viewsiface.Paging{Token: []uint64{1}, Next: []uint64{1}}, Empty: "No notes yet."}},
-				{Tag: viewsiface.ElementMetric, Metric: viewsiface.Metric{Call: &viewsiface.Call{Method: stats}, Path: []uint64{0}, Of: []uint64{1}, Label: "Used"}},
-				{Tag: viewsiface.ElementNotice, Notice: viewsiface.Notice{Tone: viewsiface.ToneCaution, Title: "Careful", Text: "Notes are public."}},
-				{Tag: viewsiface.ElementTabs, Tabs: []viewsiface.Section{
-					{Title: "A", Body: []viewsiface.Element{{Tag: viewsiface.ElementText, Text: "a"}}},
-					{Title: "B", Summary: "More", Collapsed: true, Body: []viewsiface.Element{}}}},
-			}},
-		"note": {Input: id, Body: []viewsiface.Element{
-			{Tag: viewsiface.ElementRecord, Record: viewsiface.Record{Call: &getNote,
-				Groups: []viewsiface.FieldGroup{{Title: "Facts", Fields: [][]uint64{{3}, {4}}}},
-				Actions: []viewsiface.Element{{Tag: viewsiface.ElementForm, Form: viewsiface.Form{
-					Action:  viewsiface.Action{Call: viewsiface.Call{Method: update, Set: []viewsiface.Assign{fromInput(0)}}, Intent: viewsiface.IntentPrimary},
-					Fields:  []viewsiface.FormField{{Path: []uint64{1}, Label: "Title", Help: "Its title", Control: viewsiface.ControlMultiline}},
-					Load:    &getNote,
-					Initial: []viewsiface.Assign{fromItem([]uint64{1}, 1)}}}}}},
-			{Tag: viewsiface.ElementContent, Content: viewsiface.Content{Call: &getNote, Path: []uint64{2}, MediaType: "text/markdown"}},
-			{Tag: viewsiface.ElementEmbed, Embed: viewsiface.Embed{Web: "editor", Height: 400, Fallback: []viewsiface.Element{{Tag: viewsiface.ElementText, Text: "Edit it in a client that runs code."}}}},
-		}},
-	}
-	for n, w := range want {
-		got, err := viewsiface.Decode(views[n])
-		if err != nil || !reflect.DeepEqual(got, w) {
-			t.Errorf("view %q (%v):\ngot  %+v\nwant %+v", n, err, got, w)
-		}
+	same(t, "nodes", nav.Nodes, []viewsiface.NavNode{
+		{ID: "things", Kind: viewsiface.NodeCollection, Title: "Things", Purpose: viewsiface.PurposeBrowse, Collection: &viewsiface.Collection{Call: &viewsiface.Call{Method: list},
+			Open: &viewsiface.ViewLink{View: "history", Input: &viewsiface.ViewInput{Type: thing, Set: []viewsiface.Assign{{To: []uint64{0}, From: item(0)}}}}}},
+		{ID: "history", Kind: viewsiface.NodePage, Title: "History", For: &viewsiface.ThingKind{Kind: "thing"}, Open: history,
+			Badge: &viewsiface.Badge{Call: viewsiface.Call{Method: count, Set: []viewsiface.Assign{{To: []uint64{0}, From: item()}}}}},
+		{ID: "history.later", Kind: viewsiface.NodePage, In: &viewsiface.NodeRef{Node: "history"}, Open: history},
+		{ID: "hosts", Kind: viewsiface.NodePage, For: &viewsiface.ThingKind{Kind: "space", Facet: "acme.spaces"}, Open: history},
+		{ID: "settings", Kind: viewsiface.NodeArea, In: &viewsiface.NodeRef{Node: "main", Facet: "acme.hub"}},
+	})
+	// The hub reads the nodes back as the facet's own.
+	if got := viewsiface.AuthoredNodes(f.Def.Annotations); len(got) != 5 {
+		t.Errorf("the hub reads %d nodes", len(got))
 	}
 }
 
-// What a view of things names wrongly is reported at its place.
-func TestThingViewDiagnostics(t *testing.T) {
-	for stmt, want := range map[string]string{
-		`{action = {call = {method = delete_note}, intent = loud}}`:                                                       "an intent is one of normal, primary, destructive",
-		`{notice = {text = "x"}}`:                                                                                         "a notice has a tone and a text",
-		`{notice = {tone = fine, text = "x"}}`:                                                                            "a tone is one of neutral, info, positive, caution, critical",
-		`{collection = {call = {method = list_notes}, layout = fancy}}`:                                                   "a layout is one of list, table, grid, tree, timeline, board, log",
-		`{collection = {}}`:                                                                                               "a collection with no call draws the item at hand, and this place has none",
-		`{collection = {call = {method = list_notes}, path = [notes], item = {title = [nope]}}}`:                          "Note has no member nope",
-		`{collection = {call = {method = list_notes}, remove = [notes]}}`:                                                 "remove is for the items of a stream",
-		`{collection = {call = {method = list_notes}, query = [nope]}}`:                                                   "ListNotesInput has no member nope",
-		`{collection = {call = {method = list_notes}, page = {token = [page_token]}}}`:                                    "a page has a token and a next",
-		`{collection = {call = {method = list_notes}, filters = [{path = [nope]}]}}`:                                      "ListNotesInput has no member nope",
-		`{form = {call = {method = update_note}, fields = [{label = "x"}]}}`:                                              "a field has a path",
-		`{form = {call = {method = update_note}, fields = [{path = [title], control = knob}]}}`:                           "a control is one of text, multiline",
-		`{form = {call = {method = update_note}, load = {method = get_note, set = [{to = [id], from = {item = [id]}}]}}}`: "the item at hand has no member id: there is no value to follow it from",
-		`{record = {}}`:                      "a record with no call draws the item at hand, and this place has none",
-		`{tabs = {}}`:                        "tabs has a list of sections",
-		`{group = {title = "x", body = []}}`: "an element has no member group",
-		`{content = {call = {method = stats}, path = [nope]}}`: "Stats has no member nope",
-	} {
-		src := strings.Replace(notesTree, `view("", {`, "view(\"\", {body = [STMT]})\n  view(\"other\", {", 1)
-		src = strings.Replace(src, "STMT", stmt, 1)
-		_, res := build(t, map[string]string{"index.spar": src})
-		if got := diags(res); !strings.Contains(got, want) {
-			t.Errorf("%s:\ngot  %q\nwant %q", stmt, got, want)
-		}
+// A facet that names its views provider writes its places beside, and a facet
+// with no nav(…) writes none.
+func TestNavigationBesideViewsFrom(t *testing.T) {
+	m := buildOK(t, thingsWith("views_from(\"acme.things.views\")\n  nav(\"a\", {kind = page})"))
+	ann := m.Facets[0].Def.Annotations
+	if _, ok := ann[viewsiface.NavigationAnnotation]; !ok || len(ann[viewsiface.Annotation]) == 0 {
+		t.Errorf("annotations %v", ann)
 	}
+	if _, ok := buildOK(t, thingsWith(`view("", {body = []})`)).Facets[0].Def.Annotations[viewsiface.NavigationAnnotation]; ok {
+		t.Error("a facet with no nav(…) has a sparrow.navigation")
+	}
+}
+
+// What a node names wrongly is reported at its place.
+func TestNavigationDiagnostics(t *testing.T) {
+	open := `open = {view = "x", input = {type = Thing, set = [{to = [id], from = {item = ITEM}}]}}`
+	at := func(item string) string { return strings.Replace(open, "ITEM", item, 1) }
+	checkViews(t, map[string]string{
+		"nav(\"a\", {kind = page})\n  nav(\"a\", {kind = page})":             `two nodes of acme.things have the id "a"`,
+		`nav("A_b", {kind = page})`:                                          `"A_b" isn't a node id`,
+		`nav("a.b-c.1", {kind = page})`:                                      "",
+		`nav("", {kind = page})`:                                             "a nav node has no id",
+		`nav("a", 3)`:                                                        "a nav node is written as a map",
+		`nav("a", {})`:                                                       "a nav node has no kind",
+		`nav("a", {kind = tab})`:                                             "kind is one of page, area, collection, set",
+		`nav("a", {kind = page, nope = 1})`:                                  "a nav node has no member nope",
+		`nav("a", {id = "b", kind = page})`:                                  "a node has no id of its own to write",
+		`nav("a", {facet = "acme.x", kind = page})`:                          "a node has no facet of its own to write",
+		`nav("a", {kind = page, in = {node = "a"}, for = {kind = "thing"}})`: "a node stands in a node or for a kind of thing, not both",
+		`nav("a", {kind = page, in = {node = "nope"}})`:                      `has no node "nope" for the node "a" to stand in`,
+		`nav("a", {kind = page, in = {node = "nope", facet = "acme.x"}})`:    "",
+		`nav("a", {kind = page, in = {}})`:                                   "a node ref has no node",
+		`nav("a", {kind = page, for = {kind = "gadget"}})`:                   `has no thing of the kind "gadget"`,
+		`nav("a", {kind = page, for = {kind = "gadget", facet = "acme.x"}})`: "",
+		`nav("a", {kind = page, for = {kind = "thing"}})`:                    "",
+		// A kind and a collection go together.
+		`nav("a", {kind = collection})`:                                                   "a node of this kind holds a collection",
+		`nav("a", {kind = set})`:                                                          "a node of this kind holds a collection",
+		`nav("a", {kind = page, collection = {call = {method = list}}})`:                  "only a node of kind collection or set holds a collection",
+		`nav("a", {kind = set, collection = {call = {method = list}}})`:                   "",
+		`nav("a", {kind = collection, collection = {call = {method = nope}}})`:            "acme.things has no call nope",
+		`nav("a", {kind = collection, collection = {call = {method = list}, empty = 1}})`: "empty is written as text",
+		// A node's calls and links read the thing at hand: none outside a
+		// thing, the key under one, in the nodes below it, and nothing
+		// known of another facet's.
+		`nav("a", {kind = page, ` + at(`[]`) + `})`:                                                                                                      "there is no item at hand",
+		`nav("a", {kind = page, for = {kind = "thing"}, ` + at(`[]`) + `})`:                                                                              "",
+		`nav("a", {kind = page, for = {kind = "thing"}, ` + at(`[nope]`) + `})`:                                                                          "string has no member nope",
+		`nav("a", {kind = page, for = {kind = "gadget", facet = "acme.x"}, ` + at(`[]`) + `})`:                                                           "",
+		`nav("a", {kind = page, for = {kind = "gadget", facet = "acme.x"}, ` + at(`[id]`) + `})`:                                                         "is of another facet",
+		`nav("a", {kind = page, in = {node = "p", facet = "acme.x"}, ` + at(`[]`) + `})`:                                                                 "",
+		"nav(\"p\", {kind = page, for = {kind = \"thing\"}})\n  nav(\"a\", {kind = page, in = {node = \"p\"}, " + at(`[]`) + "})":                        "",
+		"nav(\"p\", {kind = page, for = {kind = \"thing\"}})\n  nav(\"a\", {kind = page, in = {node = \"p\"}, " + at(`[nope]`) + "})":                    "string has no member nope",
+		"nav(\"a\", {kind = page, in = {node = \"p\"}, " + at(`[]`) + "})\n  nav(\"p\", {kind = page, for = {kind = \"thing\"}})":                        "",
+		`nav("a", {kind = page, for = {kind = "thing"}, badge = {path = [x]}})`:                                                                          "a badge has no call",
+		`nav("a", {kind = page, for = {kind = "thing"}, badge = {call = {method = nope}}})`:                                                              "acme.things has no call nope",
+		`nav("a", {kind = page, for = {kind = "thing"}, badge = {call = {method = count, set = [{to = [parent], from = {item = []}}]}, path = [nope]}})`: "int has no member nope",
+		`nav("a", {kind = page, files = [{facet = "acme.files", path = {item = []}}]})`:                                                                  "there is no item at hand",
+		`nav("a", {kind = collection, collection = {call = {method = list}}, files = [{path = {item = [id]}}]})`:                                         "",
+		`nav("a", {kind = collection, collection = {call = {method = list}}, files = [{path = {item = [nope]}}]})`:                                       "has no member nope",
+		`nav("a", {kind = page, files = [{facet = "acme.files", label = "Files"}]})`:                                                                     "",
+		`nav("a", {kind = page, open = {view = "x", input = {type = Thing, set = [{to = [id], from = {state = {name = "s"}}}]}}})`:                       "the view declares no state s",
+	})
 }

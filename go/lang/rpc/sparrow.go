@@ -28,6 +28,7 @@ import (
 	"github.com/aiviarium/sparrow/go/names"
 	"github.com/aiviarium/sparrow/go/schema"
 	"github.com/aiviarium/sparrow/go/status"
+	"github.com/aiviarium/sparrow/go/viewsiface"
 )
 
 // DefaultSparrowVersion is a facet's version when it sets none.
@@ -87,9 +88,11 @@ type SparrowFacet struct {
 	sparse  map[*resolve.Node]bool
 	entries map[*resolve.Node]*typeEntry
 	removed []*bind.Stmt
-	// views are its view(…) statements, and viewsFrom its views_from(…).
+	// views are its view(…) statements, viewsFrom its views_from(…) and navs
+	// its nav(…) statements.
 	views     []*bind.Stmt
 	viewsFrom *bind.Stmt
+	navs      []*bind.Stmt
 	// viewAssets is view_assets: its views are written as assets, which
 	// Assets holds, the manifest last.
 	viewAssets bool
@@ -631,6 +634,8 @@ func (m *Model) sparrowStmts(f *SparrowFacet, ss []*bind.Stmt) {
 			f.removed = append(f.removed, s)
 		case "view", "views_from":
 			m.viewStmt(f, s)
+		case "nav":
+			f.navs = append(f.navs, s)
 		case "annotation":
 			if v, ok := m.annotationValue(s); ok {
 				f.Annotations[s.Args.String(0, "key")] = v
@@ -1686,6 +1691,9 @@ func (m *Model) assembleSparrow(f *SparrowFacet) {
 	if !f.Interface {
 		if key, raw := m.viewsAnnotation(f); raw != nil {
 			b.Annotate(key, raw)
+		}
+		if raw := m.navigationAnnotation(f); raw != nil {
+			b.Annotate(viewsiface.NavigationAnnotation, raw)
 		}
 	}
 	if m.reported(f) {

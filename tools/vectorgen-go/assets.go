@@ -12,11 +12,11 @@ import (
 // Two views of the facet acme.notes, as the values they encode to, and the
 // bytes of two files of another kind.
 var (
-	notesMainTree   = vViewOf(vText("Notes"), vLink("detail"))
-	notesDetailTree = vViewOf(vText("A note"), vShowOf(0))
+	notesMainTree   = view(`{"body": [{"text": {"text": "Notes"}}, {"link": {"view": "detail"}}]}`)
+	notesDetailTree = view(`{"body": [{"text": {"text": "A note"}}, {"show": {"call": {"method": 0}}}]}`)
 	notesMainView   = enc(notesMainTree)
 	notesDetailView = enc(notesDetailTree)
-	notesOtherView  = enc(vViewOf(vText("A note, again")))
+	notesOtherView  = enc(view(`{"body": [{"text": {"text": "A note, again"}}]}`))
 	logoAsset       = []byte("<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"16\" height=\"16\"/>\n")
 )
 

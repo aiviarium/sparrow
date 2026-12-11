@@ -1,19 +1,21 @@
-// The webview editors of the views a person opens (sparrow.heron.tools.vscode.hub_open): one for
-// each hub, facet, view and input, opened again instead of twice. The host
-// makes every call; the webview draws what it's sent.
+// The webview editors of the views a person opens (sparrow.heron.tools.vscode.hub_open): one for each hub, facet, view
+// and input, opened again instead of twice, in the tab the next place replaces, in one of its own or beside, as the
+// place says (hub_open_modes). The host makes every call; the webview draws what it's sent. What a person did in a view
+// is kept for its editor, across a reload of the window too (hub_view_kept).
 import { readFile } from "node:fs/promises";
 import * as vscode from "vscode";
-import { planView, type Node, type ViewNode } from "../../../../../go/cmd/sparrow/shell/view.js";
+import type { Node, ViewNode } from "../../../../../go/cmd/sparrow/shell/view.js";
 import { nonce } from "../core";
 import { problemV } from "./blocks";
-import { mainView } from "./feed";
-import type { CommandEnv, Host } from "./commands";
 import type { Code } from "./code";
+import type { CommandEnv, Host } from "./commands";
+import { mainView } from "./feed";
 import type { FrameServer } from "./frameserver";
 import type { Hubs } from "./hub";
 import { viewPage } from "./page";
 import { fromWebview, type Page } from "./protocol";
-import { Session } from "./session";
+import { Session, type Memo } from "./session";
+import type { OpenTarget, Trails } from "./target";
 
 /** What identifies a view's editor: the hub, the facet, the view's name and its input. */
 export interface ViewKey {
@@ -23,13 +25,18 @@ export interface ViewKey {
   input?: { type?: number; value: unknown };
 }
 
-export const keyOf = (k: ViewKey): string => JSON.stringify([k.hub, k.facet, k.view, k.input ?? null]);
+export const keyOf = (k: ViewKey): string => JSON.stringify([k.hub, k.facet, k.view, k.input?.value ?? null]);
+/** The id of a target's editor: a view the hub serves by its key, one built here by its own id. */
+export const idOf = (to: OpenTarget): string => (to.built ? JSON.stringify([to.hub, "built", to.built.id]) : keyOf(to));
 
 /** An open view editor, for the tests. */
 export interface OpenView {
   key?: ViewKey;
+  target?: OpenTarget;
   title: string;
   page: Page;
+  /** What the webview would say: a person's doing, for the tests. */
+  receive(m: unknown): Promise<void>;
   reveal(): void;
 }
 
@@ -43,59 +50,109 @@ export interface PanelDeps {
   /** A command of a view succeeded: what the tree and other views show of the facet may have changed. */
   changed(hub: string, facet: string): void;
   signIn(hub: string): Promise<void>;
+  /** Where what a person did in each view is kept. */
+  memo?: vscode.Memento;
+  /** The trails of places, from the navigation. */
+  trails?: () => Trails | undefined;
 }
 
+const memoKey = (id: string) => "sparrow.view " + id;
+
 class Editor implements OpenView, vscode.Disposable {
-  readonly session: Session;
+  session!: Session;
   private subs: vscode.Disposable[] = [];
   private abort = new AbortController();
+  private saving?: ReturnType<typeof setTimeout>;
+  /** It is the tab the next place replaces: opened so, and the person hasn't worked in it yet. */
+  transient = false;
 
   constructor(
     readonly panel: vscode.WebviewPanel,
-    readonly hub: string,
-    readonly facet: string,
-    readonly key: ViewKey | undefined,
-    deps: PanelDeps,
-    changed: () => void,
-    shown: () => void,
-    delay: number,
-    private readonly begin: (e: Editor, signal: AbortSignal) => void,
-    onClose: () => void,
+    public target: OpenTarget,
+    public id: string,
+    private readonly deps: PanelDeps,
+    private readonly changed: (e: Editor) => void,
+    private readonly focus: (e: Editor) => void,
+    private readonly delay: number,
+    onClose: (e: Editor) => void,
   ) {
-    this.session = new Session(
+    this.session = this.make();
+    this.subs.push(
+      panel.webview.onDidReceiveMessage((raw) => void this.receive(raw)),
+      panel.onDidDispose(() => {
+        this.dispose();
+        onClose(this);
+      }),
+    );
+  }
+
+  get hub() {
+    return this.target.hub;
+  }
+  get facet() {
+    return this.target.facet;
+  }
+  get key(): ViewKey | undefined {
+    const t = this.target;
+    return t.built ? undefined : { hub: t.hub, facet: t.facet, view: t.view, ...(t.input ? { input: t.input } : {}) };
+  }
+
+  private make(): Session {
+    const { deps, target: to, panel } = this;
+    const hub = deps.hubs.at(to.hub);
+    const key = memoKey(this.id);
+    return new Session(
       {
-        hub, facet, view: key?.view || undefined, host: deps.host(), delay,
+        hub: to.hub, facet: to.facet, view: to.built ? undefined : to.view, host: deps.host(), delay: this.delay,
         retitle: (t) => {
           panel.title = t;
-          shown();
+          this.focus(this);
         },
-        changed,
+        changed: () => this.changed(this),
         // An embed's asset runs in a frame of this webview, loaded from the extension's storage of approved code.
         embeds: {
           frame: async (f, e) => {
-            const file = await deps.code.load(deps.hubs.at(hub), f, e);
+            const file = await deps.code.load(hub, f, e);
             return file && deps.frames.serve(file, e);
           },
           state: deps.code.state,
         },
-        main: (f) => mainView(deps.hubs.at(hub), f),
+        main: (f) => mainView(hub, f),
+        views: (f, v, input, signal) => hub.views(f, v, input, signal),
+        memo: deps.memo?.get<Memo>(key),
+        ...(to.state ? { state: to.state } : {}),
+        remember: (m) => {
+          clearTimeout(this.saving);
+          this.saving = setTimeout(() => void deps.memo?.update(key, m), 300);
+        },
       },
       (m) => void panel.webview.postMessage(m),
-      panel.title,
+      to.title ?? panel.title,
+      to.input,
     );
-    this.subs.push(
-      panel.webview.onDidReceiveMessage((raw) => {
-        const m = fromWebview(raw);
-        if (!m) return;
-        if (m.t === "reopen") this.start();
-        else if (m.t === "signIn") void deps.signIn(hub).then(() => this.start());
-        else void this.session.receive(m);
-      }),
-      panel.onDidDispose(() => {
-        this.dispose();
-        onClose();
-      }),
-    );
+  }
+
+  /** Shows another place in this editor, the tab the next place replaces. */
+  retarget(to: OpenTarget, id: string) {
+    this.abort.abort();
+    this.session.dispose();
+    this.target = to;
+    this.id = id;
+    this.panel.title = to.title ?? to.facet;
+    this.session = this.make();
+    void this.receive({ t: "ready" });
+    this.start();
+  }
+
+  async receive(raw: unknown) {
+    const m = fromWebview(raw);
+    if (!m) return;
+    if (m.t !== "ready" && m.t !== "theme" && m.t !== "scroll") this.transient = false; // worked in, it is kept
+    if (m.t === "reopen") return this.start();
+    if (m.t === "signIn") return void this.deps.signIn(this.hub).then(() => this.start());
+    if (m.t === "place") return this.deps.trails?.()?.go(this.hub, m.at);
+    if (m.t === "ready") void this.panel.webview.postMessage({ t: "target", target: this.target });
+    return this.session.receive(m);
   }
 
   get title() {
@@ -106,11 +163,44 @@ class Editor implements OpenView, vscode.Disposable {
     return this.session.page;
   }
 
-  /** Opens the view's calls, for the first time or again. */
+  /** Opens the view's calls, for the first time or again; and its trail. */
   start() {
     this.abort.abort();
-    this.abort = new AbortController();
-    this.begin(this, this.abort.signal);
+    const ac = (this.abort = new AbortController());
+    void this.serve(ac.signal);
+    const trails = this.deps.trails?.();
+    if (trails && this.target.places?.length) {
+      void trails.trail(this.hub, this.target.places).then((crumbs) => {
+        if (ac.signal.aborted) return;
+        this.session.crumbs = crumbs;
+        this.session.touch();
+      }, () => undefined);
+    }
+  }
+
+  /** Reads the views the hub serves into the session while the editor is open; a built view is given whole. */
+  private async serve(signal: AbortSignal) {
+    const to = this.target;
+    const hub = this.deps.hubs.at(to.hub);
+    try {
+      if (to.built) {
+        const model = await hub.model();
+        if (signal.aborted) return;
+        this.session.update({ view: to.built.view, calls: hub.callsOf(model) }, to.built.item);
+        return this.focus(this);
+      }
+      for await (const s of hub.views(to.facet, to.view, to.input, signal)) {
+        if (signal.aborted) return;
+        this.session.update(s);
+        this.focus(this);
+      }
+      if (!signal.aborted) this.session.end("The view ended.");
+    } catch (err) {
+      if (signal.aborted) return;
+      const model = await hub.model().catch(() => undefined);
+      if (signal.aborted) return;
+      this.session.end("The view can't be opened.", problemV(model, model?.facets[to.facet], err));
+    }
   }
 
   reveal() {
@@ -124,12 +214,13 @@ class Editor implements OpenView, vscode.Disposable {
   }
 }
 
-/** The context key of the editor title's button for a view's actions. */
+/** The context keys of the editor title's buttons: the view has commands, and it is one of a place. */
 const hasActions = "sparrow.view.actions";
 
 export class Panels implements vscode.Disposable {
   private editors = new Map<string, Editor>();
   private extra = new Set<Editor>();
+  private opening = new Map<string, Promise<OpenView>>();
   private focused?: Editor;
   private css: Promise<string>;
   readonly onDidOpen = new vscode.EventEmitter<OpenView>();
@@ -148,39 +239,28 @@ export class Panels implements vscode.Disposable {
   }
 
   /** The editor a person is in. */
-  active(): { page: Page; run(id: string): Promise<void> } | undefined {
+  active(): { page: Page; key?: ViewKey; target: OpenTarget; state: Record<string, unknown>; run(id: string): Promise<void>; commands: { id: string; label: string }[] } | undefined {
     const e = this.focused;
-    return e && { page: e.page, run: (id) => e.session.receive({ t: "run", id }) };
+    return e && { page: e.page, key: e.key, target: e.target, state: e.session.root.values(), run: (id) => e.session.run(id), commands: e.session.headCommands };
   }
 
   /** Reads again the views of a facet, after a command changed what they show. */
   reload(hub: string, facet: string, except?: unknown) {
-    for (const e of [...this.editors.values(), ...this.extra]) if (e.hub === hub && e.facet === facet && e !== except) e.session.reload();
+    for (const e of this.list() as Editor[]) if (e.hub === hub && e.facet === facet && e !== except) e.session.reload();
   }
 
-  private async create(title: string, hub: string, facet: string, key: ViewKey | undefined, begin: (e: Editor, signal: AbortSignal) => void, onClose: () => void): Promise<Editor> {
+  private async panel(title: string, column: vscode.ViewColumn): Promise<vscode.WebviewPanel> {
     const dist = vscode.Uri.joinPath(this.extension, "dist");
-    const panel = vscode.window.createWebviewPanel("sparrow.view", title, vscode.ViewColumn.Active, {
-      enableScripts: true,
-      localResourceRoots: [dist],
-      retainContextWhenHidden: true,
-    });
+    const panel = vscode.window.createWebviewPanel("sparrow.view", title, column, { enableScripts: true, localResourceRoots: [dist], retainContextWhenHidden: true });
+    await this.dress(panel, title);
+    return panel;
+  }
+
+  /** The webview's page: its script, style and policy. */
+  private async dress(panel: vscode.WebviewPanel, title: string) {
+    const dist = vscode.Uri.joinPath(this.extension, "dist");
     const web = panel.webview;
-    const changed = () => {
-      this.deps.changed(hub, facet);
-      this.reload(hub, facet, editor);
-    };
-    const editor = new Editor(panel, hub, facet, key, this.deps, changed, () => this.focused === editor && this.focus(editor), this.delay, begin, () => {
-      if (this.focused === editor) void vscode.commands.executeCommand("setContext", hasActions, false);
-      onClose();
-    });
-    editor.panel.onDidChangeViewState((e) => {
-      if (e.webviewPanel.active) this.focus(editor);
-      else if (this.focused === editor) {
-        this.focused = undefined;
-        void vscode.commands.executeCommand("setContext", hasActions, false);
-      }
-    });
+    web.options = { enableScripts: true, localResourceRoots: [dist] };
     web.html = viewPage(
       nonce(),
       {
@@ -192,8 +272,32 @@ export class Panels implements vscode.Disposable {
       },
       title,
     );
-    this.focus(editor);
-    return editor;
+  }
+
+  /** An editor on a panel, kept among the open ones. */
+  private editor(panel: vscode.WebviewPanel, to: OpenTarget, id: string, own: boolean): Editor {
+    const e = new Editor(panel, to, id, this.deps, (x) => {
+      this.deps.changed(x.hub, x.facet);
+      this.reload(x.hub, x.facet, x);
+    }, (x) => this.focused === x && this.focus(x), this.delay, (x) => {
+      if (this.focused === x) {
+        this.focused = undefined;
+        void vscode.commands.executeCommand("setContext", hasActions, false);
+      }
+      if (this.editors.get(x.id) === x) this.editors.delete(x.id);
+      this.extra.delete(x);
+    });
+    panel.onDidChangeViewState((ev) => {
+      if (ev.webviewPanel.active) this.focus(e);
+      else if (this.focused === e) {
+        this.focused = undefined;
+        void vscode.commands.executeCommand("setContext", hasActions, false);
+      }
+    });
+    if (own) this.editors.set(id, e);
+    else this.extra.add(e);
+    this.focus(e);
+    return e;
   }
 
   private focus(e: Editor) {
@@ -201,56 +305,72 @@ export class Panels implements vscode.Disposable {
     void vscode.commands.executeCommand("setContext", hasActions, e.session.hasActions);
   }
 
-  /** Shows a view's editor: the one that's open for it, or a new one. */
-  async open(key: ViewKey): Promise<OpenView> {
-    const id = keyOf(key);
+  /** Shows a view's editor: the one that's open for it, or a new one where its place says. */
+  async open(to: OpenTarget): Promise<OpenView> {
+    const id = idOf(to);
     const open = this.editors.get(id);
     if (open) {
+      if (to.opens !== "tab") open.transient = false;
+      for (const [name, value] of Object.entries(to.state ?? {})) open.session.root.set(name, value);
       open.reveal();
       return open;
     }
-    const hub = this.deps.hubs.at(key.hub);
-    const begin = (e: Editor, signal: AbortSignal) => void this.serve(e, hub, key, signal);
-    const title = (await hub.model().catch(() => undefined))?.facets[key.facet]?.title ?? key.facet;
-    const editor = await this.create(title, key.hub, key.facet, key, begin, () => this.editors.delete(id));
-    this.editors.set(id, editor);
-    editor.start();
-    this.onDidOpen.fire(editor);
-    return editor;
+    const pending = this.opening.get(id);
+    if (pending) return pending;
+    const creating = this.create(to, id);
+    this.opening.set(id, creating);
+    try {
+      return await creating;
+    } finally {
+      this.opening.delete(id);
+    }
   }
 
-  /** Reads the views the hub serves into the editor's session while the editor is open. */
-  private async serve(e: Editor, hub: ReturnType<Hubs["at"]>, key: ViewKey, signal: AbortSignal) {
-    try {
-      for await (const s of hub.views(key.facet, key.view, key.input, signal)) {
-        const f = s.calls.model.facets[key.facet];
-        if (!f) throw new Error(`the hub has no facet ${key.facet}`);
-        // An input without a type, as code opens a view with, goes on as it is: the resolver types it as the view's own.
-        const k = key.input;
-        const t = k?.type === undefined ? undefined : f.types[k.type];
-        const input = k && (k.type === undefined ? { value: k.value } : t && { type: k.type, schema: t.schema, value: k.value });
-        e.session.show(s.calls, planView(s.calls.model, f, s.view, input), s.said);
-      }
-      if (!signal.aborted) e.session.end("The view ended.");
-    } catch (err) {
-      if (signal.aborted) return;
-      const model = await hub.model().catch(() => undefined);
-      e.session.end("The view can't be opened.", problemV(model, model?.facets[key.facet], err));
+  private async create(to: OpenTarget, id: string): Promise<OpenView> {
+    const title = to.title ?? (await this.deps.hubs.at(to.hub).model().catch(() => undefined))?.facets[to.facet]?.title ?? to.facet;
+    // The tab the last place opened in, where the person hasn't worked in it, shows the next one that opens so.
+    const preview = to.opens === "tab" ? [...this.editors.values()].find((e) => e.transient) : undefined;
+    if (preview) {
+      this.editors.delete(preview.id);
+      this.editors.set(id, preview);
+      preview.retarget({ ...to, title }, id);
+      preview.panel.title = title;
+      preview.reveal();
+      this.onDidOpen.fire(preview);
+      return preview;
     }
+    const panel = await this.panel(title, to.opens === "split" ? vscode.ViewColumn.Beside : vscode.ViewColumn.Active);
+    const e = this.editor(panel, { ...to, title }, id, true);
+    e.transient = to.opens === "tab";
+    e.start();
+    this.onDidOpen.fire(e);
+    return e;
+  }
+
+  /** An editor a window reload left, opened again on the place it showed. */
+  async restore(panel: vscode.WebviewPanel, state: unknown): Promise<void> {
+    const to = (state as { target?: OpenTarget } | undefined)?.target;
+    if (!to || typeof to.hub !== "string" || typeof to.facet !== "string" || typeof to.view !== "string") return panel.dispose();
+    await this.dress(panel, panel.title);
+    const id = idOf(to);
+    if (this.editors.has(id)) return panel.dispose();
+    this.editor(panel, to, id, true).start();
   }
 
   /** Draws a form, or the result of an action, in an editor of its own. */
   async openNode(env: CommandEnv, title: string, body: Node[], then?: (e: { run(entered: Record<string, unknown>): Promise<void> }) => void): Promise<void> {
-    const view: ViewNode = { title, actions: [], body };
-    const editor = await this.create(title, env.hub, env.facet, undefined, (e) => e.session.show(env.calls, view), () => this.extra.delete(editor));
-    this.extra.add(editor);
-    editor.start();
-    then?.({ run: (entered) => editor.session.receive({ t: "submit", id: "0", entered }) });
-    this.onDidOpen.fire(editor);
+    const plan: ViewNode = { title, actions: [], body, fill: false, state: {} };
+    const panel = await this.panel(title, vscode.ViewColumn.Active);
+    const to: OpenTarget = { hub: env.hub, facet: env.facet, view: "", title };
+    const e = this.editor(panel, to, "", false);
+    e.session.fixed(env.calls, plan);
+    if (then) void e.session.page; // Mount the form before a command submits its values.
+    then?.({ run: (entered) => e.session.receive({ t: "submit", id: `b/${body[0]?.slot ?? "n0"}`, entered }) });
+    this.onDidOpen.fire(e);
   }
 
   dispose() {
-    for (const e of [...this.editors.values(), ...this.extra]) e.panel.dispose();
+    for (const e of this.list() as Editor[]) e.panel.dispose();
     this.onDidOpen.dispose();
   }
 }

@@ -24,6 +24,8 @@ export interface FakeHubOptions {
 }
 
 export interface FakeHub {
+  /** The HTTP server, for a test that adds an upgrade of its own, as a Sparrow session's WebSocket. */
+  server: Server;
   url: string;
   issuer: string;
   requests: Req[];
@@ -47,7 +49,7 @@ export async function fakeHub(o: FakeHubOptions): Promise<FakeHub> {
   let n = 0;
   const codes = new Map<string, { challenge: string; redirect: string }>();
   const hub: FakeHub = {
-    url: "", issuer: "", requests: [], seen: (path) => new Promise((ok) => (waiting.push({ path, ok }), flush())), access: "", refuseRefresh: false,
+    server: undefined as unknown as Server, url: "", issuer: "", requests: [], seen: (path) => new Promise((ok) => (waiting.push({ path, ok }), flush())), access: "", refuseRefresh: false,
     idp: { authorize: [], token: [], revoke: [] }, close: () => new Promise((ok) => (server.close(() => ok()), server.closeAllConnections())),
   };
   const waiting: { path: string; ok: (r: Req) => void }[] = [];
@@ -115,6 +117,7 @@ export async function fakeHub(o: FakeHubOptions): Promise<FakeHub> {
       json(res, 200, out);
     });
   });
+  hub.server = server;
   await new Promise<void>((ok) => server.listen(0, "127.0.0.1", ok));
   hub.url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   hub.issuer = hub.url + "/idp";

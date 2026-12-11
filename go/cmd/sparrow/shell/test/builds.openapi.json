@@ -1,0 +1,683 @@
+{
+  "components": {
+    "schemas": {
+      "Problem": {
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "detail": {
+            "type": "string"
+          },
+          "details": {
+            "properties": {
+              "type": {
+                "minimum": 0,
+                "type": "integer"
+              },
+              "value": {}
+            },
+            "required": [
+              "type",
+              "value"
+            ],
+            "type": "object"
+          },
+          "status": {
+            "type": "integer"
+          },
+          "title": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "status",
+          "title",
+          "detail",
+          "code"
+        ],
+        "type": "object"
+      },
+      "acme.builds.Build": {
+        "additionalProperties": false,
+        "description": "A build of a project.",
+        "properties": {
+          "duration": {
+            "type": "integer",
+            "x-sparrow-unit": "s"
+          },
+          "id": {
+            "$ref": "#/components/schemas/acme.builds.BuildId",
+            "x-sparrow-role": "id"
+          },
+          "project": {
+            "$ref": "#/components/schemas/acme.builds.ProjectId",
+            "x-sparrow-ref": {
+              "facet": "acme.projects",
+              "view": "project"
+            }
+          },
+          "ref": {
+            "type": "string",
+            "x-sparrow-role": "title"
+          },
+          "startedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "state": {
+            "$ref": "#/components/schemas/acme.builds.BuildState",
+            "x-sparrow-role": "status"
+          },
+          "testsFailed": {
+            "type": "integer"
+          },
+          "testsPassed": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "project",
+          "ref",
+          "state",
+          "startedAt",
+          "duration",
+          "testsPassed",
+          "testsFailed"
+        ],
+        "type": "object",
+        "x-sparrow-tags": {
+          "duration": 5,
+          "id": 0,
+          "project": 1,
+          "ref": 2,
+          "startedAt": 4,
+          "state": 3,
+          "testsFailed": 7,
+          "testsPassed": 6
+        },
+        "x-sparrow-type": 67
+      },
+      "acme.builds.BuildId": {
+        "description": "Which build, a key that never changes.",
+        "type": "string",
+        "x-sparrow-type": 65
+      },
+      "acme.builds.BuildLogInput": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/acme.builds.BuildId",
+            "x-sparrow-role": "id"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object",
+        "x-sparrow-tags": {
+          "id": 0
+        },
+        "x-sparrow-type": 76
+      },
+      "acme.builds.BuildPage": {
+        "additionalProperties": false,
+        "description": "A page of builds.",
+        "properties": {
+          "builds": {
+            "items": {
+              "$ref": "#/components/schemas/acme.builds.Build"
+            },
+            "type": "array"
+          },
+          "nextPageToken": {
+            "type": "string"
+          }
+        },
+        "required": [],
+        "type": "object",
+        "x-sparrow-tags": {
+          "builds": 0,
+          "nextPageToken": 1
+        },
+        "x-sparrow-type": 68
+      },
+      "acme.builds.BuildState": {
+        "description": "Where a build stands.",
+        "enum": [
+          "running",
+          "passed",
+          "failed",
+          "cancelled"
+        ],
+        "type": "string",
+        "x-sparrow-tones": {
+          "cancelled": "neutral",
+          "failed": "critical",
+          "passed": "positive",
+          "running": "info"
+        },
+        "x-sparrow-type": 66
+      },
+      "acme.builds.BuildStats": {
+        "additionalProperties": false,
+        "description": "What a project's builds have taken of late.",
+        "properties": {
+          "builds": {
+            "type": "integer"
+          },
+          "medianDuration": {
+            "type": "integer",
+            "x-sparrow-unit": "s"
+          },
+          "passed": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "builds",
+          "passed",
+          "medianDuration"
+        ],
+        "type": "object",
+        "x-sparrow-tags": {
+          "builds": 0,
+          "medianDuration": 2,
+          "passed": 1
+        },
+        "x-sparrow-type": 70
+      },
+      "acme.builds.BuildStatsInput": {
+        "additionalProperties": false,
+        "properties": {
+          "project": {
+            "$ref": "#/components/schemas/acme.builds.ProjectId"
+          }
+        },
+        "required": [
+          "project"
+        ],
+        "type": "object",
+        "x-sparrow-tags": {
+          "project": 0
+        },
+        "x-sparrow-type": 77
+      },
+      "acme.builds.CancelBuildInput": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/acme.builds.BuildId",
+            "x-sparrow-role": "id"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object",
+        "x-sparrow-tags": {
+          "id": 0
+        },
+        "x-sparrow-type": 74
+      },
+      "acme.builds.DeleteBuildInput": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/acme.builds.BuildId",
+            "x-sparrow-role": "id"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object",
+        "x-sparrow-tags": {
+          "id": 0
+        },
+        "x-sparrow-type": 75
+      },
+      "acme.builds.GetBuildInput": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/acme.builds.BuildId",
+            "x-sparrow-role": "id"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object",
+        "x-sparrow-tags": {
+          "id": 0
+        },
+        "x-sparrow-type": 72
+      },
+      "acme.builds.ListBuildsInput": {
+        "additionalProperties": false,
+        "properties": {
+          "pageToken": {
+            "type": "string"
+          },
+          "project": {
+            "$ref": "#/components/schemas/acme.builds.ProjectId"
+          },
+          "query": {
+            "type": "string"
+          },
+          "state": {
+            "$ref": "#/components/schemas/acme.builds.BuildState",
+            "x-sparrow-role": "status"
+          }
+        },
+        "required": [
+          "project"
+        ],
+        "type": "object",
+        "x-sparrow-tags": {
+          "pageToken": 3,
+          "project": 0,
+          "query": 2,
+          "state": 1
+        },
+        "x-sparrow-type": 71
+      },
+      "acme.builds.LogLine": {
+        "additionalProperties": false,
+        "description": "A line of a build's log.",
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "n": {
+            "type": "integer"
+          },
+          "text": {
+            "type": "string",
+            "x-sparrow-role": "body"
+          }
+        },
+        "required": [
+          "n",
+          "text",
+          "at"
+        ],
+        "type": "object",
+        "x-sparrow-tags": {
+          "at": 2,
+          "n": 0,
+          "text": 1
+        },
+        "x-sparrow-type": 69
+      },
+      "acme.builds.ProjectId": {
+        "description": "Which project, a key that never changes.",
+        "type": "string",
+        "x-sparrow-type": 64
+      },
+      "acme.builds.StartBuildInput": {
+        "additionalProperties": false,
+        "properties": {
+          "project": {
+            "$ref": "#/components/schemas/acme.builds.ProjectId"
+          },
+          "ref": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "project"
+        ],
+        "type": "object",
+        "x-sparrow-tags": {
+          "project": 0,
+          "ref": 1
+        },
+        "x-sparrow-type": 73
+      }
+    },
+    "securitySchemes": {
+      "bearer": {
+        "scheme": "bearer",
+        "type": "http"
+      }
+    }
+  },
+  "info": {
+    "title": "acme.builds",
+    "version": "1.0.0"
+  },
+  "openapi": "3.1.0",
+  "paths": {
+    "/sparrow/call/acme.builds/buildLog": {
+      "post": {
+        "description": "A build's log, line by line as it runs.",
+        "operationId": "acme.builds/buildLog",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/acme.builds.BuildLogInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/x-ndjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/acme.builds.LogLine"
+                }
+              },
+              "text/event-stream": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "A stream of items: newline-delimited JSON, or server-sent events where Accept names them"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An error"
+          }
+        },
+        "summary": "Build log",
+        "tags": [
+          "acme.builds"
+        ],
+        "x-sparrow-effect": "run",
+        "x-sparrow-idempotent": true,
+        "x-sparrow-method": 5,
+        "x-sparrow-service": "Builds"
+      }
+    },
+    "/sparrow/call/acme.builds/buildStats": {
+      "post": {
+        "description": "How long a project's builds have taken of late.",
+        "operationId": "acme.builds/buildStats",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/acme.builds.BuildStatsInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/acme.builds.BuildStats"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An error"
+          }
+        },
+        "summary": "Build stats",
+        "tags": [
+          "acme.builds"
+        ],
+        "x-sparrow-effect": "run",
+        "x-sparrow-idempotent": true,
+        "x-sparrow-method": 6,
+        "x-sparrow-service": "Builds"
+      }
+    },
+    "/sparrow/call/acme.builds/cancelBuild": {
+      "post": {
+        "operationId": "acme.builds/cancelBuild",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/acme.builds.CancelBuildInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An error"
+          }
+        },
+        "summary": "Cancel build",
+        "tags": [
+          "acme.builds"
+        ],
+        "x-sparrow-effect": "run",
+        "x-sparrow-method": 3,
+        "x-sparrow-service": "Builds"
+      }
+    },
+    "/sparrow/call/acme.builds/deleteBuild": {
+      "post": {
+        "operationId": "acme.builds/deleteBuild",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/acme.builds.DeleteBuildInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An error"
+          }
+        },
+        "summary": "Delete build",
+        "tags": [
+          "acme.builds"
+        ],
+        "x-sparrow-effect": "delete",
+        "x-sparrow-method": 4,
+        "x-sparrow-service": "Builds"
+      }
+    },
+    "/sparrow/call/acme.builds/getBuild": {
+      "post": {
+        "operationId": "acme.builds/getBuild",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/acme.builds.GetBuildInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/acme.builds.Build"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An error"
+          }
+        },
+        "summary": "Get build",
+        "tags": [
+          "acme.builds"
+        ],
+        "x-sparrow-effect": "read",
+        "x-sparrow-idempotent": true,
+        "x-sparrow-method": 1,
+        "x-sparrow-service": "Builds"
+      }
+    },
+    "/sparrow/call/acme.builds/listBuilds": {
+      "post": {
+        "description": "Lists a project's builds, the latest first, a page at a time.",
+        "operationId": "acme.builds/listBuilds",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/acme.builds.ListBuildsInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/acme.builds.BuildPage"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An error"
+          }
+        },
+        "summary": "List builds",
+        "tags": [
+          "acme.builds"
+        ],
+        "x-sparrow-effect": "read",
+        "x-sparrow-idempotent": true,
+        "x-sparrow-method": 0,
+        "x-sparrow-service": "Builds"
+      }
+    },
+    "/sparrow/call/acme.builds/startBuild": {
+      "post": {
+        "operationId": "acme.builds/startBuild",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/acme.builds.StartBuildInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/acme.builds.Build"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An error"
+          }
+        },
+        "summary": "Start build",
+        "tags": [
+          "acme.builds"
+        ],
+        "x-sparrow-effect": "run",
+        "x-sparrow-method": 2,
+        "x-sparrow-service": "Builds"
+      }
+    }
+  },
+  "security": [
+    {
+      "bearer": []
+    }
+  ],
+  "tags": [
+    {
+      "description": "The builds of each project of acme.projects.",
+      "name": "acme.builds",
+      "x-sparrow-title": "Builds",
+      "x-sparrow-version": "1.0.0",
+      "x-sparrow-views": [
+        "build",
+        "pipeline"
+      ]
+    }
+  ]
+}

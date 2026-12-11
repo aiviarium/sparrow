@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
-import { callName, check, checkForm, describe, draw, effectOf, explorer, follow, formInput, groups, hashOf, keyed, methodNamed, openBody, passes, plan, present, problem, reloadable, renewing, reopening, request, routeOf, rolesOf, shape, thenLink, valueTitle, viewsRoute, words } from '../view.js'
+import { callName, check, checkForm, describe, draw, effectOf, explorer, follow, formInput, ifaceTitle, interfaces, keyed, methodNamed, openBody, passes, plan, present, problem, reloadable, renewing, reopening, request, rolesOf, shape, thenLink, valueTitle, viewsRoute, words } from '../view.js'
 import { openapi } from './facet.mjs'
 
 const json = (path) => JSON.parse(readFileSync(new URL(path, import.meta.url), 'utf8'))
@@ -138,7 +138,7 @@ test('an element that does not resolve is a note and makes no call', () => {
   bad(form({ method: GET, set: [{ to: [0], from: { input: [0] } }] })) // a view without input
   bad(form({ method: GET, set: [{ to: [0], from: { value: { int: 5 } } }] })) // a literal that doesn't read
   bad(form({ method: GET, set: [{ to: [0], from: { item: [2] } }] }), { item: { schema: f.methods[GET].output, value: {} } }) // another type
-  assert.deepEqual(plan(parcels, f, [{ glow: {} }, text('kept')]).map((n) => n.t), ['text']) // an element of a later version
+  assert.deepEqual(plan(parcels, f, [{ glow: {} }, { text: { text: 'kept' } }]).map((n) => n.t), ['text']) // an element of a later version
 })
 
 test('a literal reads as the type it sets', () => {
@@ -377,45 +377,18 @@ test('a form checks what was entered, by entry', () => {
   assert.deepEqual(checkForm(m, node, { items: undefined }).map((x) => [x.at, x.msg]), [[['Items'], 'is required']])
 })
 
-test('facets are listed in groups by their dotted prefix, as a filter leaves them, and the hub\'s views facet is not one to open', () => {
-  const facet = (name, description, title = name) => [name, { name, description, title }]
-  const m = { facets: Object.fromEntries([facet('sparrow.views'), facet('acme.parcels', 'Tracks parcels.'), facet('echo'), facet('office/acme.docs'), facet('acme.desk', undefined, 'Front desk'), facet('sparrow.hub.admin')]) }
-  assert.deepEqual(groups(m).map((g) => [g.prefix, g.names]), [
-    ['', ['echo']], ['acme', ['acme.desk', 'acme.parcels']], ['office/acme', ['office/acme.docs']], ['sparrow.hub', ['sparrow.hub.admin']],
-  ])
-  assert.deepEqual(groups(m, ' DESK ').map((g) => g.names), [['acme.desk']]) // by name, in any case
-  assert.deepEqual(groups(m, 'front').map((g) => g.names), [['acme.desk']]) // by title
-  assert.deepEqual(groups(m, 'tracks').map((g) => g.names), [['acme.parcels']]) // or by description
-  assert.deepEqual(groups(m, 'nothing like it'), [])
-})
-
-test('facets of one interface are listed together, each by its title, where two or more are listed', () => {
+test('facets of one interface are brought together, each by its title, where two or more are listed, and named by the title they share', () => {
   const facet = (name, iface, title = name) => [name, { name, title, iface }]
   const m = { facets: Object.fromEntries([
     facet('n1/acme.machine', 'acme.machine', 'north-1'), facet('n2/acme.machine', 'acme.machine', 'east-2'), facet('acme.jobs', 'acme.jobs'),
-    facet('acme.views', 'sparrow.views'), facet('other.views', 'sparrow.views'),
+    facet('acme.views', 'sparrow.views'), facet('other.views', 'sparrow.views'), facet('sparrow.views', 'sparrow.views'),
   ]) }
-  assert.deepEqual(groups(m).map((g) => [g.iface ?? g.prefix, g.names]), [
-    ['acme', ['acme.jobs', 'acme.views']], ['acme.machine', ['n2/acme.machine', 'n1/acme.machine']], ['other', ['other.views']],
-  ]) // by title within; one of a kind, or of Sparrow's own, by prefix
-  assert.equal(groups(m)[1].iface, 'acme.machine')
-  assert.deepEqual(groups(m, 'east').map((g) => g.names), [['n2/acme.machine']])
-  // The group is named by the title its facets share, with how many it holds; else by the interface's name.
-  assert.deepEqual([groups(m)[1].title, groups(m, 'east')[0].count], ['acme.machine', 2])
+  assert.deepEqual([...interfaces(m)], [['acme.machine', ['n1/acme.machine', 'n2/acme.machine']]]) // one of a kind, or of Sparrow's own, is none
+  assert.equal(ifaceTitle(m, 'acme.machine', ['n1/acme.machine', 'n2/acme.machine']), 'acme.machine')
   const hosts = (...titles) => ({ facets: Object.fromEntries(titles.map((t, i) => facet(`n${i}/acme.host`, 'acme.host', t))) })
-  assert.deepEqual(groups(hosts('Host', 'Host', undefined)).map((g) => [g.title, g.count]), [['Host', 3]])
-  assert.deepEqual(groups(hosts(undefined, undefined)).map((g) => g.title), ['acme.host'])
-})
-
-test('the address names the facet, the view and its input, and reads back as it was written', () => {
-  const route = { facet: 'office/acme.docs', view: 'doc-1', input: { type: 77, value: { id: 'p 1&2' } }, api: false }
-  assert.deepEqual(routeOf(hashOf(route)), route)
-  assert.deepEqual(routeOf(hashOf({ facet: 'acme.parcels', api: true })), { facet: 'acme.parcels', view: '', api: true })
-  assert.equal(hashOf({}), '#')
-  // What an address can't say is no route: the token is read elsewhere, and an input that doesn't read is none.
-  assert.deepEqual(routeOf('#token=abc'), { facet: '', view: '', api: false })
-  assert.equal(routeOf('#facet=a&input=%7Bnot').input, undefined)
-  assert.equal(routeOf('#facet=a&input=%7B%22type%22%3A%22x%22%7D').input, undefined)
+  const share = (h) => ifaceTitle(h, 'acme.host', Object.keys(h.facets))
+  assert.equal(share(hosts('Host', 'Host', undefined)), 'Host')
+  assert.equal(share(hosts(undefined, undefined)), 'acme.host')
 })
 
 test('the explorer is a view of every method, which the renderer draws as any other', () => {
@@ -438,8 +411,10 @@ test('the explorer gives each method the element a derived view gives it', () =>
     const mine = Object.fromEntries(explorer(m, fc).body.map((g) => [g.section.body.at(-1)[Object.keys(g.section.body.at(-1))[0]].call.method, g.section.body.at(-1)]))
     for (const e of nodes(v.view_json.body).filter((x) => x.show || x.form || x.action)) {
       const want = e.show ?? e.form ?? e.action
-      const { then: _, ...plain } = want // a form that opens a thing by its key opens it; the explorer's shows the result
-      assert.deepEqual(mine[want.call.method], { [Object.keys(e)[0]]: plain }, v.name)
+      // The explorer shows what a derived view shows, and leaves the rest to a button of the call alone: no id, no `then`, no way to present it. (A lookup, a form there, is an action here where it takes nothing.)
+      const got = mine[want.call.method]
+      assert.deepEqual(got[Object.keys(got)[0]], { call: { method: want.call.method } }, v.name)
+      assert.equal('show' in got, 'show' in e, v.name)
     }
   }
 })

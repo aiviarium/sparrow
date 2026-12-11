@@ -2,28 +2,44 @@
 <html lang="en" data-signed="out">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
 <title>Sparrow</title>
 <link rel="stylesheet" href="style.css">
-<header>
-  <h1><a href="#">Sparrow</a></h1>
-  <form id="login"><button id="oidc" type="button" hidden></button> <input id="token" type="password" placeholder="Token" autocomplete="off" aria-label="Token"> <button>Sign in</button></form>
-  <div id="who">Signed in to <b id="hub"></b> <button id="signout" type="button">Sign out</button></div>
-</header>
-<nav id="side" aria-label="Facets">
-  <input id="filter" type="search" placeholder="Filter facets" aria-label="Filter facets" autocomplete="off">
-  <div id="facets"></div>
-</nav>
-<main id="view"><p class="note">Sign in to list the hub's facets.</p></main>
-<dialog id="ask">
-  <form method="dialog">
-    <p></p>
-    <div class="buttons"><button value="cancel">Cancel</button> <button value="ok" autofocus></button></div>
-  </form>
-</dialog>
-<dialog id="approve">
-  <form method="dialog">
-    <p></p>
-    <div class="buttons"><button value="no">Don't run</button> <button value="always">Always</button> <button value="run" autofocus>Run</button></div>
-  </form>
-</dialog>
+<a class="skip" href="#view">Skip to the content</a>
+<section id="gate" aria-labelledby="gate-title">
+  <div class="gate-card">
+    <div class="gate-mark" aria-hidden="true"></div>
+    <h1 id="gate-title">Sparrow</h1>
+    <p class="sub">Sign in to the hub to see its places and what they hold.</p>
+    <form id="login">
+      <button id="oidc" class="btn emph-primary" type="button" hidden></button>
+      <label for="token" class="sr">Token</label>
+      <input id="token" type="password" placeholder="Token" autocomplete="off" aria-label="Token">
+      <button class="btn emph-primary" type="submit">Sign in</button>
+    </form>
+    <div id="gate-msg" aria-live="polite"></div>
+  </div>
+</section>
+<div id="app">
+  <aside id="side" aria-label="Hub">
+    <div class="hub-row">
+      <a class="brand" href="#/"><span class="brand-mark" aria-hidden="true"></span><span id="hub">Sparrow</span></a>
+      <button id="search" type="button" class="finder" aria-label="Go to places and commands" aria-keyshortcuts="Control+k Meta+k"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><kbd>Ctrl K</kbd></button>
+    </div>
+    <nav id="places" aria-label="Places"></nav>
+    <div class="side-foot"><button id="signout" type="button" class="btn emph-quiet">Sign out</button></div>
+  </aside>
+  <div id="scrim" aria-hidden="true"></div>
+  <div id="page">
+    <header id="top">
+      <button id="menu" type="button" class="btn emph-quiet icon-only" aria-label="Places" aria-controls="side" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
+      <nav id="crumbs" aria-label="Breadcrumb"></nav>
+      <button id="go-mobile" class="btn emph-quiet icon-only" type="button" aria-label="Go to places and commands"></button>
+    </header>
+    <div id="row">
+      <main id="view" tabindex="-1"></main>
+      <div id="dock"></div>
+    </div>
+  </div>
+</div>
 <script type="module" src="app.js"></script>

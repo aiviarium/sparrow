@@ -1,10 +1,11 @@
-// sparrow.views v2 (views/) as a contract, then the sparrow.interface binding
+// sparrow.views v3 (views/) as a contract, then the sparrow.interface binding
 // that gives every id. Its interface hash is the one the published test
 // vectors give.
 
 /// What a renderer draws for one facet: elements over the facet's own
-/// methods and types, which it names by id. Every element says what it is
-/// for, never how it looks; each renderer draws it in its own way.
+/// methods and types, which it names by id, and the state they share while
+/// the view is shown. Every element says what it is for, never how it looks;
+/// each renderer draws it in its own way.
 View: type {
   /// The title to show; the facet's when left out.
   title?: String
@@ -15,28 +16,51 @@ View: type {
   /// The TypeId of the view's input, a type of the facet, when the view
   /// takes one.
   input?: u64
-  /// The commands of the view as a whole, where a renderer puts a page's
-  /// commands: `action`, `form` and `link` elements.
+  /// The values the view's elements read and write while it is shown.
+  state?: List(State)
+  /// The commands of the view as a whole, drawn in its head: `action`,
+  /// `form`, `link` and `menu` elements.
   actions?: List(Element)
   /// What the view shows, in order.
   body: List(Element)
+  /// How wide it is best drawn.
+  width?: Width
+  /// Whether it is one surface drawn to the edges of its place, as a
+  /// terminal, an editor or a canvas is.
+  fill?: Bool
   /// The title of a section the hub's views facet appends to `body`, holding
   /// what a derived main view has for the methods this view names nowhere;
   /// none appended when left out.
   rest?: String
 }
 
+/// A value of a view's state: a name its elements read and write it by, and
+/// its type.
+State: type {
+  /// Its name, `[a-z][a-z0-9_]*`, once in a view.
+  name: String
+  /// The TypeId of its values: a built-in type, or a type of the facet.
+  type: u64
+  /// Whether it holds a list of such values.
+  many?: Bool
+  /// The value it starts with, a literal or a part of the view's input;
+  /// unset when left out.
+  initial?: Source
+}
+
 /// One part of a view. Renderers skip variants they don't know.
 Element: union {
   /// Text to show, as CommonMark.
-  text: String
-  /// A value as it is: the result of a call, or the value at hand.
+  text: Text
+  /// A value as it is: the result of a call, the value of a source, or the
+  /// value at hand.
   show: Show
   /// Entries for a method's input and a button that makes the call.
   form: Form
-  /// A button that makes a call whose input the view sets.
+  /// A button that makes a call whose input the view sets, or writes the
+  /// view's state.
   action: Action
-  /// A way to another view, of this facet or another.
+  /// A way to another view, of this facet or another, or to a web address.
   link: ViewLink
   /// Elements that belong together, under a title.
   section: Section
@@ -54,6 +78,80 @@ Element: union {
   tabs: Tabs
   /// Code the facet brings, run where the element is drawn.
   embed: Embed
+  /// Elements one after the other, down or across.
+  stack: Stack
+  /// Elements as tiles, as many to a row as there is room for.
+  grid: Grid
+  /// Elements on a surface of their own, under a head with its commands.
+  card: Card
+  /// Panes side by side, as a list beside the thing chosen from it.
+  split: Split
+  /// A line between what comes before and after.
+  divider: Divider
+  /// One value a person sets, kept in the view's state.
+  input: Input
+  /// An image, a video or a sound, by its web address.
+  media: Media
+  /// An icon.
+  icon: Icon
+  /// Commands behind one button.
+  menu: Menu
+}
+
+/// Whether an element is drawn: true, false, or the value of a test of
+/// values at hand.
+Condition: union {
+  /// True where the source reaches a value that holds something: present,
+  /// and neither `false`, empty text, nor an empty list, set or map.
+  holds: Source
+  /// True where the source reaches a value that compares as the operator
+  /// says with the literal, converted to the value's type.
+  compare: Comparison
+  /// True where the condition is false.
+  not: Condition
+  /// True where every one is true.
+  all: List(Condition)
+  /// True where any one is true.
+  any: List(Condition)
+}
+
+/// A comparison of a value with a literal.
+Comparison: type {
+  source: Source
+  /// How they compare; `equals` when left out.
+  op?: CompareOp
+  value: Literal
+}
+
+/// How two values compare.
+CompareOp: enum {
+  equals: Self
+  less: Self
+  greater: Self
+}
+
+/// Text to show.
+Text: type {
+  id?: String
+  when?: Condition
+  /// The text, as CommonMark.
+  text: String
+  /// What the text is to what is around it; `body` when left out.
+  role?: TextRole
+}
+
+/// What a text is to what is around it.
+TextRole: enum {
+  /// A heading over what follows.
+  heading: Self
+  /// A heading under a heading.
+  subheading: Self
+  /// Running text.
+  body: Self
+  /// A small note beside or under something.
+  caption: Self
+  /// Words quoted from elsewhere.
+  quote: Self
 }
 
 /// A call of a method of the facet, with the parts of its input the view
@@ -84,6 +182,16 @@ Source: union {
   input: Path
   /// A value the view writes.
   value: Literal
+  /// A part of a value of the view's state.
+  state: StateRef
+}
+
+/// A part of a value of the view's state.
+StateRef: type {
+  /// The state's name.
+  name: String
+  /// The part of its value; all of it when left out.
+  path?: Path
 }
 
 /// A value written in a view, converted to the type of what it sets.
@@ -93,10 +201,23 @@ Literal: union {
   text: String
 }
 
+/// A value written into the view's state.
+Write: type {
+  /// The state's name.
+  state: String
+  /// The value; the state is unset when left out.
+  from?: Source
+}
+
 /// A value to show as it is.
 Show: type {
-  /// The call whose result is shown; the item at hand when left out.
+  id?: String
+  when?: Condition
+  /// The call whose result is shown.
   call?: Call
+  /// The value shown, where there is no call; the item at hand when both are
+  /// left out.
+  from?: Source
   /// How it's shown; all of it, in full, when left out.
   display?: Display
 }
@@ -121,24 +242,49 @@ Display: type {
 }
 
 /// How much a command weighs among those beside it.
-Intent: enum {
-  /// One command among others.
-  normal: Self
+Emphasis: enum {
   /// The command a person most likely wants here.
   primary: Self
+  /// One command among others.
+  secondary: Self
+  /// A command drawn as little as it can be: a link, or an icon.
+  quiet: Self
   /// A command that destroys or removes something.
-  destructive: Self
+  danger: Self
 }
 
-/// A call a person or an agent makes from a view by pressing one button.
+/// How a form, or a view a link opens, is presented once a person chooses
+/// it.
+Present: enum {
+  /// In place of the view it is chosen from, as a page.
+  page: Self
+  /// Where the element stands, as part of the view.
+  inline: Self
+  /// In a dialog over the view, which closes once it's done.
+  dialog: Self
+  /// In a panel beside the view, which stays open while the person works
+  /// on.
+  sheet: Self
+}
+
+/// A call a person or an agent makes from a view by pressing one button, or
+/// a change of the view's state.
 Action: type {
-  call: Call
+  id?: String
+  when?: Condition
+  /// The call; none where the button only writes the view's state.
+  call?: Call
   /// The button's text; the method's title when left out.
   label?: String
   /// The name of a Lucide icon for the button; the method's when left out.
   icon?: String
   /// How much it weighs; from the method's effect when left out.
-  intent?: Intent
+  emphasis?: Emphasis
+  /// Whether it's drawn in its place's menu of more commands, rather than as
+  /// a button.
+  menu?: Bool
+  /// Whether it can be pressed; always when left out.
+  enabled?: Condition
   /// A question to answer before the call is made.
   confirm?: String
   /// How the result is shown, the result the item at hand.
@@ -146,17 +292,30 @@ Action: type {
   /// The view opened once the call succeeds, the result the item at hand;
   /// the result is shown instead when left out.
   then?: ViewLink
+  /// Values written into the view's state once the call succeeds, the
+  /// result the item at hand, or at once where there is no call.
+  write?: List(Write)
+  /// A call that undoes it, offered once it succeeds, with the same item at
+  /// hand as the action.
+  undo?: Call
 }
 
 /// A call whose input a person fills in.
 Form: type {
+  id?: String
+  when?: Condition
   call: Call
-  /// The button's text; the method's title when left out.
+  /// The text of the button that chooses it and of the one that makes the
+  /// call; the method's title when left out.
   label?: String
   /// The name of a Lucide icon for the button; the method's when left out.
   icon?: String
   /// How much it weighs; from the method's effect when left out.
-  intent?: Intent
+  emphasis?: Emphasis
+  /// Whether its button is drawn in its place's menu of more commands.
+  menu?: Bool
+  /// Whether it can be sent; always when left out.
+  enabled?: Condition
   /// A question to answer before the call is made.
   confirm?: String
   /// How the result is shown, the result the item at hand.
@@ -164,8 +323,12 @@ Form: type {
   /// The view opened once the call succeeds, the result the item at hand;
   /// the result is shown instead when left out.
   then?: ViewLink
+  /// Values written into the view's state once the call succeeds, the
+  /// result the item at hand.
+  write?: List(Write)
   /// The entries, in order, and how each asks; one for each top-level field
-  /// of the input that `set` doesn't fill when left out.
+  /// of the input that `set` doesn't fill when both these and `steps` are
+  /// left out.
   fields?: List(FormField)
   /// A call made when the form is drawn, whose result is the item at hand
   /// for `initial`: the thing an edit starts from.
@@ -173,6 +336,25 @@ Form: type {
   /// The values the entries start with, set as `set` sets an input, which
   /// the person may change.
   initial?: List(Assign)
+  /// How it's presented: as its entries where it stands when it's the
+  /// view's purpose, and otherwise as a button that opens a dialog, when
+  /// left out.
+  present?: Present
+  /// The entries in steps, one after the other, in place of `fields`.
+  steps?: List(Step)
+  /// A sentence at the head of its entries.
+  summary?: String
+  /// The text of the button that makes the call, where it differs from
+  /// `label`.
+  submit?: String
+}
+
+/// One step of a form's entries.
+Step: type {
+  title?: String
+  /// A sentence on what the step asks.
+  summary?: String
+  fields: List(FormField)
 }
 
 /// One entry of a form.
@@ -188,6 +370,24 @@ FormField: type {
   /// The things to choose its value from: the entry takes the key of the one
   /// chosen, or for a list or a set the keys of those chosen.
   options?: Collection
+  /// The values to choose its value from, each with its label.
+  choices?: List(Choice)
+  /// The name of a value of the view's state that the entry shows and
+  /// writes as the person changes it.
+  state?: String
+  /// What the empty entry shows of what to enter.
+  placeholder?: String
+  /// Whether the entry is asked; always when left out.
+  when?: Condition
+}
+
+/// One value to choose.
+Choice: type {
+  value: Literal
+  /// Its label; the value's when left out.
+  label?: String
+  /// The name of a Lucide icon.
+  icon?: String
 }
 
 /// How an entry asks for its value.
@@ -218,12 +418,16 @@ Control: enum {
   file: Self
   /// Bytes, typed as hexadecimal digits.
   hex: Self
+  /// A number between its least and greatest, set by sliding.
+  slider: Self
 }
 
-/// A way to another view, of this facet or another.
+/// A way to another view, of this facet or another, or to a web address.
 ViewLink: type {
-  /// The view's name; the facet's main view when empty.
-  view: String
+  id?: String
+  when?: Condition
+  /// The view's name; the facet's main view when left out or empty.
+  view?: String
   /// The text to show; the view's title when left out.
   label?: String
   /// The name of a Lucide icon; the view's when left out.
@@ -234,6 +438,14 @@ ViewLink: type {
   /// named, a text written in the view or at hand; the view's own facet when
   /// left out.
   facet?: Source
+  /// How much it weighs, where it's a command.
+  emphasis?: Emphasis
+  /// Whether it's drawn in its place's menu of more commands.
+  menu?: Bool
+  /// How the view it opens is presented; as a page when left out.
+  present?: Present
+  /// A web address it opens outside the renderer, in place of a view.
+  url?: Source
 }
 
 /// The input a link opens a view with.
@@ -248,6 +460,8 @@ ViewInput: type {
 
 /// Elements that belong together, under a title.
 Section: type {
+  id?: String
+  when?: Condition
   title?: String
   /// A sentence on what the section holds.
   summary?: String
@@ -255,12 +469,18 @@ Section: type {
   icon?: String
   /// Whether it starts folded away, where a renderer can fold it.
   collapsed?: Bool
+  /// The commands on what it holds, drawn in its head.
+  actions?: List(Element)
+  /// How much it weighs: `danger` for what can't be undone.
+  emphasis?: Emphasis
   body: List(Element)
 }
 
 /// A web asset of the facet, run in a frame of its own where the element is
 /// drawn ([code](#views.code)).
 Embed: type {
+  id?: String
+  when?: Condition
   /// The asset's name in the facet's manifest, an asset of the kind
   /// `sparrow.web`.
   web: String
@@ -273,7 +493,202 @@ Embed: type {
 
 /// Sections of which one is shown at a time, the first at the start.
 Tabs: type {
+  id?: String
+  when?: Condition
   tabs: List(Section)
+  /// The name of a `String` of the view's state that holds the `id` of the
+  /// section shown, and that the person writes by choosing one.
+  state?: String
+}
+
+/// Which way elements follow each other.
+Axis: enum {
+  /// One under the other.
+  vertical: Self
+  /// One beside the other.
+  horizontal: Self
+}
+
+/// Where elements stand across their axis.
+Align: enum {
+  start: Self
+  center: Self
+  end: Self
+  /// Each as wide as the others.
+  stretch: Self
+}
+
+/// Where elements stand along their axis.
+Justify: enum {
+  start: Self
+  center: Self
+  end: Self
+  /// The first at the start, the last at the end, the room between them.
+  between: Self
+}
+
+/// How close together things are drawn.
+Density: enum {
+  compact: Self
+  regular: Self
+  spacious: Self
+}
+
+/// How wide something is best drawn.
+Width: enum {
+  /// As a dialog or a side panel is: a form, a short record.
+  narrow: Self
+  /// As text is read best.
+  medium: Self
+  /// As wide as there is room for: a table, a board.
+  wide: Self
+}
+
+/// Elements one after the other.
+Stack: type {
+  id?: String
+  when?: Condition
+  /// Which way they follow; `vertical` when left out.
+  axis?: Axis
+  /// Whether those that don't fit beside each other go on to the next line.
+  wrap?: Bool
+  align?: Align
+  justify?: Justify
+  /// How close together; `regular` when left out.
+  density?: Density
+  body: List(Element)
+}
+
+/// Elements as tiles.
+Grid: type {
+  id?: String
+  when?: Condition
+  /// The most tiles to a row; as many as fit when left out.
+  columns?: u64
+  /// How wide a tile is at least; `narrow` when left out.
+  tile?: Width
+  density?: Density
+  body: List(Element)
+}
+
+/// Elements on a surface of their own.
+Card: type {
+  id?: String
+  when?: Condition
+  title?: String
+  summary?: String
+  /// The name of a Lucide icon.
+  icon?: String
+  /// The commands on what it holds, drawn in its head.
+  actions?: List(Element)
+  /// How much it weighs: `primary` to stand out, `danger` for what can't be
+  /// undone.
+  emphasis?: Emphasis
+  /// The view the card opens as a whole.
+  open?: ViewLink
+  body: List(Element)
+}
+
+/// Panes side by side, where there is room, and one over the other where
+/// there isn't.
+Split: type {
+  id?: String
+  when?: Condition
+  panes: List(Pane)
+}
+
+/// One pane of a split.
+Pane: type {
+  id?: String
+  when?: Condition
+  title?: String
+  /// How wide it is best drawn; the room left when left out.
+  width?: Width
+  body: List(Element)
+}
+
+/// A line between what comes before and after.
+Divider: type {
+  id?: String
+  when?: Condition
+  /// A few words on the line.
+  label?: String
+}
+
+/// One value a person sets, kept in the view's state.
+Input: type {
+  id?: String
+  when?: Condition
+  /// The name of the value of the view's state it shows and writes; its
+  /// type is the entry's.
+  state: String
+  /// Its label; the state's name in words when left out.
+  label?: String
+  /// Help beside it.
+  help?: String
+  /// How it asks; from the state's type when left out.
+  control?: Control
+  /// The things to choose its value from, by their keys.
+  options?: Collection
+  /// The values to choose its value from.
+  choices?: List(Choice)
+  /// What the empty entry shows of what to enter.
+  placeholder?: String
+  /// For a number: the least, the greatest and the step between.
+  min?: Literal
+  max?: Literal
+  step?: Literal
+}
+
+/// An image, a video or a sound.
+Media: type {
+  id?: String
+  when?: Condition
+  /// Its web address, a URI text.
+  url: Source
+  /// Its media type; from the address when left out.
+  media_type?: String
+  /// What it shows, for a person who can't see it.
+  alt?: String
+  /// How large it's best drawn.
+  size?: MediaSize
+}
+
+/// How large a picture is best drawn.
+MediaSize: enum {
+  /// As an icon beside text.
+  icon: Self
+  /// As a person's or a thing's picture beside its name.
+  avatar: Self
+  small: Self
+  medium: Self
+  large: Self
+  /// Across the width of its place, over what follows.
+  banner: Self
+}
+
+/// An icon.
+Icon: type {
+  id?: String
+  when?: Condition
+  /// The name of a Lucide icon.
+  name: String
+  tone?: Tone
+  /// What it means, for a person who can't see it.
+  label?: String
+}
+
+/// Commands behind one button.
+Menu: type {
+  id?: String
+  when?: Condition
+  /// The button's text.
+  label: String
+  /// The name of a Lucide icon.
+  icon?: String
+  emphasis?: Emphasis
+  /// The commands: `action`, `form` and `link` elements.
+  items: List(Element)
 }
 
 /// How a collection's entries are best laid out, as a hint: a renderer that
@@ -297,6 +712,8 @@ Layout: enum {
 
 /// Things of one kind, from a call or the item at hand.
 Collection: type {
+  id?: String
+  when?: Condition
   /// The call that gives them: a list, a struct holding one, or a stream of
   /// them or of events about them; the item at hand when left out.
   call?: Call
@@ -322,14 +739,23 @@ Collection: type {
   /// For a tree: the part of a thing that holds its parent's key; its field
   /// of role `parent` when left out.
   parent?: Path
-  /// For a board: the part of a thing whose value is the column it stands
-  /// in; its field of role `status` when left out.
+  /// For a board, or entries in groups: the part of a thing whose value is
+  /// the group it stands in; for a board its field of role `status` when
+  /// left out.
   group?: Path
   /// The view opened for an entry, the thing the item at hand.
   open?: ViewLink
   /// The commands on each entry, the thing the item at hand: `action`,
-  /// `form` and `link` elements.
+  /// `form`, `link` and `menu` elements.
   actions?: List(Element)
+  /// The commands on the collection as a whole, drawn in its head.
+  commands?: List(Element)
+  /// The commands on the entries a person has chosen, each command made once
+  /// for each, the thing the item at hand.
+  bulk?: List(Element)
+  /// The commands on each group of entries, the group's value the item at
+  /// hand.
+  group_actions?: List(Element)
   /// The form that makes a new thing, placed with the collection.
   add?: Form
   /// The part of the call's input that a search box fills with the text a
@@ -345,6 +771,38 @@ Collection: type {
   /// What to say when there are no things; the renderer's words when left
   /// out.
   empty?: String
+  /// The value of the view's state that holds the key of the entry a person
+  /// chose, or with `many` the keys of those chosen.
+  select?: Selection
+  /// Elements drawn for each thing in place of its entry, the thing the item
+  /// at hand.
+  each?: List(Element)
+  /// The orders a person can put the entries in, the first the one they
+  /// start in; the order they came in when left out.
+  sort?: List(Sort)
+  /// Whether a search box narrows the entries drawn by their titles, where
+  /// there is no `query`.
+  search?: Bool
+  /// How close together its entries are drawn.
+  density?: Density
+}
+
+/// The value of the view's state a collection's choice writes.
+Selection: type {
+  /// The state's name, of the things' key type.
+  state: String
+  /// Whether a person chooses several, a state that holds a list.
+  many?: Bool
+}
+
+/// An order of a collection's entries.
+Sort: type {
+  /// The part of a thing they're ordered by.
+  path: Path
+  /// Its label; the field's title when left out.
+  label?: String
+  /// Whether the greatest comes first.
+  descending?: Bool
 }
 
 /// What plays which part in a thing's entry, each a path into the thing.
@@ -379,6 +837,8 @@ Paging: type {
 
 /// One thing, from a call or the item at hand.
 Record: type {
+  id?: String
+  when?: Condition
   /// The call that gives it; the item at hand when left out.
   call?: Call
   /// The part of the value that is the thing; the whole value when left out.
@@ -389,7 +849,7 @@ Record: type {
   /// every field the heading doesn't show when left out.
   groups?: List(FieldGroup)
   /// The commands on the thing, the thing the item at hand: `action`,
-  /// `form` and `link` elements.
+  /// `form`, `link` and `menu` elements.
   actions?: List(Element)
 }
 
@@ -398,10 +858,15 @@ FieldGroup: type {
   title?: String
   /// The parts of the thing shown, in order.
   fields: List(Path)
+  /// The most fields to a row, where there is room; as many as fit when
+  /// left out.
+  columns?: u64
 }
 
 /// A body of text or bytes, drawn by its media type.
 Content: type {
+  id?: String
+  when?: Condition
   /// The call that gives it; the item at hand when left out.
   call?: Call
   /// The part of the value that is the body: a `String`, `bytes` or a
@@ -412,12 +877,14 @@ Content: type {
   /// role `media_type` beside it, or `text/plain`.
   media_type?: String
   /// The commands on the body, the value the call gave the item at hand:
-  /// `action`, `form` and `link` elements.
+  /// `action`, `form`, `link` and `menu` elements.
   actions?: List(Element)
 }
 
 /// One value drawn large, from a call or the item at hand.
 Metric: type {
+  id?: String
+  when?: Condition
   /// The call that gives it; the item at hand when left out.
   call?: Call
   /// The part of the value shown: a number, an enum value or a short text.
@@ -440,10 +907,53 @@ Tone: enum {
 
 /// Something to tell a person.
 Notice: type {
+  id?: String
+  when?: Condition
   tone: Tone
   title?: String
   /// What there is to say, as CommonMark.
   text: String
+  /// What a person can do about it: `action`, `form` and `link` elements.
+  actions?: List(Element)
+}
+
+/// What an `open` call yields: a whole view, or changes to the one drawn.
+ViewUpdate: union {
+  /// The whole view, in place of the one drawn.
+  view: View
+  /// Changes to the view drawn, made in order.
+  patch: List(Patch)
+}
+
+/// One change to the view drawn, naming its elements by their `id`.
+Patch: union {
+  /// Elements added to a place.
+  insert: Insert
+  /// An element in place of the one with its `id`.
+  replace: Element
+  /// The element with this `id` taken away.
+  remove: String
+  /// A new value of the view's state.
+  set: SetState
+}
+
+/// Elements added to a place of the view.
+Insert: type {
+  /// The `id` of the element whose elements they join: the `body` of a
+  /// stack, a grid, a card, a section or a pane, the sections of a tabs or
+  /// the panes of a split; the view's `body` when left out.
+  into?: String
+  /// The `id` of the element they go before; after the last when left out.
+  before?: String
+  elements: List(Element)
+}
+
+/// A new value of the view's state.
+SetState: type {
+  /// The state's name.
+  name: String
+  /// The value, of the state's type; unset when left out.
+  value?: Any
 }
 
 /// Which view to open.
@@ -459,11 +969,147 @@ OpenView: type {
   input?: Any
 }
 
-/// The views of facets, as they change.
+/// Whose navigation to follow.
+OpenNavigation: type {
+  /// One facet, by its name in the caller's schema; every facet the caller
+  /// may open when left out.
+  facet?: String
+}
+
+/// The places a person goes to: the nodes of one navigation, each of one
+/// facet ([navigation](#views.navigation)).
+Navigation: type {
+  nodes: List(NavNode)
+}
+
+/// One place of a navigation.
+NavNode: type {
+  /// Its id among its facet's nodes, `[a-z0-9-]+(\.[a-z0-9-]+)*`.
+  id: String
+  /// The facet whose ids it names, by its name in the caller's schema: given
+  /// in a navigation the hub's views facet merges, and left out where the
+  /// facet authors it.
+  facet?: String
+  /// What kind of place it is.
+  kind: NodeKind
+  /// Its title; the view's, the collection's lister's, or the facet's when
+  /// left out.
+  title?: String
+  /// The name of a Lucide icon.
+  icon?: String
+  /// A sentence on what it holds.
+  summary?: String
+  /// The node it stands under; at the root when both this and `for` are
+  /// left out.
+  in?: NodeRef
+  /// A kind of thing it stands under every one of, the thing at hand for it.
+  for?: ThingKind
+  /// What it is to the place it stands in.
+  purpose?: Purpose
+  /// A heading it stands under among its siblings.
+  group?: String
+  /// Where it stands among its siblings, the least first; 0 when left out.
+  order?: Int
+  /// The view it opens: for an area, its home.
+  open?: ViewLink
+  /// For a collection or a set: the things it holds, each a place of its
+  /// own.
+  collection?: Collection
+  /// A count, drawn while above 0, or a state in its tone, beside it.
+  badge?: Badge
+  /// More words it's found by.
+  keywords?: List(String)
+  /// Where it opens among a renderer's tabs; as a tab the next place
+  /// replaces when left out.
+  opens?: OpenMode
+  /// The folders of files that belong to it, or to each thing of its
+  /// collection, which a client opens as the folders of a window.
+  files?: List(FileRoot)
+}
+
+/// What kind of place a node is.
+NodeKind: enum {
+  /// One view a person opens.
+  page: Self
+  /// A place of places, with nodes under it, which opens on its home.
+  area: Self
+  /// Things of one kind, each a place with the nodes `for` its kind under it.
+  collection: Self
+  /// The things open now in the place it stands in, as files or terminals,
+  /// drawn as tabs or a dock rather than as a list.
+  set: Self
+}
+
+/// What a node is to the place it stands in.
+Purpose: enum {
+  /// Its landing page: an overview.
+  home: Self
+  /// What a person works in and moves through.
+  browse: Self
+  /// Running and watching what is in it.
+  operate: Self
+  /// Setting it up.
+  configure: Self
+}
+
+/// Where a place opens among a renderer's tabs.
+OpenMode: enum {
+  /// In the tab shown, which the next place replaces.
+  tab: Self
+  /// In a tab of its own.
+  keep: Self
+  /// In a group of tabs of its own, beside the one shown.
+  split: Self
+}
+
+/// A node, by its facet and id.
+NodeRef: type {
+  node: String
+  /// Its facet, by its name as the view's own facet is named; the node's own
+  /// facet when left out.
+  facet?: String
+}
+
+/// A kind of thing a facet keeps.
+ThingKind: type {
+  /// The [thing view name](#views.derived.thing_view_name) of its type, as
+  /// `note`.
+  kind: String
+  /// The facet that keeps it, by its name as the view's own facet is named;
+  /// the node's own facet when left out.
+  facet?: String
+}
+
+/// A count or a state beside a node.
+Badge: type {
+  /// The call that gives it, the thing at hand for a node `for` a kind.
+  call: Call
+  /// The part of its result that is the count, an integer, or the state, an
+  /// enum value; the whole result when left out.
+  path?: Path
+}
+
+/// A folder of files of a facet that implements `sparrow.files`.
+FileRoot: type {
+  /// The facet, by its name as the view's own facet is named; the node's own
+  /// facet when left out.
+  facet?: Source
+  /// The folder's path in it; `/` when left out.
+  path?: Source
+  /// The folder's name in a window; the last step of its path when left out.
+  label?: String
+}
+
+/// The views of facets, and their navigation, as they change.
 sparrow_views: service {
-  /// A view at once, then the whole view again whenever it changes.
+  /// A view at once, then the whole view again, or changes to it, whenever
+  /// it changes.
   @throws(NoView, FacetRequired, OwnViews)
-  open(request: OpenView): call(Stream(View))
+  open(request: OpenView): call(Stream(ViewUpdate))
+
+  /// A navigation at once, then the whole navigation again whenever it
+  /// changes.
+  navigation(request: OpenNavigation): call(Stream(Navigation))
 }
 
 NoView: error(404) {
@@ -478,41 +1124,85 @@ OwnViews: error(412) {
   title = "The facet implements sparrow.views: open its views on it."
 }
 
-views_v2: sparrow.interface("sparrow.views", version = "2.3.0", case = camel) {
+views_v3: sparrow.interface("sparrow.views", version = "3.0.0", case = camel) {
   service(sparrow_views, id = 0, name = "Views") {
-    open = method<unwrap>(0)
+    open       = method<unwrap>(0)
+    navigation = method<unwrap>(1)
   }
 
-  View       = struct(64)
-  Element    = union(65)
-  Call       = struct(66)
-  Assign     = struct(67)
-  Path       = alias(68)
-  Source     = union(69)
-  Literal    = union(70)
-  Show       = struct(71)
-  Display    = struct(72)
-  Form       = struct(73)
-  ViewLink   = struct(74)
-  Section    = struct(75)
-  ViewInput  = struct(76)
-  OpenView   = struct(77)
-  Action     = struct(78)
-  Intent     = enum(79, sigils = [64, 65, 66])
-  FormField  = struct(80)
-  Control    = enum(81, sigils = [67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 91])
-  Tabs       = struct(82)
-  Layout     = enum(83, sigils = [79, 80, 81, 82, 83, 84, 85])
-  Collection = struct(84)
-  Item       = struct(85)
-  Paging     = struct(86)
-  Record     = struct(87)
-  FieldGroup = struct(88)
-  Content    = struct(89)
-  Metric     = struct(90)
-  Tone       = enum(91, sigils = [86, 87, 88, 89, 90])
-  Notice     = struct(92)
-  Embed      = struct(93)
+  View           = struct(64)
+  State          = struct(65)
+  Element        = union(66)
+  Condition      = union(67)
+  Comparison     = struct(68)
+  CompareOp      = enum(69, sigils = [64, 65, 66])
+  Text           = struct(70)
+  TextRole       = enum(71, sigils = [67, 68, 69, 70, 71])
+  Call           = struct(72)
+  Assign         = struct(73)
+  Path           = alias(74)
+  Source         = union(75)
+  StateRef       = struct(76)
+  Literal        = union(77)
+  Write          = struct(78)
+  Show           = struct(79)
+  Display        = struct(80)
+  Emphasis       = enum(81, sigils = [72, 73, 74, 75])
+  Present        = enum(82, sigils = [76, 77, 78, 79])
+  Action         = struct(83)
+  Form           = struct(84)
+  Step           = struct(85)
+  FormField      = struct(86)
+  Choice         = struct(87)
+  Control        = enum(88, sigils = [80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93])
+  ViewLink       = struct(89)
+  ViewInput      = struct(90)
+  Section        = struct(91)
+  Embed          = struct(92)
+  Tabs           = struct(93)
+  Axis           = enum(94, sigils = [94, 95])
+  Align          = enum(95, sigils = [96, 97, 98, 99])
+  Justify        = enum(96, sigils = [100, 101, 102, 103])
+  Density        = enum(97, sigils = [104, 105, 106])
+  Width          = enum(98, sigils = [107, 108, 109])
+  Stack          = struct(99)
+  Grid           = struct(100)
+  Card           = struct(101)
+  Split          = struct(102)
+  Pane           = struct(103)
+  Divider        = struct(104)
+  Input          = struct(105)
+  Media          = struct(106)
+  MediaSize      = enum(107, sigils = [110, 111, 112, 113, 114, 115])
+  Icon           = struct(108)
+  Menu           = struct(109)
+  Layout         = enum(110, sigils = [116, 117, 118, 119, 120, 121, 122])
+  Collection     = struct(111)
+  Selection      = struct(112)
+  Sort           = struct(113)
+  Item           = struct(114)
+  Paging         = struct(115)
+  Record         = struct(116)
+  FieldGroup     = struct(117)
+  Content        = struct(118)
+  Metric         = struct(119)
+  Tone           = enum(120, sigils = [123, 124, 125, 126, 127])
+  Notice         = struct(121)
+  ViewUpdate     = union(122)
+  Patch          = union(123)
+  Insert         = struct(124)
+  SetState       = struct(125)
+  OpenView       = struct(126)
+  OpenNavigation = struct(127)
+  Navigation     = struct(128)
+  NavNode        = struct(129)
+  NodeKind       = enum(130, sigils = [128, 129, 130, 131])
+  Purpose        = enum(131, sigils = [132, 133, 134, 135])
+  OpenMode       = enum(132, sigils = [136, 137, 138])
+  NodeRef        = struct(133)
+  ThingKind      = struct(134)
+  Badge          = struct(135)
+  FileRoot       = struct(136)
 }
 
 /// The shapes of the description annotations ([descriptions](#views.descriptions)).

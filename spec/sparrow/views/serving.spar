@@ -1,8 +1,9 @@
 @display("Serving views")
 serving: section {
-  | Every view is opened with the one method of `sparrow.views`, `open`, which streams the
-  | view at once and the whole view again whenever it changes, so a renderer keeps the last
-  | one it got. A facet's views come from one of three places:
+  | Every view is opened with the method `open` of `sparrow.views`, which streams the view at
+  | once and then, whenever it changes, the whole view again or [patches](#views.state.patches)
+  | to it, so a renderer keeps the view the last ones left. A facet's views come from one of
+  | three places:
   |
   | - A facet that implements `sparrow.views` serves its own: a node that builds its views as
   |   it works, such as an agent that asks a person to approve what it's about to do.
@@ -13,19 +14,19 @@ serving: section {
   |   [authored views](#views.serving.authored_views), and a
   |   [derived](#views.derived) main view where it authors none.
   |
-  | The interface has one type for each part of the model, 64 to 93, a sigil for each value of
-  | its enums, 64 to 91, and one
-  | service, 0 `Views`, whose one method, 0 `open`, takes an [`OpenView`](#OpenView) and
-  | returns `[3, View]`, so it sets flag 0x10. The [`sparrow_views`](#sparrow_views)
-  | service states it as a contract, and [`views_v2`](#views_v2), its
-  | `sparrow.interface` binding, gives every id.
+  | The interface has one type for each part of the model, 64 to 136, a sigil for each value of
+  | its enums, 64 to 138, and one service, 0 `Views`, with two methods: 0 `open`, which takes
+  | an [`OpenView`](#OpenView) and returns `[3, ViewUpdate]`, and 1 `navigation`, which takes
+  | an [`OpenNavigation`](#OpenNavigation) and returns `[3, Navigation]`, so both set flag
+  | 0x10. The [`sparrow_views`](#sparrow_views) service states it as a contract, and
+  | [`views_v3`](#views_v3), its `sparrow.interface` binding, gives every id.
 
   interface_document: rule {
-    must {{ name the interface document `sparrow.views` with version `2.3.0`, carrying no annotations, with methods that list no errors, since every error they use is a core code }}
+    must {{ name the interface document `sparrow.views` with version `3.0.0`, carrying no annotations, with methods that list no errors, since every error they use is a core code }}
   }
 
   published_vectors: rule {
-    must {{ publish, as a reference implementation, the interface document of `sparrow.views` and its hash as test vectors, with the canonical encoding and the JSON form of every view the [canonical cases](#views.derived.cases) give }}
+    must {{ publish, as a reference implementation, the interface document of `sparrow.views` and its hash as test vectors, with the canonical encoding and the JSON form of every view and navigation the [canonical cases](#views.derived.cases) give, and of the [patches](#views.serving.hub_facet.view_patch) the hub sends for changed views }}
   }
 
   @display("Authored views")
@@ -33,7 +34,7 @@ serving: section {
     The views a facet brings with its definition, by [view name](#views.model.view_name): those
     its `sparrow.views` annotation holds, a map from name to a view, and those of its [view
     assets](#views.serving.view_assets). Each is written in the Sparrow encoding of the `View`
-    type of `sparrow.views` v2, compiled with the facet from the source its author wrote.
+    type of `sparrow.views` v3, compiled with the facet from the source its author wrote.
   }}
 
   @display("Views provider")
@@ -90,7 +91,7 @@ serving: section {
   @display("The hub's views facet")
   hub_facet: section {
     views_facet: rule(parts.hub) {
-      must {{ publish a facet named `sparrow.views`, version `2.3.0`, that implements the interface, with a facet ID of its choice that stays stable ([composition](#hub.composition)), and count `use` for every principal on it }}
+      must {{ publish a facet named `sparrow.views`, version `3.0.0`, that implements the interface, with a facet ID of its choice that stays stable ([composition](#hub.composition)), and count `use` for every principal on it }}
     }
 
     other_servers: rule(parts.server) {
@@ -117,7 +118,30 @@ serving: section {
     }
 
     changed_views: rule(parts.hub) {
-      must {{ send the view again, whole, whenever it would change: when the facet's definition in the caller's schema is replaced, or when the caller's effective level on the facet changes, and end the call with `Error(not_found)` once the facet leaves the caller's schema }}
+      must {{ send the view again whenever it would change, when the facet's definition in the caller's schema is replaced or the caller's effective level on the facet changes, as the [patch](#views.serving.hub_facet.view_patch) that changes the view it sent last into the new one, and end the call with `Error(not_found)` once the facet leaves the caller's schema }}
+    }
+
+    @display("Patch of a view")
+    view_patch: term {{
+      What the hub sends for a view that changed, from the view it sent last, the old, to the
+      new one: nothing where they are equal; a `patch`, where they differ only in their
+      `body`, every element of both bodies has an `id`, those ids are
+      [unique](#views.model.ids.unique_ids) in each body, and the ids the two share stand in the
+      same order in both; and the new view whole otherwise. The patch holds, in this order: a
+      `remove` of each element of the old body whose id the new one lacks, in the old body's
+      order; a `replace` with each element of the new body whose id the old one has and whose
+      value differs there, in the new body's order; and for each run of elements of the new
+      body whose ids the old one lacks, in the new body's order, one `insert` of them with no
+      `into`, `before` the element after the run, or with no `before` for a run at the end.
+    }}
+
+    view_patches: rule(parts.hub) {
+      must {{ send, for a view that changed, its [patch](#views.serving.hub_facet.view_patch) from the view it sent last }}
+      then {{ a derived view whose facet gains a method sends the element of the method alone, and a renderer keeps what a person typed elsewhere }}
+    }
+
+    navigation_answer: rule(parts.hub) {
+      must {{ answer `navigation` on its views facet with the [merged navigation](#views.navigation.merging) of the caller's schema, of the facet its `facet` names where it names one, or of every facet, and again, whole, whenever it would change, and fail it with `Error(not_found)` for a `facet` the caller's schema doesn't list }}
     }
 
     after_ack: rule(parts.hub) {
@@ -140,11 +164,12 @@ serving: section {
     @display("Named method")
     named_method: term {{
       A method an authored view names: one whose MethodId is the `method` of a `Call` anywhere
-      in the view, a `load` and the calls of a form field's `options` among them.
+      in the view, a `load`, an `undo` and the calls of a form field's or an input's
+      `options` among them.
     }}
 
     allowed_elements: rule(parts.hub) {
-      must {{ serve an authored view with every element left out whose `call`, or a form's `load`, names a method the caller isn't [allowed](#hub.authorization.allowed) to call, wherever the element stands; a collection's `add` and a form field's `options` that would be left out so; a `section`, a tab and a `tabs` that held elements and hold none after; and every element of a variant it doesn't know, whose calls it can't tell }}
+      must {{ serve an authored view with every element left out whose own `call`, or a form's `load`, names a method the caller isn't [allowed](#hub.authorization.allowed) to call, wherever the element stands, a collection with such a call among them; an action's `undo`, a collection's `add`, and a form field's and an input's `options`, that name such a method or would be left out so; a `section`, `card`, `stack`, `grid`, `menu` and pane that held elements and hold none after, a `split` whose panes are all left out so, and a tab and a `tabs` likewise; and every element of a variant it doesn't know, whose calls it can't tell }}
       then {{ a caller sees the commands of a view that it may use, as in a derived one, and an element that names a method the facet doesn't have is left for the renderer to [note](#views.model.references) }}
     }
 
@@ -155,9 +180,9 @@ serving: section {
 
     rest_appended: rule(parts.hub) {
       when {{ an authored view has a `rest` that isn't empty }}
-      must {{ append to its `body` a `section` titled with it, `collapsed`, holding the `body` of the [derived main view](#views.derived.main), with no links, of a caller that may call only those of the methods the caller may call that the view [names](#views.serving.authored_served.named_method) nowhere, and append none where that body is empty }}
+      must {{ append to its `body` a `section` titled with it, `collapsed`, holding the `body` of the [derived main view](#views.derived.main), with no links, of a caller that may call only those of the methods the caller may call that the view [names](#views.serving.authored_served.named_method) nowhere, and its `actions` as the section's `actions`, and append none where both are empty }}
       then {{ every method a person may call is reached: a lister in a collection, a maker whose lister the view names as a form of its own, and a thing's commands in the thing's view, which a form opens by its key }}
-      example {{ a facet's main view authors a collection of machines and their commands; with `rest: "More"`, its methods to make one and to probe a host are forms in a folded section "More" }}
+      example {{ a facet's main view authors a collection of machines and their commands; with `rest: "More"`, its methods to make one and to probe a host are commands of a folded section "More" }}
     }
 
     rest_elsewhere: rule(parts.renderer) {
@@ -218,7 +243,12 @@ serving: section {
   @display("A facet's own views")
   own_views: section {
     own_open: rule(parts.node) {
-      must {{ answer `open` on a facet that implements `sparrow.views` with its view of that name, built for the caller and the `input` given, a view whose ids are the facet's own, and again, whole, whenever it changes, and fail it with `Error(not_found)` for a name it has no view for }}
+      must {{ answer `open` on a facet that implements `sparrow.views` with its view of that name, built for the caller and the `input` given, a view whose ids are the facet's own, and again, whole or as patches, whenever it changes, and fail it with `Error(not_found)` for a name it has no view for }}
+    }
+
+    own_navigation: rule(parts.node) {
+      must {{ answer `navigation` on a facet that implements `sparrow.views` with `Error(unimplemented)`, or with the nodes of the facets it builds views for, as its [annotation](#views.navigation.authored) would hold them }}
+      then {{ a renderer reads a system's navigation from the hub's views facet, which merges every facet's, and a facet that builds its views authors its places in its annotation }}
     }
 
     own_facet_field: rule(parts.node) {
@@ -237,7 +267,7 @@ serving: section {
     approval: scenario(views.serving.own_views.own_open) {
       given {{ a node's facet `acme.agent`, which implements `sparrow.views` and has a method `approve(step: u64)`, and a person whose renderer opens its main view }}
       when {{ the agent plans a step that needs approval }}
-      then {{ the open call yields a new view with an `action` that calls `approve` with the step's number set as a literal, and the renderer draws it in place of the old one }}
+      then {{ the open call yields a patch that inserts an `action` that calls `approve` with the step's number set as a literal, and the renderer draws it where the patch puts it, keeping the rest of the view as it was }}
     }
 
     provided: scenario(views.serving.which_facet) {

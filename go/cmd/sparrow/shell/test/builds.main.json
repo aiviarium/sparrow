@@ -1,0 +1,141 @@
+{
+  "actions": [
+    {
+      "form": {
+        "call": {
+          "method": 2
+        },
+        "id": "start-build"
+      }
+    },
+    {
+      "form": {
+        "call": {
+          "method": 6
+        },
+        "id": "build-stats"
+      }
+    }
+  ],
+  "body": [
+    {
+      "link": {
+        "id": "view-pipeline",
+        "view": "pipeline"
+      }
+    },
+    {
+      "collection": {
+        "actions": [
+          {
+            "action": {
+              "call": {
+                "method": 3,
+                "set": [
+                  {
+                    "from": {
+                      "item": [
+                        0
+                      ]
+                    },
+                    "to": [
+                      0
+                    ]
+                  }
+                ]
+              },
+              "id": "cancel-build"
+            }
+          },
+          {
+            "action": {
+              "call": {
+                "method": 4,
+                "set": [
+                  {
+                    "from": {
+                      "item": [
+                        0
+                      ]
+                    },
+                    "to": [
+                      0
+                    ]
+                  }
+                ]
+              },
+              "id": "delete-build",
+              "menu": true
+            }
+          },
+          {
+            "action": {
+              "call": {
+                "method": 5,
+                "set": [
+                  {
+                    "from": {
+                      "item": [
+                        0
+                      ]
+                    },
+                    "to": [
+                      0
+                    ]
+                  }
+                ]
+              },
+              "id": "build-log"
+            }
+          }
+        ],
+        "call": {
+          "method": 0
+        },
+        "filters": [
+          {
+            "path": [
+              0
+            ]
+          },
+          {
+            "path": [
+              1
+            ]
+          }
+        ],
+        "id": "list-builds",
+        "open": {
+          "input": {
+            "set": [
+              {
+                "from": {
+                  "item": [
+                    0
+                  ]
+                },
+                "to": []
+              }
+            ],
+            "type": 65
+          },
+          "view": "build"
+        },
+        "page": {
+          "next": [
+            1
+          ],
+          "token": [
+            3
+          ]
+        },
+        "path": [
+          0
+        ],
+        "query": [
+          2
+        ]
+      }
+    }
+  ]
+}

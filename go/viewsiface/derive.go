@@ -2,6 +2,7 @@ package viewsiface
 
 import (
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/aiviarium/sparrow/go/schema"
@@ -18,13 +19,13 @@ func Derive(f *schema.Facet, authored []string, allowed func(*schema.Method) boo
 	// sparrow.views.derived.main.derived_layout
 	for _, name := range slices.Sorted(slices.Values(authored)) {
 		if name != "" {
-			v.Body = append(v.Body, Element{Tag: ElementLink, Link: ViewLink{View: name}})
+			v.Body = append(v.Body, El(ViewLink{Common: Common{ID: "view-" + name}, View: name}))
 		}
 	}
 	left := map[uint64]bool{} // sparrow.views.derived.main.left_out
 	for _, t := range d.things {
 		if t.lister != nil {
-			v.Body = append(v.Body, Element{Tag: ElementCollection, Collection: d.collection(t, *t.lister, nil)})
+			v.Body = append(v.Body, El(d.collection(t, *t.lister, nil)))
 			left[t.lister.m.ID] = true
 			if t.maker != nil {
 				left[t.maker.ID] = true
@@ -47,30 +48,110 @@ func Derive(f *schema.Facet, authored []string, allowed func(*schema.Method) boo
 	}
 	for _, t := range d.things { // sparrow.views.derived.main.open_by_key
 		if t.view != "" && !d.listed(t) {
-			v.Body = append(v.Body, Element{Tag: ElementForm, Form: Form{Action: Action{Call: Call{Method: t.getter.ID},
-				Then: &ViewLink{View: t.view, Input: &ViewInput{Type: t.alias, Set: []Assign{{To: []uint64{}, From: Source{Tag: SourceItem, Path: []uint64{t.id}}}}}}}}})
+			v.Body = append(v.Body, El(Form{Command: Command{Common: methodID(t.getter), Call: &Call{Method: t.getter.ID},
+				Then: &ViewLink{View: t.view, Input: &ViewInput{Type: t.alias, Set: []Assign{{To: []uint64{}, From: fromItem(t.id)}}}}}, Present: PresentInline}))
 		}
 	}
 	var sections []Section
 	for _, s := range slices.SortedFunc(slices.Values(f.Services), func(a, b schema.Service) int { return cmpID(a.ID, b.ID) }) {
-		g := Section{Title: Title(s.Annotations, s.Name), Body: []Element{}}
+		g := Section{Common: Common{ID: inWordsID(s.Name)}, Title: Title(s.Annotations, s.Name), Body: []Element{}}
 		for _, m := range slices.SortedFunc(slices.Values(s.Methods), func(a, b schema.Method) int { return cmpID(a.ID, b.ID) }) {
 			if d.drawn(&m) && !left[m.ID] {
-				g.Body = append(g.Body, d.element(&m))
+				if e, command := d.element(&m); command {
+					g.Actions = append(g.Actions, e)
+				} else {
+					g.Body = append(g.Body, e)
+				}
 			}
 		}
-		if len(g.Body) > 0 {
+		if len(g.Body) > 0 || len(g.Actions) > 0 {
 			sections = append(sections, g)
 		}
 	}
 	if len(sections) == 1 { // sparrow.views.derived.main.one_service
 		v.Body = append(v.Body, sections[0].Body...)
-		return v
+		v.Actions = sections[0].Actions
+		loneLookup(v)
+	} else {
+		for _, g := range sections {
+			v.Body = append(v.Body, El(g))
+		}
 	}
-	for _, g := range sections {
-		v.Body = append(v.Body, Element{Tag: ElementSection, Section: g})
+	return d.finish(v)
+}
+
+// loneLookup is sparrow.views.derived.main.lone_lookup: the first lookup's
+// form, of a view that would show nothing else, as the form the view is for.
+func loneLookup(v *View) {
+	for _, e := range v.Body {
+		switch e.Tag {
+		case ElementShow, ElementCollection, ElementForm, ElementLink, ElementSection:
+			return
+		}
 	}
+	for i, e := range v.Actions {
+		if e.Tag == ElementForm && e.Form.Present == PresentSheet {
+			e.Form.Present = 0
+			v.Actions = slices.Delete(v.Actions, i, i+1)
+			if len(v.Actions) == 0 {
+				v.Actions = nil
+			}
+			v.Body = slices.Insert(v.Body, 0, e)
+			return
+		}
+	}
+}
+
+// finish puts the commands of effect delete in their menus
+// (sparrow.views.derived.main.delete_in_menu) and makes the view's ids
+// unique (sparrow.views.derived.derived_id).
+func (d *deriver) finish(v *View) *View {
+	effects := map[uint64]Effect{}
+	for _, m := range d.methods {
+		effects[m.ID] = EffectOf(m)
+	}
+	walk(v, func(x any) bool {
+		if c, ok := x.(*Command); ok && c.Call != nil && effects[c.Call.Method] == EffectDelete {
+			c.Menu = true
+		}
+		return true
+	})
+	uniqueIDs(v)
 	return v
+}
+
+// uniqueIDs follows each id that an element before it has, in the order of
+// the view's actions and then its body, each element before the elements
+// it holds, by "-" and the least number from 2 up that none before it has.
+func uniqueIDs(v *View) {
+	seen := map[string]bool{}
+	walk(v, func(x any) bool {
+		c, ok := x.(*Common)
+		if !ok || c.ID == "" {
+			return true
+		}
+		id := c.ID
+		for n := 2; seen[id]; n++ {
+			id = c.ID + "-" + strconv.Itoa(n)
+		}
+		c.ID, seen[id] = id, true
+		return true
+	})
+}
+
+// inWordsID is a name in words, in lower case, its words joined by "-".
+func inWordsID(name string) string {
+	return strings.ReplaceAll(strings.ToLower(NameInWords(name)), " ", "-")
+}
+
+// methodID is the Common of an element made of m: its derived id.
+func methodID(m *schema.Method) Common { return Common{ID: inWordsID(m.Name)} }
+
+func fromItem(path ...uint64) Source {
+	return Source{Tag: SourceItem, Item: append([]uint64{}, path...)}
+}
+func fromInput(path ...uint64) Source {
+	return Source{Tag: SourceInput, Input: append([]uint64{}, path...)}
 }
 
 // ThingViews are the names of the views the hub derives for the things of a
@@ -95,18 +176,16 @@ func DeriveThing(f *schema.Facet, name string, allowed func(*schema.Method) bool
 		if t.view == "" || t.view != name {
 			continue
 		}
-		fromInput := Source{Tag: SourceInput, Path: []uint64{}}
-		rec := Record{Call: &Call{Method: t.getter.ID, Set: []Assign{{To: t.getterKey, From: fromInput}}}}
+		rec := Record{Common: methodID(t.getter), Call: &Call{Method: t.getter.ID, Set: []Assign{{To: t.getterKey, From: fromInput()}}}}
 		for _, m := range t.methods {
-			rec.Actions = append(rec.Actions, d.command(t, m, fromInput))
+			rec.Actions = append(rec.Actions, d.command(t, m, fromInput()))
 		}
-		v := &View{Input: t.alias, Body: []Element{{Tag: ElementRecord, Record: rec}}}
+		v := &View{Input: t.alias, Body: []Element{El(rec)}}
 		for _, c := range d.children(t) {
-			v.Body = append(v.Body, Element{Tag: ElementSection, Section: Section{
-				Title: Title(c.m.Annotations, c.m.Name), Body: []Element{{Tag: ElementCollection,
-					Collection: d.collection(c.thing, c.listing, []Assign{{To: c.part, From: fromInput}})}}}})
+			v.Body = append(v.Body, El(Section{Common: Common{ID: ThingViewName(c.thing.def.Name)}, Title: Title(c.m.Annotations, c.m.Name),
+				Body: []Element{El(d.collection(c.thing, c.listing, []Assign{{To: c.part, From: fromInput()}}))}}))
 		}
-		return v
+		return d.finish(v)
 	}
 	return nil
 }
@@ -195,7 +274,7 @@ func newDeriver(f *schema.Facet, allowed func(*schema.Method) bool) *deriver {
 	views := map[string]bool{}
 	for _, t := range d.things {
 		t.getter, t.getterKey = d.getter(t)
-		if name := thingViewName(t.def.Name); t.getter != nil && ValidName(name) && !views[name] {
+		if name := ThingViewName(t.def.Name); t.getter != nil && ValidName(name) && !views[name] {
 			t.view, views[name] = name, true
 		}
 	}
@@ -229,10 +308,8 @@ func (d *deriver) addThing(td *schema.TypeDef) {
 	d.things = append(d.things, t)
 }
 
-// thingViewName is sparrow.views.derived.thing_view_name.
-func thingViewName(typeName string) string {
-	return strings.ReplaceAll(strings.ToLower(NameInWords(typeName)), " ", "-")
-}
+// ThingViewName is sparrow.views.derived.thing_view_name.
+func ThingViewName(typeName string) string { return inWordsID(typeName) }
 
 // drawn is sparrow.views.derived.drawn_method: a method the caller may call,
 // whose input is no stream, reaches no dynamic and reaches [4] only as an
@@ -578,21 +655,21 @@ func (d *deriver) lists(t *thing, m *schema.Method) bool {
 // collection is sparrow.views.derived.main.thing_collection, for a call that
 // sets what set says.
 func (d *deriver) collection(t *thing, l listing, set []Assign) Collection {
-	fromItem := Source{Tag: SourceItem, Path: []uint64{t.id}}
-	c := Collection{Call: &Call{Method: l.m.ID, Set: set}, Path: l.path, Remove: l.remove}
+	c := Collection{Common: methodID(l.m), Call: &Call{Method: l.m.ID, Set: set}, Path: l.path, Remove: l.remove}
 	if t.view != "" {
-		c.Open = &ViewLink{View: t.view, Input: &ViewInput{Type: t.alias, Set: []Assign{{To: []uint64{}, From: fromItem}}}}
+		c.Open = &ViewLink{View: t.view, Input: &ViewInput{Type: t.alias, Set: []Assign{{To: []uint64{}, From: fromItem(t.id)}}}}
 	}
 	for _, m := range t.methods {
 		if e := EffectOf(m); e == EffectDelete || e == EffectRun {
-			c.Actions = append(c.Actions, d.command(t, m, fromItem))
+			c.Actions = append(c.Actions, d.command(t, m, fromItem(t.id)))
 		}
 	}
 	if t.maker != nil {
-		c.Add = &Form{Action: Action{Call: Call{Method: t.maker.ID}}}
+		c.Add = &Form{Command: Command{Common: methodID(t.maker), Call: &Call{Method: t.maker.ID}}}
 	}
 	c.Layout = d.layout(t)
 	c.Query = d.field(l.m.Input, true, "query", "search", "filter", "q")
+	c.Search = c.Query == nil // sparrow.views.derived.main.thing_query
 	c.Filters = d.filters(l.m.Input, set)
 	if l.path != nil {
 		c.Page = d.paging(l.m)
@@ -760,24 +837,18 @@ func (d *deriver) field(in schema.TypeRef, optional bool, names ...string) []uin
 // view what sparrow.views.derived.thing.record_commands says.
 func (d *deriver) command(t *thing, m *schema.Method, from Source) Element {
 	part, _ := d.keyedInput(m.Input, t.alias, false)
-	call := Call{Method: m.ID, Set: []Assign{{To: part, From: from}}}
+	c := Command{Common: methodID(m), Call: &Call{Method: m.ID, Set: []Assign{{To: part, From: from}}}}
 	if d.bare(m.Input, part) {
-		a := Action{Call: call}
 		if from.Tag == SourceInput && EffectOf(m) == EffectDelete { // sparrow.views.derived.thing.delete_returns
-			a.Then = &ViewLink{}
+			c.Then = &ViewLink{}
 		}
-		return Element{Tag: ElementAction, Action: a}
+		return El(Action{Command: c})
 	}
-	f := Form{Action: Action{Call: call}}
+	f := Form{Command: c}
 	if in := structOf(d.types, m.Input); in != nil && from.Tag == SourceInput && EffectOf(m) == EffectUpdate {
 		f.Load = &Call{Method: t.getter.ID, Set: []Assign{{To: t.getterKey, From: from}}}
-		for _, x := range in.Fields {
-			if y := d.sameField(t.def, x); y != nil && !x.Removed() && (len(part) == 0 || x.Tag != part[0]) {
-				f.Initial = append(f.Initial, Assign{To: []uint64{x.Tag}, From: Source{Tag: SourceItem, Path: []uint64{y.Tag}}})
-			}
-		}
 	}
-	return Element{Tag: ElementForm, Form: f}
+	return El(f)
 }
 
 // bare reports whether an input has nothing but its key part, at the path part
@@ -795,33 +866,21 @@ func (d *deriver) bare(in schema.TypeRef, part []uint64) bool {
 	return true
 }
 
-// sameField is the field of the thing that has the name and the type of x.
-func (d *deriver) sameField(thing *schema.TypeDef, x schema.Field) *schema.Field {
-	plain := func(r schema.TypeRef) schema.TypeRef {
-		for r.Kind == schema.RefOptional {
-			r = *r.Elem
-		}
-		return r
-	}
-	for i := range thing.Fields {
-		if y := &thing.Fields[i]; !y.Removed() && y.Name == x.Name && plain(y.Type).Equal(plain(x.Type)) {
-			return y
-		}
-	}
-	return nil
-}
-
-// element is the element of a drawn method: a show of an idempotent one of
-// effect read, no download, with nothing to fill (shown_on_open), an action
-// of another with a unit input (derived_actions), and a form of every other
-// (derived_forms).
-func (d *deriver) element(m *schema.Method) Element {
-	call := Call{Method: m.ID}
+// element is the element of a drawn method, and whether it is a command
+// (sparrow.views.derived.main.body_elements and commands): a show of an
+// idempotent one of effect read, no download, with nothing to fill; a form
+// presented as a sheet of a lookup; an action of another with a unit input;
+// and a form of every other.
+func (d *deriver) element(m *schema.Method) (Element, bool) {
+	c := Command{Common: methodID(m), Call: &Call{Method: m.ID}}
+	read := EffectOf(m) == EffectRead && !IsDownload(d.types, m)
 	switch {
-	case isRead(m) && !IsDownload(d.types, m) && nothingToFill(d.types, m.Input):
-		return Element{Tag: ElementShow, Show: Show{Call: &call}}
+	case read && isRead(m) && nothingToFill(d.types, m.Input):
+		return El(Show{Common: c.Common, Call: c.Call}), false
+	case read: // sparrow.views.derived.lookup
+		return El(Form{Command: c, Present: PresentSheet}), true
 	case isUnit(d.types, m.Input):
-		return Element{Tag: ElementAction, Action: Action{Call: call}}
+		return El(Action{Command: c}), true
 	}
-	return Element{Tag: ElementForm, Form: Form{Action: Action{Call: call}}}
+	return El(Form{Command: c}), true
 }

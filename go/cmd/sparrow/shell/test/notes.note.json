@@ -18,28 +18,7 @@
                   }
                 ]
               },
-              "initial": [
-                {
-                  "from": {
-                    "item": [
-                      1
-                    ]
-                  },
-                  "to": [
-                    1
-                  ]
-                },
-                {
-                  "from": {
-                    "item": [
-                      2
-                    ]
-                  },
-                  "to": [
-                    2
-                  ]
-                }
-              ],
+              "id": "update-note",
               "load": {
                 "method": 1,
                 "set": [
@@ -69,7 +48,8 @@
                     ]
                   }
                 ]
-              }
+              },
+              "id": "archive-note"
             }
           },
           {
@@ -87,9 +67,9 @@
                   }
                 ]
               },
-              "then": {
-                "view": ""
-              }
+              "id": "delete-note",
+              "menu": true,
+              "then": {}
             }
           }
         ],
@@ -105,7 +85,8 @@
               ]
             }
           ]
-        }
+        },
+        "id": "get-note"
       }
     }
   ],

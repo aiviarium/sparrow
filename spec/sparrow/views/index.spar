@@ -1,14 +1,17 @@
 include(
   "./descriptions.spar",
   "./model.spar",
+  "./state.spar",
   "./serving.spar",
   "./derived.spar",
+  "./navigation.spar",
   "./rendering.spar",
+  "./agents.spar",
   "./code.spar",
 )
 
 @display("Drawn from descriptions")
-drawn_from_descriptions: goal(measure = "A renderer that implements only this section draws and drives every facet of a hub, and its tests compare views and calls, with no browser.") {{
+drawn_from_descriptions: goal(measure = "A renderer that implements only this section draws and drives every facet of a hub, and its tests compare views, navigations and calls, with no browser.") {{
   Whoever hosts a system's facets, a web page, a terminal, an editor or an agent, shows them
   to people and lets them act through one small, stock renderer, from what the running system
   describes, so that no screen is written or tested for a feature and a system reaches every
@@ -16,7 +19,7 @@ drawn_from_descriptions: goal(measure = "A renderer that implements only this se
 }}
 
 @display("Views from the running system")
-live_views: goal(measure = "A view a facet changes, by a new definition or a new value, is redrawn without reloading anything.") {{
+live_views: goal(measure = "A view a facet changes, by a new definition, a new value or a patch, is redrawn without reloading anything and without losing what a person typed or where they scrolled.") {{
   A view comes from the running system and follows it while it's shown: a facet that changes,
   a caller whose grants change and a node that builds its views as it works are drawn as they
   are now.
@@ -26,44 +29,64 @@ live_views: goal(measure = "A view a facet changes, by a new definition or a new
 host_style: goal(measure = "One view, with no hint for any renderer, is drawn by the web shell as a page and by the editor extension in its side bar, tabs and dialogs, and both make the same calls.") {{
   A renderer that knows nothing of a facet but its schema and its views draws it as a person
   of that host expects: a list where a list belongs, a thing's page with its state and its
-  commands, a destructive command as a warning, in the host's own widgets and theme.
+  commands, a dangerous command as a warning, in the host's own widgets and theme.
+}}
+
+@display("One format for every interface")
+one_format: goal(measure = "Every component, binding and message of A2UI has its counterpart in a view or a patch, typed against the facet's schema, and an agent builds a page step by step with nothing else.") {{
+  People and agents describe interfaces in one format: what a facet authors, what the hub
+  derives and what an agent builds as it works are the same values, drawn by the same
+  renderers, whose actions are calls the facet's schema types.
+}}
+
+@display("A system is a place to move through")
+navigable: goal(measure = "A hub of many facets, none of which authors navigation, is drawn as one tree of places, grouped by interface and category, in which a thing's pages stand under the thing.") {{
+  A person finds their way through a whole system as through one application: its places,
+  the things in them, the pages of each thing, where they are and how they got there, and a
+  link to any place they can send to someone else.
 }}
 
 no_layout: nongoal {{
-  Layout, styling, themes and widgets. A view says what is shown and which calls it makes; each
+  Pixels, styling, themes and widgets. A view says what is shown, how its parts relate and
+  which calls it makes; its hints of emphasis, density and width are intents, and each
   renderer decides how it looks.
 }}
 
 no_code: nongoal {{
-  Scripts, expressions, conditions or templates in a view. A view is a value; what it can't
-  say is a gap in the description, filled by a new element in a later version, or drawn by
-  [code](#views.code) the facet brings as an asset and the view names.
+  Scripts, expressions or templates in a view. Its conditions compare values at hand with
+  literals, and nothing else in it computes. What it can't say is a gap in the description,
+  filled by a new element in a later version, or drawn by [code](#views.code) the facet
+  brings as an asset and the view names.
 }}
 
-| A [view](#views.model.view) is a typed Sparrow value, of the types of the `sparrow.views` v2.3
+| A [view](#views.model.view) is a typed Sparrow value, of the types of the `sparrow.views` v3
 | interface, that says what to show of one facet and which of its calls to make: collections
 | of the things the facet keeps, a thing's record, content, metrics, notices, forms over a
-| method's input, commands, links to other views, sections and tabs. Each element says what
-| it's for, as semantic markup does, never how it looks, and the
-| [roles](#views.descriptions.roles), [tones](#views.descriptions.tones) and
-| [effects](#views.descriptions.effects) a facet's definitions carry say what each value and
-| call means, so a web page, an editor, a terminal and an agent each draw it in their own way
-| and style. It names the facet's
-| methods and fields by id rather than repeating them, so the facet's schema and its
-| [descriptions](#views.descriptions) give every label, choice and check. A link may lead to
-| another facet's view, and a key that names another facet's thing
-| [leads there](#views.descriptions.references), so a system of many facets is used as one. A
-| [renderer](#parts.renderer) draws it and makes the calls; nothing in a view runs. Where a
+| method's input, commands, links to other views, and the containers that arrange them:
+| sections, cards, stacks, grids, splits and tabs. Each element says what it's for, as
+| semantic markup does, never how it looks, and the [roles](#views.descriptions.roles),
+| [tones](#views.descriptions.tones) and [effects](#views.descriptions.effects) a facet's
+| definitions carry say what each value and call means, so a web page, an editor, a terminal
+| and an agent each draw it in their own way and style. It names the facet's methods and
+| fields by id rather than repeating them, so the facet's schema and its
+| [descriptions](#views.descriptions) give every label, choice and check. A view holds
+| [state](#views.state) its elements share, as the entry a person chose in a list and the
+| record beside it that shows the entry, and conditions on it. A link may lead to another
+| facet's view, and a key that names another facet's thing
+| [leads there](#views.descriptions.references), so a system of many facets is used as one.
+| A [renderer](#parts.renderer) draws it and makes the calls; nothing in a view runs. Where a
 | facet wants a screen or a command of its own, a view's `embed` names a web asset and its
 | manifest a module, which a client runs once the person approves them ([code](#views.code)).
 |
-| Every facet has views. The hub serves them from its `sparrow.views` facet: a facet's
-| authored views travel in its definition, as its `sparrow.views` annotation or as the
-| [view assets](#views.serving.view_assets) its manifest lists, and a facet with none gets a
-| view [derived](#views.derived) from its schema. A facet that builds its views
-| as it runs implements `sparrow.views` itself. Either way a view arrives over one streaming
-| call, at once and again whenever it changes, so it is the same value over Sparrow, over
-| every [bridge](#bridges) and to every renderer.
+| Every facet has views, and a place in the [navigation](#views.navigation) a person moves
+| through. The hub serves both from its `sparrow.views` facet: a facet's authored views and
+| navigation travel in its definition, as its `sparrow.views` and `sparrow.navigation`
+| annotations or as the [view assets](#views.serving.view_assets) its manifest lists, and a
+| facet with none gets a view and a navigation [derived](#views.derived) from its schema. A
+| facet that builds its views as it runs, an agent among them, implements `sparrow.views`
+| itself. Either way a view arrives over one streaming call, whole at once and then whole
+| again or as [patches](#views.state.patches) whenever it changes, so it is the same value
+| over Sparrow, over every [bridge](#bridges) and to every renderer.
 |
 | A static view is part of its facet's definition, or an [asset](#assets) the definition names
 | by hash, so it arrives, changes and leaves with the facet, under the facet's hash. A node

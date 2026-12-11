@@ -1,10 +1,11 @@
-// The Sparrow tree of the activity bar: the hubs a person added, each holding
-// its facets, and under each the collections of its main view with their
-// things (sparrow.heron.tools.vscode.hub_tree, hub_entries).
+// The Sparrow tree of the activity bar: the hubs a person added, each holding its navigation, and in a window of a
+// workspace that workspace's own places (sparrow.heron.tools.vscode.hub_tree, hub_workspace_scope).
 import * as vscode from "vscode";
 import type { Hubs } from "./hub";
 import { itemOf, type ItemInfo, type TreeNode } from "./items";
+import type { Navigators } from "./navigator";
 import { Outline } from "./outline";
+import type { WindowContext } from "./windows";
 
 /** The tree item a node's description makes. */
 export function treeItem(i: ItemInfo): vscode.TreeItem {
@@ -12,7 +13,7 @@ export function treeItem(i: ItemInfo): vscode.TreeItem {
   t.id = i.id;
   t.description = i.description;
   if (i.tooltip) t.tooltip = new vscode.MarkdownString(i.tooltip);
-  t.iconPath = new vscode.ThemeIcon(i.icon, i.color ? new vscode.ThemeColor(i.color) : undefined);
+  if (i.icon) t.iconPath = new vscode.ThemeIcon(i.icon, i.color ? new vscode.ThemeColor(i.color) : undefined);
   t.contextValue = i.contextValue;
   t.command = i.command;
   return t;
@@ -26,10 +27,14 @@ export class HubTree implements vscode.TreeDataProvider<TreeNode>, vscode.Dispos
   private timer?: ReturnType<typeof setTimeout>;
 
   constructor(
+    navigators: Navigators,
     hubs: Hubs,
     private readonly urls: () => string[],
+    /** The place the window belongs to, and the title of its workspace, which the tree shows beside its name. */
+    private readonly window: () => WindowContext | undefined,
+    private readonly titled: (title?: string) => void,
   ) {
-    this.outline = new Outline(hubs, (n) => this.fire(n));
+    this.outline = new Outline(navigators, hubs, (n) => this.fire(n));
   }
 
   /** Tells the tree what changed, once for the changes of a moment, as a stream may make many. */
@@ -50,11 +55,11 @@ export class HubTree implements vscode.TreeDataProvider<TreeNode>, vscode.Dispos
   }
 
   getTreeItem(n: TreeNode): vscode.TreeItem {
-    return treeItem(itemOf(n));
+    return treeItem(itemOf(this.outline.item(n)));
   }
 
   getChildren(n?: TreeNode): Promise<TreeNode[]> {
-    return n ? this.outline.children(n) : this.outline.roots(this.urls());
+    return n ? this.outline.children(n) : this.outline.roots(this.urls(), this.window(), this.titled);
   }
 
   dispose() {

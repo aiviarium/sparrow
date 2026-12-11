@@ -10,8 +10,8 @@ export interface ChannelSink {
   item(value: unknown): void;
   /** Bytes of the output's byte stream at the JSON pointer `path`, empty where the whole output is bytes. */
   data(path: string, bytes: Uint8Array, fin?: boolean): void;
-  /** The end of the call: its result where the output is a single value, or the title of the problem it failed with. */
-  end(r?: { value?: unknown; error?: string }): void;
+  /** The end of the call: its result where the output is a single value, or the problem it failed with, by its message and, where the callee or the session gave one, its status name (`not_found`). */
+  end(r?: { value?: unknown; error?: string; code?: string }): void;
 }
 
 /** What the code does to the input of a call: each is answered once the call's credit has let it go. */
@@ -120,6 +120,6 @@ async function pump(call: ClientCall, form: JsonForm, m: schema.Method, sink: Ch
       sink.end({ value });
     }
   } catch (e) {
-    if (!signal.aborted) sink.end({ error: (e as Error).message });
+    if (!signal.aborted) sink.end({ error: (e as Error).message, ...(e instanceof SparrowError ? { code: e.code } : {}) });
   }
 }

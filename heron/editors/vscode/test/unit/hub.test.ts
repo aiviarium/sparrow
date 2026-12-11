@@ -47,7 +47,7 @@ test("the manifest: the Sparrow container and tree, the hub commands and setting
   const approve = manifest.contributes.configuration.flatMap((c: any) => Object.entries(c.properties)).find(([k]: [string]) => k === "sparrow.code.approve");
   assert.deepEqual([approve?.[1].enum, approve?.[1].default, approve?.[1].scope], [["ask", "always", "never"], "ask", "application"], "code runs after a question, unless the person chose otherwise for every hub");
   const sparrow = manifest.contributes.commands.filter((c: any) => c.category === "Sparrow").map((c: any) => c.title);
-  assert.deepEqual(sparrow, ["Add Hub…", "Remove Hub", "Sign In", "Sign Out", "Refresh", "Open View", "Open", "Primary Action", "Destructive Action", "Actions…", "Add", "Search", "Set Filters", "Load More", "View Actions…"]);
+  assert.deepEqual(sparrow, ["Add Hub…", "Remove Hub", "Sign In", "Sign Out", "Refresh", "Go to…", "Copy Link", "Open Link…", "Open Files in New Window", "Open as Workspace", "Switch Workspace…", "Add Facet Files to Workspace", "Open View", "Open", "Primary Action", "Destructive Action", "Actions…", "Add", "Show More", "Load More", "View Actions…"]);
   const palette = Object.fromEntries(manifest.contributes.menus.commandPalette.map((m: any) => [m.command, m.when]));
   for (const c of manifest.contributes.commands.filter((c: any) => c.category === "Sparrow")) assert.ok(palette[c.command], `${c.command} is hidden on the web or everywhere`);
 });
@@ -72,7 +72,7 @@ test("the tree: a hub, and its facets by title with version, icon and tooltip, f
   assert.equal(b.name, "acme.parcels", "acme.parcels comes before Admin");
   assert.deepEqual(itemOf({ kind: "facet", hub: "https://hub.example", facet: b }), {
     id: facetId("https://hub.example", "acme.parcels"), label: "acme.parcels", description: "v1.0.0",
-    tooltip: "**acme.parcels** `acme.parcels`\n\nParcels and their labels.", icon: "package", collapsible: "collapsed", contextValue: "facet",
+    tooltip: "**acme.parcels** `acme.parcels`\n\nParcels and their labels.", icon: "package", collapsible: "none", contextValue: "facet",
     command: { command: "sparrow.openView", title: "Open", arguments: ["https://hub.example", "acme.parcels"] },
   });
   const i = itemOf({ kind: "facet", hub: "https://hub.example", facet: a });
@@ -213,7 +213,7 @@ test("a view whose stream the hub ends once its token runs out opens again with 
   let opens = 0;
   const hub = await fakeHub({
     openapi: withViews(notes.doc), oidc: true,
-    call: (r) => (r.path.endsWith("/sparrow.views/open") ? { lines: ++opens < 3 ? [notes.main, ended] : [ended] } : undefined),
+    call: (r) => (r.path.endsWith("/sparrow.views/open") ? { lines: ++opens < 3 ? [{ view: notes.main }, ended] : [ended] } : undefined),
   });
   try {
     const h = new Hub(hub.url, secrets());
@@ -241,7 +241,7 @@ const retitled = { ...notes.main, title: "Notes, changed" } as ViewJson;
 
 test("a view stream the hub ends as going_away or unavailable, or that breaks off, opens again and its reader sees the views alone, the one it had not twice", async () => {
   const away = { error: { status: 503, code: "unavailable", detail: "session closed: idle" } };
-  const { hub, opened } = await reopened((n) => (n === 1 ? { lines: [notes.main, away] } : n === 2 ? { lines: [notes.main], drop: true } : n === 3 ? { lines: [notes.main, { error: { status: 503, code: "going_away", detail: "the hub is stopping" } }] } : { lines: [retitled] }));
+  const { hub, opened } = await reopened((n) => (n === 1 ? { lines: [{ view: notes.main }, away] } : n === 2 ? { lines: [{ view: notes.main }], drop: true } : n === 3 ? { lines: [{ view: notes.main }, { error: { status: 503, code: "going_away", detail: "the hub is stopping" } }] } : { lines: [{ view: retitled }] }));
   try {
     const h = new Hub(hub.url, secrets(), fetch, [0, 0, 0]);
     const seen: ViewJson[] = [];

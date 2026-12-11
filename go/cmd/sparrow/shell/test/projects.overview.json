@@ -1,0 +1,648 @@
+{
+  "actions": [
+    {
+      "form": {
+        "call": {
+          "method": 2
+        },
+        "emphasis": "primary",
+        "icon": "plus",
+        "id": "new-project",
+        "label": "New project",
+        "present": "dialog",
+        "steps": [
+          {
+            "fields": [
+              {
+                "path": [
+                  0
+                ],
+                "placeholder": "Garden planner"
+              },
+              {
+                "control": "multiline",
+                "help": "One sentence on what it's for.",
+                "path": [
+                  1
+                ]
+              }
+            ],
+            "title": "Name it"
+          },
+          {
+            "fields": [
+              {
+                "path": [
+                  2
+                ],
+                "placeholder": "https://example.com/cover.png"
+              }
+            ],
+            "summary": "An image drawn at the head of its card.",
+            "title": "Cover"
+          }
+        ],
+        "submit": "Create",
+        "summary": "A project starts with a name; its cover can wait.",
+        "write": [
+          {
+            "from": {
+              "item": [
+                0
+              ]
+            },
+            "state": "picked"
+          }
+        ]
+      }
+    },
+    {
+      "menu": {
+        "icon": "ellipsis",
+        "id": "more",
+        "items": [
+          {
+            "link": {
+              "icon": "folder-tree",
+              "id": "workspace",
+              "label": "Workspace",
+              "view": "workspace"
+            }
+          },
+          {
+            "link": {
+              "icon": "book-open",
+              "id": "docs",
+              "label": "Docs",
+              "url": {
+                "value": {
+                  "text": "https://example.com/docs/projects"
+                }
+              }
+            }
+          }
+        ],
+        "label": "More"
+      }
+    }
+  ],
+  "body": [
+    {
+      "notice": {
+        "id": "pick",
+        "text": "Its numbers, activity and tasks show here.",
+        "title": "Pick a project",
+        "tone": "info",
+        "when": {
+          "not": {
+            "holds": {
+              "state": {
+                "name": "picked"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "split": {
+        "id": "main",
+        "panes": [
+          {
+            "body": [
+              {
+                "input": {
+                  "control": "text",
+                  "id": "search",
+                  "placeholder": "Find a project",
+                  "state": "query"
+                }
+              },
+              {
+                "collection": {
+                  "call": {
+                    "method": 0,
+                    "set": [
+                      {
+                        "from": {
+                          "state": {
+                            "name": "query"
+                          }
+                        },
+                        "to": [
+                          0
+                        ]
+                      }
+                    ]
+                  },
+                  "density": "compact",
+                  "empty": "No projects yet: make the first.",
+                  "id": "projects",
+                  "item": {
+                    "image": [
+                      3
+                    ],
+                    "status": [
+                      4
+                    ],
+                    "subtitle": [
+                      2
+                    ],
+                    "time": [
+                      9
+                    ],
+                    "title": [
+                      1
+                    ]
+                  },
+                  "select": {
+                    "state": "picked"
+                  },
+                  "sort": [
+                    {
+                      "descending": true,
+                      "label": "Recently updated",
+                      "path": [
+                        9
+                      ]
+                    },
+                    {
+                      "label": "Name",
+                      "path": [
+                        1
+                      ]
+                    }
+                  ]
+                }
+              }
+            ],
+            "id": "list",
+            "title": "Projects",
+            "width": "narrow"
+          },
+          {
+            "body": [
+              {
+                "show": {
+                  "call": {
+                    "method": 1,
+                    "set": [
+                      {
+                        "from": {
+                          "state": {
+                            "name": "picked"
+                          }
+                        },
+                        "to": [
+                          0
+                        ]
+                      }
+                    ]
+                  },
+                  "display": {
+                    "each": [
+                      {
+                        "card": {
+                          "actions": [
+                            {
+                              "link": {
+                                "icon": "settings",
+                                "id": "settings",
+                                "input": {
+                                  "set": [
+                                    {
+                                      "from": {
+                                        "item": [
+                                          0
+                                        ]
+                                      },
+                                      "to": []
+                                    }
+                                  ],
+                                  "type": 64
+                                },
+                                "label": "Settings",
+                                "present": "sheet",
+                                "view": "settings"
+                              }
+                            },
+                            {
+                              "action": {
+                                "call": {
+                                  "method": 4,
+                                  "set": [
+                                    {
+                                      "from": {
+                                        "item": [
+                                          0
+                                        ]
+                                      },
+                                      "to": [
+                                        0
+                                      ]
+                                    }
+                                  ]
+                                },
+                                "enabled": {
+                                  "not": {
+                                    "compare": {
+                                      "source": {
+                                        "item": [
+                                          4
+                                        ]
+                                      },
+                                      "value": {
+                                        "text": "archived"
+                                      }
+                                    }
+                                  }
+                                },
+                                "icon": "archive",
+                                "id": "archive",
+                                "label": "Archive",
+                                "menu": true,
+                                "undo": {
+                                  "method": 5,
+                                  "set": [
+                                    {
+                                      "from": {
+                                        "item": [
+                                          0
+                                        ]
+                                      },
+                                      "to": [
+                                        0
+                                      ]
+                                    }
+                                  ]
+                                }
+                              }
+                            },
+                            {
+                              "action": {
+                                "call": {
+                                  "method": 6,
+                                  "set": [
+                                    {
+                                      "from": {
+                                        "item": [
+                                          0
+                                        ]
+                                      },
+                                      "to": [
+                                        0
+                                      ]
+                                    }
+                                  ]
+                                },
+                                "confirm": "Delete this project and all its tasks?",
+                                "emphasis": "danger",
+                                "icon": "trash-2",
+                                "id": "delete",
+                                "label": "Delete",
+                                "menu": true,
+                                "write": [
+                                  {
+                                    "state": "picked"
+                                  }
+                                ]
+                              }
+                            }
+                          ],
+                          "body": [
+                            {
+                              "record": {
+                                "groups": [],
+                                "id": "facts",
+                                "item": {
+                                  "subtitle": [
+                                    2
+                                  ],
+                                  "time": [
+                                    9
+                                  ],
+                                  "title": [
+                                    1
+                                  ]
+                                }
+                              }
+                            },
+                            {
+                              "grid": {
+                                "body": [
+                                  {
+                                    "metric": {
+                                      "id": "open",
+                                      "label": "Open tasks",
+                                      "path": [
+                                        6
+                                      ]
+                                    }
+                                  },
+                                  {
+                                    "metric": {
+                                      "id": "done",
+                                      "label": "Done",
+                                      "of": [
+                                        6
+                                      ],
+                                      "path": [
+                                        7
+                                      ]
+                                    }
+                                  },
+                                  {
+                                    "metric": {
+                                      "id": "members",
+                                      "label": "Members",
+                                      "path": [
+                                        8
+                                      ]
+                                    }
+                                  }
+                                ],
+                                "columns": 3,
+                                "id": "numbers",
+                                "tile": "narrow"
+                              }
+                            }
+                          ],
+                          "icon": "folder-kanban",
+                          "id": "project-card",
+                          "open": {
+                            "input": {
+                              "set": [
+                                {
+                                  "from": {
+                                    "item": [
+                                      0
+                                    ]
+                                  },
+                                  "to": []
+                                }
+                              ],
+                              "type": 64
+                            },
+                            "label": "Open",
+                            "view": "project"
+                          }
+                        }
+                      }
+                    ],
+                    "fields": []
+                  },
+                  "id": "head"
+                }
+              },
+              {
+                "divider": {
+                  "id": "cut",
+                  "label": "This week"
+                }
+              },
+              {
+                "tabs": {
+                  "id": "detail-tabs",
+                  "state": "tab",
+                  "tabs": [
+                    {
+                      "body": [
+                        {
+                          "collection": {
+                            "call": {
+                              "method": 7,
+                              "set": [
+                                {
+                                  "from": {
+                                    "state": {
+                                      "name": "picked"
+                                    }
+                                  },
+                                  "to": [
+                                    0
+                                  ]
+                                }
+                              ]
+                            },
+                            "empty": "Nothing has happened yet.",
+                            "id": "activity-log",
+                            "item": {
+                              "person": [
+                                1
+                              ],
+                              "time": [
+                                3
+                              ],
+                              "title": [
+                                2
+                              ]
+                            },
+                            "key": [
+                              0
+                            ],
+                            "layout": "timeline"
+                          }
+                        }
+                      ],
+                      "icon": "activity",
+                      "id": "activity",
+                      "title": "Activity"
+                    },
+                    {
+                      "body": [
+                        {
+                          "collection": {
+                            "bulk": [
+                              {
+                                "action": {
+                                  "call": {
+                                    "method": 11,
+                                    "set": [
+                                      {
+                                        "from": {
+                                          "item": [
+                                            0
+                                          ]
+                                        },
+                                        "to": [
+                                          0
+                                        ]
+                                      },
+                                      {
+                                        "from": {
+                                          "value": {
+                                            "text": "done"
+                                          }
+                                        },
+                                        "to": [
+                                          1
+                                        ]
+                                      }
+                                    ]
+                                  },
+                                  "icon": "check",
+                                  "id": "finish",
+                                  "label": "Mark done"
+                                }
+                              }
+                            ],
+                            "call": {
+                              "method": 8,
+                              "set": [
+                                {
+                                  "from": {
+                                    "state": {
+                                      "name": "picked"
+                                    }
+                                  },
+                                  "to": [
+                                    0
+                                  ]
+                                }
+                              ]
+                            },
+                            "columns": [
+                              [
+                                2
+                              ],
+                              [
+                                3
+                              ],
+                              [
+                                4
+                              ]
+                            ],
+                            "id": "task-tree",
+                            "layout": "tree",
+                            "open": {
+                              "input": {
+                                "set": [
+                                  {
+                                    "from": {
+                                      "item": [
+                                        0
+                                      ]
+                                    },
+                                    "to": []
+                                  }
+                                ],
+                                "type": 65
+                              },
+                              "view": "task"
+                            },
+                            "parent": [
+                              5
+                            ],
+                            "query": [
+                              1
+                            ],
+                            "search": true,
+                            "select": {
+                              "many": true,
+                              "state": "chosen"
+                            }
+                          }
+                        }
+                      ],
+                      "icon": "square-check",
+                      "id": "tasks",
+                      "title": "Tasks"
+                    },
+                    {
+                      "body": [
+                        {
+                          "content": {
+                            "call": {
+                              "method": 1,
+                              "set": [
+                                {
+                                  "from": {
+                                    "state": {
+                                      "name": "picked"
+                                    }
+                                  },
+                                  "to": [
+                                    0
+                                  ]
+                                }
+                              ]
+                            },
+                            "id": "readme-text",
+                            "mediaType": "text/markdown",
+                            "path": [
+                              5
+                            ]
+                          }
+                        },
+                        {
+                          "embed": {
+                            "fallback": [
+                              {
+                                "text": {
+                                  "role": "quote",
+                                  "text": "The burndown chart draws where the facet's web assets run."
+                                }
+                              }
+                            ],
+                            "height": 240,
+                            "id": "burndown",
+                            "web": "burndown"
+                          }
+                        }
+                      ],
+                      "icon": "book-open",
+                      "id": "readme",
+                      "title": "Readme"
+                    }
+                  ]
+                }
+              }
+            ],
+            "id": "detail",
+            "when": {
+              "holds": {
+                "state": {
+                  "name": "picked"
+                }
+              }
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "fill": true,
+  "icon": "layout-dashboard",
+  "state": [
+    {
+      "name": "picked",
+      "type": 64
+    },
+    {
+      "initial": {
+        "value": {
+          "text": ""
+        }
+      },
+      "name": "query",
+      "type": 6
+    },
+    {
+      "initial": {
+        "value": {
+          "text": "activity"
+        }
+      },
+      "name": "tab",
+      "type": 6
+    },
+    {
+      "many": true,
+      "name": "chosen",
+      "type": 65
+    }
+  ],
+  "summary": "What moves across your projects.",
+  "title": "Overview",
+  "width": "wide"
+}

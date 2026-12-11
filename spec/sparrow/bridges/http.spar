@@ -141,7 +141,7 @@ http: section {
     }
 
     openapi_facet: rule(parts.hub) {
-      must {{ write on a facet's tag its version as `x-sparrow-version`, its [title](#views.descriptions.title) as `x-sparrow-title`, where it has one, its `sparrow.icon` as `x-sparrow-icon`, where it implements an interface the schema's `sparrow.interfaces` names, that interface's name as `x-sparrow-interface`, and where it is a [facet a client works through](#views.rendering.finding.client_facet), `x-sparrow-unlisted` as `true` }}
+      must {{ write on a facet's tag its version as `x-sparrow-version`, its [title](#views.descriptions.title) as `x-sparrow-title`, where it has one, its `sparrow.icon` as `x-sparrow-icon`, its `sparrow.category` as `x-sparrow-category`, where it implements an interface the schema's `sparrow.interfaces` names, that interface's name as `x-sparrow-interface`, and where it is a [facet a client works through](#views.rendering.finding.client_facet), `x-sparrow-unlisted` as `true` }}
       then {{ a renderer lists facets by title and icon, with their versions, and the facets of one interface together ([finding a view](#views.rendering.finding)), and leaves out those a person doesn't open, without reading their schemas }}
     }
 

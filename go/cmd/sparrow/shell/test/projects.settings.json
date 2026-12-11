@@ -1,0 +1,106 @@
+{
+  "body": [
+    {
+      "form": {
+        "call": {
+          "method": 3,
+          "set": [
+            {
+              "from": {
+                "input": []
+              },
+              "to": [
+                0
+              ]
+            }
+          ]
+        },
+        "fields": [
+          {
+            "path": [
+              1
+            ]
+          },
+          {
+            "control": "multiline",
+            "path": [
+              2
+            ]
+          },
+          {
+            "control": "markdown",
+            "help": "Shown on the project's Readme tab.",
+            "path": [
+              3
+            ]
+          }
+        ],
+        "id": "edit",
+        "load": {
+          "method": 1,
+          "set": [
+            {
+              "from": {
+                "input": []
+              },
+              "to": [
+                0
+              ]
+            }
+          ]
+        },
+        "present": "inline",
+        "result": {
+          "fields": [
+            [
+              1
+            ],
+            [
+              9
+            ]
+          ]
+        },
+        "submit": "Save"
+      }
+    },
+    {
+      "section": {
+        "body": [
+          {
+            "action": {
+              "call": {
+                "method": 6,
+                "set": [
+                  {
+                    "from": {
+                      "input": []
+                    },
+                    "to": [
+                      0
+                    ]
+                  }
+                ]
+              },
+              "confirm": "Delete this project and all its tasks?",
+              "emphasis": "danger",
+              "id": "delete",
+              "label": "Delete project",
+              "then": {
+                "view": "overview"
+              }
+            }
+          }
+        ],
+        "collapsed": true,
+        "emphasis": "danger",
+        "icon": "triangle-alert",
+        "id": "danger",
+        "title": "Danger zone"
+      }
+    }
+  ],
+  "icon": "settings",
+  "input": 64,
+  "title": "Settings",
+  "width": "narrow"
+}
