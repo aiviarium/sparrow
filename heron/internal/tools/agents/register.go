@@ -9,7 +9,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/aiviarium/sparrow/go/lang/gen"
+	"github.com/aiviarium/sparrow/go/lang/gen/adapter"
 	"github.com/aiviarium/sparrow/go/lang/registry"
 	"github.com/aiviarium/sparrow/heron/internal/core/lint"
 	"github.com/aiviarium/sparrow/heron/internal/tools/docs"
@@ -33,10 +33,16 @@ const (
 func Register(r *registry.Registry) {
 	if err := r.SetGenerator(registry.Generator{Path: "skills.generate", Target: Target, OnRequest: true,
 		Generate: func(ctx context.Context, in any) ([]registry.GeneratedFile, error) {
-			return generate(in.(*gen.Input))
+			return generate(in.(*adapter.Input))
 		}}); err != nil {
 		panic(err)
 	}
+	RegisterLints(r)
+}
+
+// RegisterLints installs the skill lints alone, for a program that checks
+// trees and generates nothing.
+func RegisterLints(r *registry.Registry) {
 	r.MustAddLint(registry.Lint{Name: "skill-restates-check",
 		Summary: "a rule in a skill's own body that a check task already holds",
 		Run:     func(in any) { restatesCheck(in.(*lint.Input)) }})
@@ -45,7 +51,7 @@ func Register(r *registry.Registry) {
 		Run:     func(in any) { skillConflict(in.(*lint.Input)) }})
 }
 
-func generate(gi *gen.Input) ([]registry.GeneratedFile, error) {
+func generate(gi *adapter.Input) ([]registry.GeneratedFile, error) {
 	out := strings.TrimSpace(gi.Options[OutKey])
 	old, _ := os.ReadFile(filepath.Join(gi.Dir, filepath.FromSlash(skillsDir(gi, out)), Manifest))
 	listed := func(name string) bool {
@@ -91,7 +97,7 @@ func generate(gi *gen.Input) ([]registry.GeneratedFile, error) {
 
 // skillsDir is the folder the skills target writes in: the option, else the
 // tree's.
-func skillsDir(gi *gen.Input, out string) string {
+func skillsDir(gi *adapter.Input, out string) string {
 	if out == "" {
 		out = TreeOut(gi.Tree)
 	}

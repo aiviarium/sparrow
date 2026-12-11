@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"runtime"
 
 	"github.com/aiviarium/sparrow/go/lang/registry"
 )
@@ -29,7 +30,7 @@ func Register(r *registry.Registry) {
 				io.Reader
 				io.Writer
 			}{env.Stdin, env.Stdout}
-			err := Serve(context.Background(), rw, Options{Registry: r, Dir: env.Dir, Debounce: *debounce, Log: env.Stderr})
+			err := Serve(context.Background(), rw, Options{Registry: r, Dir: env.Dir, Debounce: *debounce, SingleThreaded: runtime.GOOS == "wasip1", Log: env.Stderr})
 			if err != nil {
 				fmt.Fprintln(env.Stderr, "heron lsp:", err)
 				return 1

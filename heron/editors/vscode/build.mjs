@@ -1,10 +1,12 @@
 // Builds the extension: the TextMate grammars copied from
-// grammar/textmate, where internal/tools/textmate publishes them, and the
+// grammar/textmate, where internal/tools/textmate publishes them, the
+// language server as WebAssembly, dist/heron-lsp.wasm (it needs Go), and the
 // esbuild bundles: dist/extension.js for the desktop, dist/web.js for the
 // browser, and the script, stylesheet and codicon font of a view's webview,
 // dist/webview.js, dist/webview.css and dist/codicon.ttf. With --tests it
 // also bundles the tests into out/.
 import { build } from "esbuild";
+import { execFileSync } from "node:child_process";
 import { copyFileSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -22,6 +24,17 @@ const codicons = join(here, "../../../node_modules/@vscode/codicons/dist");
 mkdirSync(join(here, "dist"), { recursive: true });
 copyFileSync(join(codicons, "codicon.ttf"), join(here, "dist/codicon.ttf"));
 writeFileSync(join(here, "dist/webview.css"), readFileSync(join(codicons, "codicon.css"), "utf8") + readFileSync(join(here, "src/webview/view.css"), "utf8"));
+
+// The language server the extension carries: `heron lsp` for the WASI host, from the Heron command that serves it alone.
+try {
+  execFileSync("go", ["build", "-trimpath", "-ldflags=-s -w", "-o", join(here, "dist/heron-lsp.wasm"), "./cmd/heron-lsp"], {
+    cwd: join(here, "../.."),
+    env: { ...process.env, GOOS: "wasip1", GOARCH: "wasm" },
+    stdio: "inherit",
+  });
+} catch (e) {
+  throw new Error(`building the language server needs Go (https://go.dev/dl/): ${e.message}`);
+}
 
 const common = { bundle: true, sourcemap: false, logLevel: "warning", target: "es2022" };
 await build({

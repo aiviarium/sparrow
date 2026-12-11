@@ -29,6 +29,12 @@ func start(t *testing.T, root string) *lsptest.Client {
 // rechecks; a request rechecks at once whatever it is.
 func startDebounced(t *testing.T, root string, debounce time.Duration) *lsptest.Client {
 	t.Helper()
+	return startWith(t, root, lsp.Options{Debounce: debounce})
+}
+
+// startWith is start with the session's options, but its registry.
+func startWith(t *testing.T, root string, o lsp.Options) *lsptest.Client {
+	t.Helper()
 	r := registry.New()
 	cli.Register(r)
 	prose.Register(r)
@@ -40,7 +46,7 @@ func startDebounced(t *testing.T, root string, debounce time.Duration) *lsptest.
 		done <- lsp.Serve(ctx, struct {
 			io.Reader
 			io.Writer
-		}{sr, sw}, lsp.Options{Registry: r, Debounce: debounce})
+		}{sr, sw}, lsp.Options{Registry: r, Debounce: o.Debounce, SingleThreaded: o.SingleThreaded})
 	}()
 	c := lsptest.New(cr, cw)
 	t.Cleanup(func() {
@@ -254,4 +260,27 @@ func TestErrorsAppearClearAndReachImporters(t *testing.T) {
 	write(t, lib, libSrc)
 	c.FilesChanged(libURI)
 	noDiagnostics(t, c, "after the disk is fixed")
+}
+
+// A session that can't wait out a debounce, as its one thread is blocked
+// while it reads, rechecks an edit as soon as no message waits: the
+// diagnostics come with no request after the edit, though the debounce is an
+// hour.
+func TestSingleThreadedSessionRechecksWhenNoMessageWaits(t *testing.T) {
+	dir := t.TempDir()
+	src := "Order: type {\n  placed: Strng\n}\n"
+	path := filepath.Join(dir, "index.spar")
+	write(t, path, src)
+	c := startWith(t, dir, lsp.Options{SingleThreaded: true, Debounce: time.Hour})
+	uri := lsptest.FileURI(path)
+	if err := c.Open(uri, src); err != nil {
+		t.Fatal(err)
+	}
+	ds, err := c.WaitDiagnostics(uri)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(ds) != 1 || !strings.Contains(ds[0].Message, "Strng") {
+		t.Fatalf("want one error about Strng, got %v", ds)
+	}
 }

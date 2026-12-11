@@ -1,9 +1,10 @@
-// The extension's tests in VS Code for the Web: the browser entry activates,
-// both languages are registered, and the commands that need the heron binary
-// say they need the desktop editor. The language server, and so diagnostics
-// and the rendered preview, is the desktop suite's, which @vscode/test-electron
-// runs against a real heron lsp.
+// The extension's tests in VS Code for the Web: the browser entry activates and
+// starts the language server it carries, as WebAssembly in a worker; its
+// diagnostics, hover and the rendered preview answer; and the commands that
+// need the heron binary say they need the desktop editor.
 import * as vscode from "vscode";
+import type { LanguageApi } from "../../src/language";
+import type { PreviewState } from "../../src/preview";
 
 const tests: [string, () => Promise<void>][] = [];
 const it = (name: string, f: () => Promise<void>) => tests.push([name, f]);
@@ -12,6 +13,17 @@ function ok(cond: unknown, msg: string): asserts cond {
   if (!cond) throw new Error(msg);
 }
 
+async function until<T>(what: string, f: () => T | undefined | Promise<T | undefined>, ms = 60000): Promise<T> {
+  const end = Date.now() + ms;
+  for (;;) {
+    const v = await f();
+    if (v) return v;
+    if (Date.now() > end) throw new Error(`timed out waiting for ${what}`);
+    await new Promise((r) => setTimeout(r, 100));
+  }
+}
+
+let api: LanguageApi;
 const folder = () => vscode.workspace.workspaceFolders![0].uri;
 const file = (name: string) => vscode.Uri.joinPath(folder(), name);
 
@@ -36,8 +48,10 @@ async function messageOf(command: string): Promise<string> {
 it("the browser extension activates", async () => {
   const ext = vscode.extensions.getExtension("aiviarium.heron");
   ok(ext, "the extension isn't installed");
-  await ext.activate();
+  api = await ext.activate();
   ok(ext.isActive, "the extension didn't activate");
+  // The server is a WebAssembly module of a worker: compiling it takes a few seconds.
+  await until("the language client", () => api.client()?.isRunning());
 });
 
 it("a .spar file is sparrow and a .spar.md file is sparrow-md in the browser", async () => {
@@ -53,11 +67,27 @@ it("a diagnostics command says it needs the desktop editor", async () => {
   ok(/needs the desktop editor/.test(message), `heron.check said ${JSON.stringify(message)}`);
 });
 
-it("opening the preview says it needs the desktop editor", async () => {
-  const doc = await vscode.workspace.openTextDocument(file("index.spar"));
+it("diagnostics come from the language server it carries", async () => {
+  const doc = await vscode.workspace.openTextDocument(file("model.spar"));
   await vscode.window.showTextDocument(doc);
-  const message = await messageOf("heron.openPreviewToSide");
-  ok(/needs the desktop editor/.test(message), `heron.openPreviewToSide said ${JSON.stringify(message)}`);
+  const ds = await until("diagnostics on model.spar", () => {
+    const d = vscode.languages.getDiagnostics(doc.uri);
+    return d.length ? d : undefined;
+  });
+  ok(ds.some((d) => d.message.includes("unknown kind or type Strng") && d.range.start.line === 5), `diagnostics: ${JSON.stringify(ds.map((d) => d.message))}`);
+});
+
+it("the preview shows the node at the cursor", async () => {
+  const doc = await vscode.workspace.openTextDocument(file("index.spar"));
+  const editor = await vscode.window.showTextDocument(doc, vscode.ViewColumn.One);
+  const p = doc.positionAt(doc.getText().indexOf("Read [the order]"));
+  editor.selection = new vscode.Selection(p, p);
+  await vscode.commands.executeCommand("heron.openPreviewToSide");
+  const shown = await until("the preview", () => {
+    const s: PreviewState | undefined = api.preview();
+    return s && s.path === "guide" && s.html.includes("before you place one") ? s : undefined;
+  });
+  ok(!shown.error, `the preview error: ${shown.error}`);
 });
 
 export async function run(): Promise<void> {

@@ -243,7 +243,7 @@ lane_vscode() {
   npm test --silent
 
   if [ $e2e = 1 ]; then
-    step "VS Code extension end to end: a real VS Code (@vscode/test-electron) against heron lsp on the sample tree and a hub of the test's own"
+    step "VS Code extension end to end: a real VS Code (@vscode/test-electron) against the language server it carries as WebAssembly, on the sample tree and a hub of the test's own; and against heron.path, set to the heron just built"
     # VS Code logs a great deal; the suite's lines say what ran, the log the rest.
     local st=0
     HERON_BIN=$bin/heron "${x[@]}" npm run --silent test:e2e >"$tmp/vscode-e2e.log" 2>&1 || st=$?
@@ -256,7 +256,7 @@ lane_vscode() {
   step "VS Code for the Web: Chromium for @vscode/test-web"
   if [ -n "${CI:-}" ]; then npx --no-install playwright install --with-deps chromium; fi
 
-  step "VS Code for the Web end to end: @vscode/test-web in headless Chromium"
+  step "VS Code for the Web end to end: @vscode/test-web in headless Chromium, against the same carried server"
   npm run --silent test:web
 
   step "VS Code extension: package heron.vsix, which keeps every file the manifest and the source name"

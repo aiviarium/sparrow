@@ -7,7 +7,9 @@ under the cursor. It is also a client of Sparrow hubs: it lists their facets in 
 and draws their views in VS Code's own widgets and theme.
 
 The language features are a client of `heron lsp`, so they never disagree with `heron check`
-and `heron lint`. They need the `heron` binary; the hub client needs nothing but a hub.
+and `heron lint`. The extension carries that server as WebAssembly, so nothing else needs
+installing: not on the desktop, not in the browser. Only the commands that run `heron` in a
+terminal need the binary. The hub client needs nothing but a hub.
 
 ## Install
 
@@ -17,7 +19,12 @@ The extension is built as a `.vsix` file; it isn't on a marketplace.
    artifact, or build it yourself (below).
 2. In VS Code run **Extensions: Install from VSIX…** and pick the file, or run
    `code --install-extension heron.vsix` (`cursor` and `codium` take the same flag).
-3. Put `heron` on your `PATH`, or set `heron.path` to it.
+   VS Code installs the extension it depends on, **WebAssembly Execution Engine**
+   (`ms-vscode.wasm-wasi-core`), from the marketplace; where there is none, install it
+   from its own `.vsix` first.
+3. Nothing else: the language server is in the extension. To run a `heron` of your own
+   instead, set `heron.path` to it; the commands that run `heron` use that binary, or
+   `heron` from `PATH` when it is empty.
 
 To build it, with Node 22, run `bun install` at the repository's root, then in `editors/vscode`:
 
@@ -29,12 +36,13 @@ npm run package   # writes heron.vsix
 
 | Setting      | Default | What it does                                                                 |
 | ------------ | ------- | ---------------------------------------------------------------------------- |
-| `heron.path` | empty   | The `heron` binary to run for the language server and the commands; empty runs `heron` from `PATH`. Changing it restarts the server. |
+| `heron.path` | empty   | A `heron` binary to run as the language server in place of the one the extension carries, and for the commands; empty runs the carried server, and `heron` from `PATH` for the commands. Changing it restarts the server. |
 | `sparrow.hubs` | none  | The web addresses of the hubs the Sparrow side bar lists, in your user settings. `Sparrow: Add Hub…` and `Sparrow: Remove Hub` change it. |
 | `sparrow.code.approve` | `ask` | Whether to run the code facets bring: `ask` before each new build, `always`, or `never`. |
 
-When the binary can't be found, the extension says so with a button that opens the setting,
-and stays stopped until you run **Heron: Restart Language Server**.
+When the carried server can't start, or `heron.path` names a binary that can't be found, the
+extension says so with a button that opens the setting, and stays stopped until you run
+**Heron: Restart Language Server**.
 
 ## Features
 
@@ -42,9 +50,13 @@ and stays stopped until you run **Heron: Restart Language Server**.
   Heron's TextMate grammars, so a file is coloured before the server answers; the Heron
   code in a `sparrow-md` file's `heron` fences is Heron. Line comments, brackets,
   auto-closing pairs and folding are configured for both.
-- **Language server.** `heron lsp --stdio`, started in the first workspace folder:
-  diagnostics with their fixes as code actions, completion, hover, go to definition,
-  references, rename, formatting, document symbols, folding and semantic highlighting.
+- **Language server.** `heron lsp --stdio`, carried in the extension as a WebAssembly module
+  (`dist/heron-lsp.wasm`, about 23 MB, built from `cmd/heron-lsp` for Go's WASI target) and
+  run by `ms-vscode.wasm-wasi-core`, which mounts the workspace's folders for it, virtual
+  ones too: diagnostics with their fixes as code actions, completion, hover, go to
+  definition, references, rename, formatting, document symbols, folding and semantic
+  highlighting. It starts in under a second. It can't run Vale, so prose lints
+  that need it appear only with `heron.path` set to a native `heron`.
 - **Live preview.** **Heron: Open Preview to the Side** (also the preview button in the
   editor's title bar) shows the node under the cursor as its docs page shows it, from the
   server's `heron/preview` request, and follows your edits and the cursor. A render that
@@ -75,8 +87,10 @@ and stays stopped until you run **Heron: Restart Language Server**.
   extension host with the `vscode` API, so it can add commands, status bar items, editors and
   anything else an extension can. Both can call any facet the person can, with streams and
   bytes ([below](#code-a-facet-brings)).
-- **VS Code for the Web.** The languages and grammars work in the browser; the commands that
-  need the `heron` binary say they need the desktop editor, and the hub client is left out.
+- **VS Code for the Web.** The languages, the grammars, the language server and the preview
+  work in the browser, with the same module in a worker (the page must be cross-origin
+  isolated, as vscode.dev is); the commands that run the `heron` binary say they need the
+  desktop editor, and the hub client is left out.
 
 ## Code a facet brings
 

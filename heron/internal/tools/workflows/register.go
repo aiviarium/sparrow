@@ -8,7 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/aiviarium/sparrow/go/lang/gen"
+	"github.com/aiviarium/sparrow/go/lang/gen/adapter"
 	"github.com/aiviarium/sparrow/go/lang/registry"
 	"github.com/aiviarium/sparrow/go/lang/resolve"
 	"github.com/aiviarium/sparrow/heron/internal/tools/docs"
@@ -29,7 +29,7 @@ const OutKey = "skills.out"
 func Register(r *registry.Registry) {
 	if err := r.SetGenerator(registry.Generator{Path: "workflows.generate", Target: Target, OnRequest: true,
 		Generate: func(ctx context.Context, in any) ([]registry.GeneratedFile, error) {
-			return Generate(in.(*gen.Input))
+			return Generate(in.(*adapter.Input))
 		}}); err != nil {
 		panic(err)
 	}
@@ -57,7 +57,7 @@ func (w Workflow) Source() string {
 }
 
 // Generate writes one plan per workflow and the manifest.
-func Generate(gi *gen.Input) ([]registry.GeneratedFile, error) {
+func Generate(gi *adapter.Input) ([]registry.GeneratedFile, error) {
 	wfs := Workflows(gi.Tree, gi.Checker)
 	if len(wfs) == 0 {
 		fmt.Fprintln(stream(gi.Stdout, os.Stdout), "no workflows in the tree")

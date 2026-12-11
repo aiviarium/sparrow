@@ -1,9 +1,11 @@
 // The end-to-end suite, run inside VS Code: it opens the sample tree, waits
-// for the language server's diagnostics, and checks hover, completion, the
-// preview following edits and the cursor, and a restart.
+// for the diagnostics of the language server the extension carries, and checks
+// hover, completion, the preview following edits and the cursor, a restart,
+// and heron.path in place of the carried server.
 import * as vscode from "vscode";
 import { createHash } from "node:crypto";
-import { readFileSync, unlinkSync } from "node:fs";
+import { chmodSync, existsSync, mkdtempSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { HeronApi } from "../../src/extension";
 import type { TreeNode } from "../../src/hub/items";
@@ -44,11 +46,13 @@ function previewWhere(want: (s: PreviewState) => boolean): Promise<PreviewState>
   });
 }
 
-it("the extension activates and starts heron lsp", async () => {
+it("the extension activates and starts the language server it carries, with no heron binary", async () => {
   const ext = vscode.extensions.getExtension<HeronApi>("aiviarium.heron");
   ok(ext, "the extension isn't installed");
+  ok(vscode.workspace.getConfiguration("heron").get("path") === "", "heron.path is set");
   api = await ext.activate();
-  await until("the language client", () => api.client()?.isRunning());
+  // The server is a WebAssembly module of a worker: compiling it takes a few seconds.
+  await until("the language client", () => api.client()?.isRunning(), 60000);
 });
 
 it("a .spar file is sparrow and a .spar.md file is sparrow-md", async () => {
@@ -80,20 +84,6 @@ it("diagnostics come from the language server", async () => {
     return d.length ? d : undefined;
   });
   ok(ds.some((d) => d.message.includes("unknown kind or type Strng") && d.range.start.line === 5), `diagnostics: ${JSON.stringify(ds.map((d) => d.message))}`);
-});
-
-it("a Vale alert shows in diagnostics with Vale as its source", async () => {
-  if (process.env.HERON_E2E_VALE !== "1") {
-    console.log("skip Vale alerts: vale isn't installed");
-    return;
-  }
-  const doc = await vscode.workspace.openTextDocument(file("vale.spar.md"));
-  await vscode.window.showTextDocument(doc);
-  const ds = await until("a Vale alert", () => {
-    const d = vscode.languages.getDiagnostics(doc.uri).filter((x) => x.source === "Vale");
-    return d.length ? d : undefined;
-  });
-  ok(ds.some((d) => d.message.toLowerCase().includes("utilize")), `Vale diagnostics: ${JSON.stringify(ds.map((d) => d.message))}`);
 });
 
 it("hover shows a node's docs", async () => {
@@ -137,7 +127,7 @@ it("a preview whose page can't be rendered shows its error", async () => {
   unlinkSync(file("gone.spar").fsPath);
   const c = api.client();
   ok(c, "the language client isn't running");
-  await c.sendNotification("textDocument/didClose", { textDocument: { uri: doc.uri.toString() } });
+  await c.sendNotification("textDocument/didClose", { textDocument: { uri: c.code2ProtocolConverter.asUri(doc.uri) } });
   const p = doc.positionAt(doc.getText().length - 1);
   editor.selection = new vscode.Selection(p, p);
   const s = await previewWhere((x) => x.uri === doc.uri.toString() && !!x.error);
@@ -151,6 +141,50 @@ it("Restart Language Server starts a new client", async () => {
     const c = api.client();
     return c && c !== before && c.isRunning();
   });
+});
+
+it("heron.path runs that binary in place of the carried server, with Vale's alerts, and emptied brings the carried one back", async () => {
+  const bin = process.env.HERON_E2E_BIN;
+  if (!bin) {
+    console.log("skip heron.path: HERON_BIN isn't set");
+    return;
+  }
+  // A script that notes it ran, then is heron.
+  const dir = mkdtempSync(join(tmpdir(), "heron-path-"));
+  const ran = join(dir, "ran");
+  const script = join(dir, "heron");
+  writeFileSync(script, `#!/bin/sh\ntouch '${ran}'\nexec '${bin}' "$@"\n`);
+  chmodSync(script, 0o755);
+  const setting = vscode.workspace.getConfiguration("heron");
+  const before = api.client();
+  await setting.update("path", script, vscode.ConfigurationTarget.Global);
+  try {
+    await until("a client of the binary", () => {
+      const c = api.client();
+      return c && c !== before && c.isRunning() && existsSync(ran);
+    }, 60000);
+    const doc = await vscode.workspace.openTextDocument(file("model.spar"));
+    await vscode.window.showTextDocument(doc);
+    await until("diagnostics from the binary", () => vscode.languages.getDiagnostics(doc.uri).find((d) => d.message.includes("unknown kind or type Strng")));
+    if (process.env.HERON_E2E_VALE === "1") {
+      const vale = await vscode.workspace.openTextDocument(file("vale.spar.md"));
+      await vscode.window.showTextDocument(vale);
+      const ds = await until("a Vale alert", () => {
+        const d = vscode.languages.getDiagnostics(vale.uri).filter((x) => x.source === "Vale");
+        return d.length ? d : undefined;
+      });
+      ok(ds.some((d) => d.message.toLowerCase().includes("utilize")), `Vale diagnostics: ${JSON.stringify(ds.map((d) => d.message))}`);
+    } else {
+      console.log("skip Vale alerts: vale isn't installed");
+    }
+  } finally {
+    const second = api.client();
+    await setting.update("path", undefined, vscode.ConfigurationTarget.Global);
+    await until("the carried server again", () => {
+      const c = api.client();
+      return c && c !== second && c.isRunning();
+    }, 60000);
+  }
 });
 
 // -- The hub client: a hub of the suite's own, in the extension host.

@@ -13,6 +13,10 @@ import (
 	"github.com/aiviarium/sparrow/heron/web/tokens"
 )
 
+// themeNamespace is the bundler's namespace for the files of the themes
+// Heron ships, as "heron-theme:flair/flair.css".
+const themeNamespace = "heron-theme"
+
 // builtinThemes are the themes Heron ships, which a site names, or a theme
 // extends, as "heron:<name>".
 var builtinThemes = map[string]fs.FS{"flair": flair.FS}

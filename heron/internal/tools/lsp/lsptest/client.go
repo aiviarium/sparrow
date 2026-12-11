@@ -31,8 +31,10 @@ type Client struct {
 	diags   map[string][]Diagnostic
 	// Published counts diagnostics notifications, for tests.
 	Published int
-	versions  map[string]int
-	closed    chan struct{}
+	// changed is closed, and made again, at each diagnostics notification.
+	changed  chan struct{}
+	versions map[string]int
+	closed   chan struct{}
 	// Timeout bounds each request; zero means 30s.
 	Timeout time.Duration
 }
@@ -77,7 +79,7 @@ func (d Diagnostic) String() string {
 // framing.
 func New(r io.Reader, w io.Writer) *Client {
 	c := &Client{w: w, r: bufio.NewReader(r), waiting: map[int]chan Message{}, diags: map[string][]Diagnostic{},
-		versions: map[string]int{}, closed: make(chan struct{})}
+		versions: map[string]int{}, closed: make(chan struct{}), changed: make(chan struct{})}
 	go c.read()
 	return c
 }
@@ -120,6 +122,8 @@ func (c *Client) read() {
 			json.Unmarshal(m.Params, &p)
 			c.diags[p.URI] = p.Diagnostics
 			c.Published++
+			close(c.changed)
+			c.changed = make(chan struct{})
 		case m.Method != "" && m.ID != nil:
 			// A request from the server, such as client/registerCapability.
 			go c.send(Message{ID: m.ID, Result: json.RawMessage("null")})
@@ -249,6 +253,31 @@ func (c *Client) Diagnostics(uri string) []Diagnostic {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	return append([]Diagnostic(nil), c.diags[uri]...)
+}
+
+// WaitDiagnostics waits until the server has published diagnostics for a URI
+// that it didn't ask for with a request, and returns them.
+func (c *Client) WaitDiagnostics(uri string) ([]Diagnostic, error) {
+	timeout := c.Timeout
+	if timeout == 0 {
+		timeout = 30 * time.Second
+	}
+	deadline := time.After(timeout)
+	for {
+		c.mu.Lock()
+		ds, changed := append([]Diagnostic(nil), c.diags[uri]...), c.changed
+		c.mu.Unlock()
+		if len(ds) > 0 {
+			return ds, nil
+		}
+		select {
+		case <-changed:
+		case <-c.closed:
+			return nil, fmt.Errorf("the server closed the connection before it published diagnostics for %s", uri)
+		case <-deadline:
+			return nil, fmt.Errorf("no diagnostics for %s in %v", uri, timeout)
+		}
+	}
 }
 
 // AllDiagnostics returns every URI's latest non-empty diagnostics.

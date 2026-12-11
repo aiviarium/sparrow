@@ -46,8 +46,8 @@ system: section {
 
   @display("VS Code extension")
   editor_extension: part {{
-    The extension for VS Code and the editors built on it: it starts `heron lsp` as its
-    language client, colours Heron before the server answers, shows the live preview beside
-    the code and runs the `heron` commands.
+    The extension for VS Code and the editors built on it: it runs the language server, which it
+    carries as WebAssembly, as its language client, colours Heron before the server answers,
+    shows the live preview beside the code and runs the `heron` commands.
   }}
 }

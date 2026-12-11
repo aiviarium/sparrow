@@ -5,6 +5,9 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/aiviarium/sparrow/go/lang/check"
+	"github.com/aiviarium/sparrow/go/lang/resolve"
 )
 
 // The petstore's docs block: the orders scope as a landing page, the store
@@ -148,5 +151,43 @@ func TestChangelogLayout(t *testing.T) {
 	}
 	if !strings.Contains(f.HTML, `<article class="entry" id="changes.v1_1"><div class="entry-head"><h2 class="h">`) || strings.Index(f.HTML, "Adds search") > strings.Index(f.HTML, "The first release") {
 		t.Errorf("changelog:\n%s", f.HTML)
+	}
+}
+
+// A fragment, which is all the language server's preview shows, is the same
+// whether or not the site's theme is loaded, so the preview leaves it unloaded.
+func TestFragmentIgnoresTheme(t *testing.T) {
+	sample, _ := filepath.Abs("../../../web/samples/docs-theme")
+	src := "import(\"std/doc@2\", \"std/site@2\")\n\nguide: section {\n  | Read me.\n}\n\nsite {\n  theme = \"npm:@heron/sample-docs-theme@1\"\n}\n"
+	dir := writeTree(t, map[string]string{"index.spar": src})
+	os.MkdirAll(filepath.Join(dir, "node_modules", "@heron"), 0o755)
+	if err := os.Symlink(sample, filepath.Join(dir, "node_modules", "@heron", "sample-docs-theme")); err != nil {
+		t.Fatal(err)
+	}
+	id, err := resolve.Canonical(filepath.Join(dir, "index.spar"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	res := check.NewSession().Check(id)
+	themed := New(res.Tree, res.Checker, Options{})
+	if themed.Theme == nil {
+		t.Fatalf("the theme isn't loaded: %v", themed.ThemeErr)
+	}
+	plain := New(res.Tree, res.Checker, Options{NoTheme: true})
+	if plain.Theme != nil {
+		t.Fatal("NoTheme loaded the theme")
+	}
+	for _, n := range res.Tree.Root.Children {
+		a, err := themed.RenderNode(n)
+		if err != nil {
+			t.Fatal(err)
+		}
+		b, err := plain.RenderNode(n)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if a.HTML != b.HTML || a.Aside != b.Aside {
+			t.Errorf("%s renders differently without the theme:\n%s\n%s", n.Path(), a.HTML, b.HTML)
+		}
 	}
 }

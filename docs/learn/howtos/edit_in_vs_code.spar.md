@@ -4,8 +4,9 @@ and VSCodium, colours Heron, reports the checker's diagnostics where they are in
 shows a live preview rendered as the docs are.
 
 <step id="install">
-Install the extension's `.vsix` file with `Extensions: Install from VSIX…`, and put the `heron`
-binary on your `PATH`, or set `heron.path` to it.
+Install the extension's `.vsix` file with `Extensions: Install from VSIX…`. The language server
+is in the file, so there is nothing else to install; to use a `heron` binary of your own, set
+`heron.path` to it.
 </step>
 
 <step id="edit">

@@ -66,7 +66,7 @@ func renderPreview(s *Session, res *check.Result, file resolve.FileID, n *resolv
 			err = fmt.Errorf("%v", p)
 		}
 	}()
-	site := docs.New(res.Tree, res.Checker, docs.Options{Registry: s.opts.Registry})
+	site := docs.New(res.Tree, res.Checker, docs.Options{Registry: s.opts.Registry, NoTheme: true})
 	var f *docs.Fragment
 	if n != nil {
 		f, err = site.RenderNode(n)

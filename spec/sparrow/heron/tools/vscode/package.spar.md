@@ -1,7 +1,12 @@
 # Package {#package}
 
 <rule id="one_bundle" refs="system.editor_extension">
-<must>build the extension with esbuild into one bundle for the desktop and one for the browser, and package it as one `.vsix` file with the grammars, the language configuration and a README of its install, settings and features</must>
+<must>build the extension with esbuild into one bundle for the desktop and one for the browser, and package it as one `.vsix` file with the grammars, the language configuration, the language server's WebAssembly module and a README of its install, settings and features</must>
+</rule>
+
+<rule id="server_module" refs="system.editor_extension">
+<must>build the language server's module, as part of the extension's build, from the Heron command that serves `heron lsp` alone, with the same lints and renderers as `heron` and without what only generating and serving docs need, for the WASI target of Go without debug information, and declare the WASI host extension the module runs on as a dependency of the extension</must>
+<then>installing the extension is enough to have diagnostics, completion and the preview, on the desktop and in the browser</then>
 </rule>
 
 <rule id="not_published" refs="actors.implementer">

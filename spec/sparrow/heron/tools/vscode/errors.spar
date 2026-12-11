@@ -6,4 +6,12 @@ errors: section {
     | Shown as an error message, with an action that opens the `heron.path` setting.
     | Reported as [tools.vscode.fixing.fix_a_diagnostic.1a] says.
   }
+
+  @display("Bundled language server not running")
+  bundled_server_not_running: error(503, id = "vscode.BUNDLED_SERVER_NOT_RUNNING") {
+    title = "can't start the language server the extension carries: {reason}"
+    reason: String
+    | Shown as an error message, with the reason and an action that opens the `heron.path` setting.
+    | Reported as [tools.vscode.fixing.fix_a_diagnostic.1a] says.
+  }
 }

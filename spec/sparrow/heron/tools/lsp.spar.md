@@ -61,6 +61,12 @@ includes the document, or the document itself when none does.
 <must>recheck at once</must>
 </rule>
 
+<rule id="debounce_single_thread" refs="system.language_server">
+<while>the server runs as WebAssembly under WASI, where reading the connection stops every goroutine and timer with it</while>
+<must>read and handle one message at a time, and recheck the moment no further message waits to be read, in place of the debounce</must>
+<then>diagnostics follow an edit with no message after it, and the edits that arrive during a recheck are rechecked together</then>
+</rule>
+
 <rule id="watched_files" refs="system.language_server">
 <while>the client lets the server register file watchers with `client/registerCapability`</while>
 <must>register watchers for `**/*.spar`, `**/*.spar.md`, `**/.vale.ini`, `**/*.txt` and `**/*.yml` once initialized, and on a change reread every file that isn't open and find every [owner entry](#tools.lsp.session.owner_entry) again</must>
@@ -299,7 +305,7 @@ Beyond the protocol, a session answers two requests and serves one URI scheme.
 </rule>
 
 <rule id="preview_request_styles" refs="system.language_server">
-<must>give the node's path, empty for the file, and the docs' stylesheet as `styles` when the request sets `styles`</must>
+<must>give the node's path, empty for the file, and the docs' own stylesheet, never a site's theme, as `styles` when the request sets `styles`</must>
 <while>the render succeeds</while>
 <then>a client previews a node as the docs show it without a server of its own</then>
 </rule>

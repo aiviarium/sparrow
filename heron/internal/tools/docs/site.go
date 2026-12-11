@@ -57,7 +57,9 @@ type Options struct {
 	// spec_server.agent_export, when `heron serve` serves the site; their pages
 	// offer Try it against the page's own origin.
 	ServedOps map[string]bool
-	noTheme   bool
+	// NoTheme leaves the site's theme unloaded, for a renderer of fragments,
+	// which no theme styles.
+	NoTheme bool
 }
 
 // ServerAPI is the name of the API `heron serve` publishes.
@@ -248,7 +250,7 @@ func New(t *resolve.Tree, c *types.Checker, opts Options) *Site {
 	}
 	s.readConfig()
 	s.importedAreas()
-	if s.Config.Theme != "" && !s.Opts.noTheme {
+	if s.Config.Theme != "" && !s.Opts.NoTheme {
 		s.Theme, s.ThemeErr = LoadTheme(s.Config.Theme, s.Config.ThemeDir)
 	}
 	s.classify()

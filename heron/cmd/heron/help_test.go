@@ -13,6 +13,7 @@ import (
 	"github.com/aiviarium/sparrow/go/lang/registry"
 	"github.com/aiviarium/sparrow/go/lang/resolve"
 	"github.com/aiviarium/sparrow/heron/internal/core/specmodel"
+	"github.com/aiviarium/sparrow/heron/internal/units"
 )
 
 // TestHelpIsTheSpec proves that `heron help <command>` prints, for every
@@ -22,7 +23,7 @@ import (
 // answers itself. A command with subcommands shows theirs, joined by |.
 func TestHelpIsTheSpec(t *testing.T) {
 	r := registry.New()
-	for _, register := range units {
+	for _, register := range units.All {
 		register(r)
 	}
 	entry, err := fixtures.SpecEntry(filepath.Join("..", ".."))

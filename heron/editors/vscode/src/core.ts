@@ -1,8 +1,5 @@
-// What the extension decides without VS Code: which command to start, the
-// arguments of each `heron` command, and the preview's page and policy.
-import { randomBytes } from "node:crypto";
-import { accessSync, constants, statSync } from "node:fs";
-import { delimiter, isAbsolute, join } from "node:path";
+// What the extension decides without VS Code, in the desktop and the browser:
+// the arguments of each `heron` command, and the preview's page and policy.
 
 /** The built-in generation targets `heron generate` lists. */
 export const generateTargets = ["ts", "docs", "agents", "proto", "openrpc", "sparrow"];
@@ -19,43 +16,10 @@ export function generateArgs(picked: string[]): string[] {
   return ["generate", ...picked];
 }
 
-/** The arguments the language client starts the command with. */
-export const serverArgs = ["lsp", "--stdio"];
-
-/** The command the extension runs: the heron.path setting, or heron. */
+/** The command the extension runs for its tasks, and for the language server when heron.path is set: the heron.path setting, or heron. */
 export function heronCommand(setting: string | undefined): string {
   const s = (setting ?? "").trim();
   return s === "" ? "heron" : s;
-}
-
-function executable(p: string): boolean {
-  try {
-    if (!statSync(p).isFile()) return false;
-    accessSync(p, process.platform === "win32" ? constants.F_OK : constants.X_OK);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-/**
- * Resolves a command to the file it starts: a path as it is, a bare name
- * on PATH (with PATHEXT's extensions on Windows), or undefined.
- */
-export function resolveCommand(cmd: string, env: NodeJS.ProcessEnv = process.env, cwd = process.cwd()): string | undefined {
-  if (isAbsolute(cmd) || cmd.includes("/") || cmd.includes("\\")) {
-    const p = isAbsolute(cmd) ? cmd : join(cwd, cmd);
-    return executable(p) ? p : undefined;
-  }
-  const exts = process.platform === "win32" ? (env.PATHEXT ?? ".EXE;.CMD;.BAT").split(";").concat([""]) : [""];
-  for (const dir of (env.PATH ?? "").split(delimiter)) {
-    if (!dir) continue;
-    for (const ext of exts) {
-      const p = join(dir, cmd + ext);
-      if (executable(p)) return p;
-    }
-  }
-  return undefined;
 }
 
 /** The message shown when the command can't be started. */
@@ -65,7 +29,8 @@ export function notFoundMessage(cmd: string): string {
 
 /** A nonce for one webview: 32 random characters. */
 export function nonce(): string {
-  return randomBytes(24).toString("base64url");
+  const bytes = crypto.getRandomValues(new Uint8Array(24));
+  return btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_");
 }
 
 /**

@@ -16,5 +16,5 @@
 
 <rule id="web_highlighting" refs="system.editor_extension">
 <while>the editor runs in a browser, as VS Code for the Web does, where no process can be started</while>
-<must>still contribute the languages and their grammars, and answer the commands that need `heron` with a message that they need the desktop editor</must>
+<must>still contribute the languages and their grammars, and answer the commands that need `heron` as a task with a message that they need the desktop editor</must>
 </rule>

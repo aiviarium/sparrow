@@ -5,7 +5,9 @@ import assert from "node:assert/strict";
 import { chmodSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { cliCommands, generateArgs, generateTargets, heronCommand, notFoundMessage, previewPage, previewPolicy, resolveCommand, serverArgs } from "../../src/core";
+import { resolveCommand } from "../../src/command";
+import { cliCommands, generateArgs, generateTargets, heronCommand, nonce, notFoundMessage, previewPage, previewPolicy } from "../../src/core";
+import { carriedFailedMessage, fromServer, mounts, serverArgs, toServer } from "../../src/lsp";
 
 const root = join(__dirname, "../..");
 const manifest = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
@@ -60,7 +62,7 @@ test("bundles: one for the desktop and one for the browser, and no publish step"
   assert.deepEqual(ids, ["Heron: Check", "Heron: Lint", "Heron: Generate Docs", "Heron: Generate…", "Heron: Open Preview to the Side", "Heron: Restart Language Server"]);
 });
 
-test("the server: heron.path, or heron on PATH, started as heron lsp --stdio", () => {
+test("the heron binary: heron.path, or heron on PATH, run as heron lsp --stdio when heron.path is set, and for the commands", () => {
   assert.equal(heronCommand(undefined), "heron");
   assert.equal(heronCommand("  "), "heron");
   assert.equal(heronCommand("/opt/heron/bin/heron"), "/opt/heron/bin/heron");
@@ -71,6 +73,42 @@ test("the server: heron.path, or heron on PATH, started as heron lsp --stdio", (
   chmodSync(bin, 0o755);
   assert.equal(resolveCommand("heron", { PATH: `/nowhere:${dir}` }), bin);
   assert.equal(resolveCommand(bin, { PATH: "" }), bin);
+});
+
+test("the carried server: carried in the package, with the WASI host it runs on as a dependency", () => {
+  assert.deepEqual(manifest.extensionDependencies, ["ms-vscode.wasm-wasi-core"]);
+  const ignore = readFileSync(join(root, ".vscodeignore"), "utf8").split("\n");
+  assert.ok(ignore.includes("!dist/heron-lsp.wasm"), "the .vsix keeps the server's module");
+  assert.match(carriedFailedMessage("no host"), /carries: no host/);
+});
+
+test("the carried server sees the workspace: folders mount in its file system and addresses map both ways", () => {
+  const one = [{ uri: "file:///home/ann/tree", name: "tree" }];
+  assert.deepEqual(mounts(one), [{ path: "/workspace", uri: "file:///home/ann/tree" }]);
+  assert.equal(toServer("file:///home/ann/tree/sub/a.spar", one), "file:///workspace/sub/a.spar");
+  assert.equal(toServer("file:///home/ann/tree", one), "file:///workspace");
+  assert.equal(fromServer("file:///workspace/sub/a.spar", one), "file:///home/ann/tree/sub/a.spar");
+  // Not in a folder, or only alike in its name: left as it is.
+  assert.equal(toServer("file:///home/ann/tree2/a.spar", one), "file:///home/ann/tree2/a.spar");
+  assert.equal(toServer("untitled:Untitled-1", one), "untitled:Untitled-1");
+  assert.equal(fromServer("heron:/std/sparrow@3/index.spar", one), "heron:/std/sparrow@3/index.spar");
+
+  // A virtual workspace, as VS Code for the Web gives, and one folder's root with a trailing slash.
+  const virtual = [{ uri: "vscode-vfs://github/org/repo", name: "repo" }];
+  assert.equal(toServer("vscode-vfs://github/org/repo/index.spar", virtual), "file:///workspace/index.spar");
+  assert.equal(fromServer("file:///workspace/index.spar", virtual), "vscode-vfs://github/org/repo/index.spar");
+  const root = [{ uri: "vscode-test-web://mount/", name: "mount" }];
+  assert.equal(toServer("vscode-test-web://mount/index.spar", root), "file:///workspace/index.spar");
+  assert.equal(fromServer("file:///workspace/index.spar", root), "vscode-test-web://mount/index.spar");
+
+  // Several folders mount under their names, as the host does.
+  const many = [
+    { uri: "file:///a/one", name: "one" },
+    { uri: "file:///b/two words", name: "two words" },
+  ];
+  assert.equal(toServer("file:///a/one/x.spar", many), "file:///workspaces/one/x.spar");
+  assert.equal(toServer("file:///b/two words/x.spar", many), "file:///workspaces/two%20words/x.spar");
+  assert.equal(fromServer("file:///workspaces/two%20words/x.spar", many), "file:///b/two words/x.spar");
 });
 
 test("no server: a message that names the command and the heron.path setting", () => {
@@ -88,6 +126,11 @@ test("commands: check, lint, generate docs, and generate with the targets picked
   assert.deepEqual(generateArgs(["ts", "proto"]), ["generate", "ts", "proto"]);
   assert.deepEqual(generateArgs([]), ["generate"]);
   assert.deepEqual(generateTargets, ["ts", "docs", "agents", "proto", "openrpc", "sparrow"]);
+});
+
+test("a nonce is 32 characters of base64url, made afresh", () => {
+  assert.match(nonce(), /^[A-Za-z0-9_-]{32}$/);
+  assert.notEqual(nonce(), nonce());
 });
 
 test("the preview's policy: nothing by default, style and script by nonce, no network", () => {

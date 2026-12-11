@@ -29,6 +29,12 @@ type Options struct {
 	// rechecked; 0 means 150ms. Every request rechecks first if needed, so
 	// answers always reflect the latest text.
 	Debounce time.Duration
+	// SingleThreaded is for a process whose one thread a read of the
+	// connection blocks, with every goroutine and timer, as WebAssembly under
+	// WASI does: the session reads and handles one message at a time, and
+	// rechecks the moment no further message waits to be read, in place of
+	// the debounce.
+	SingleThreaded bool
 	// Log receives a trace of errors, if set.
 	Log io.Writer
 }
@@ -113,6 +119,9 @@ func Serve(ctx context.Context, rw io.ReadWriter, o Options) error {
 // Run serves messages until `exit`, the end of the connection or the
 // context's end.
 func (s *Session) Run(ctx context.Context) error {
+	if s.opts.SingleThreaded {
+		return s.runSingleThreaded(ctx)
+	}
 	go func() {
 		for {
 			b, err := s.conn.ReadMessage()
@@ -120,12 +129,9 @@ func (s *Session) Run(ctx context.Context) error {
 				s.in <- inbound{err: err}
 				return
 			}
-			var m message
-			if err := json.Unmarshal(b, &m); err != nil {
-				s.reply(nil, nil, &rpcError{Code: codeParseError, Message: err.Error()})
-				continue
+			if m := s.parse(b); m != nil {
+				s.in <- inbound{msg: m}
 			}
-			s.in <- inbound{msg: &m}
 		}
 	}()
 	var timer *time.Timer
@@ -158,6 +164,47 @@ func (s *Session) Run(ctx context.Context) error {
 			}
 		}
 	}
+}
+
+// pending is implemented by a Conn that can tell whether a message is
+// already waiting to be read.
+type pending interface{ Pending() bool }
+
+// runSingleThreaded is Run for Options.SingleThreaded: the edits that arrive
+// while a recheck runs are rechecked together, as they wait in the connection.
+func (s *Session) runSingleThreaded(ctx context.Context) error {
+	for ctx.Err() == nil {
+		if p, ok := s.conn.(pending); s.dirty && !(ok && p.Pending()) {
+			s.flush()
+		}
+		b, err := s.conn.ReadMessage()
+		if err != nil {
+			if err == io.EOF {
+				return nil
+			}
+			return err
+		}
+		m := s.parse(b)
+		if m == nil {
+			continue
+		}
+		if m.Method == "exit" {
+			return nil
+		}
+		s.handle(m)
+	}
+	return ctx.Err()
+}
+
+// parse decodes a message; one that isn't JSON is answered with an error
+// and gives nil.
+func (s *Session) parse(b []byte) *message {
+	var m message
+	if err := json.Unmarshal(b, &m); err != nil {
+		s.reply(nil, nil, &rpcError{Code: codeParseError, Message: err.Error()})
+		return nil
+	}
+	return &m
 }
 
 func (s *Session) logf(format string, args ...any) {

@@ -10,7 +10,6 @@ import (
 	"errors"
 	"flag"
 	"fmt"
-	"io"
 	"os"
 	"path/filepath"
 	"sort"
@@ -19,24 +18,14 @@ import (
 	"github.com/aiviarium/sparrow/go/lang/check"
 	"github.com/aiviarium/sparrow/go/lang/cli"
 	"github.com/aiviarium/sparrow/go/lang/diag"
+	"github.com/aiviarium/sparrow/go/lang/gen/adapter"
 	"github.com/aiviarium/sparrow/go/lang/registry"
 	"github.com/aiviarium/sparrow/go/lang/resolve"
-	"github.com/aiviarium/sparrow/go/lang/types"
 )
 
 // Input is what an adapter reads: the checked tree and the project
 // directory files are written under.
-type Input struct {
-	Tree    *resolve.Tree
-	Checker *types.Checker
-	Dir     string
-	// Options are the command's options for its targets, by name, as
-	// "pack" for the agents target's context pack.
-	Options map[string]string
-	// Stdout and Stderr are the command's streams; nil uses the process's.
-	Stdout io.Writer
-	Stderr io.Writer
-}
+type Input = adapter.Input
 
 // Result is what a run wrote.
 type Result struct {

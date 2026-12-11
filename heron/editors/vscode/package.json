@@ -20,6 +20,9 @@
     "Linters",
     "Formatters"
   ],
+  "extensionDependencies": [
+    "ms-vscode.wasm-wasi-core"
+  ],
   "main": "./dist/extension.js",
   "browser": "./dist/web.js",
   "activationEvents": [
@@ -338,7 +341,7 @@
             "type": "string",
             "default": "",
             "scope": "machine-overridable",
-            "markdownDescription": "The `heron` binary the extension runs, for the language server and the commands. Empty runs `heron` from `PATH`."
+            "markdownDescription": "A `heron` binary to run in place of the language server the extension carries, and for the commands. Empty runs the carried server, which needs no binary, and `heron` from `PATH` for the commands."
           }
         }
       },
@@ -420,12 +423,14 @@
     "typecheck": "tsc -p . --noEmit",
     "test": "node build.mjs --tests && node --test out/unit/*.test.cjs",
     "test:e2e": "node build.mjs --tests && node out/e2e/run.js",
-    "test:web": "node build.mjs --tests && vscode-test-web --headless --browser chromium --extensionDevelopmentPath=. --extensionTestsPath=out/web/suite.js test/fixture/tree",
+    "test:web": "node build.mjs --tests && vscode-test-web --headless --browser chromium --coi --extensionId ms-vscode.wasm-wasi-core --extensionDevelopmentPath=. --extensionTestsPath=out/web/suite.js test/fixture/tree",
     "package": "node build.mjs && vsce package --no-dependencies --out heron.vsix"
   },
   "dependencies": {
     "@aiviarium/sparrow-client": "workspace:*",
-    "vscode-languageclient": "9.0.1",
+    "@vscode/wasm-wasi": "^1.0.2",
+    "@vscode/wasm-wasi-lsp": "^0.1.0-pre.9",
+    "vscode-languageclient": "^12.0.0",
     "ws": "^8.23.1"
   },
   "devDependencies": {

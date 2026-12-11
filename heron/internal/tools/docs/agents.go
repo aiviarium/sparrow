@@ -137,7 +137,7 @@ type Renderer struct{ e *agentExport }
 
 // NewRenderer returns a renderer of t's nodes.
 func NewRenderer(t *resolve.Tree, c *types.Checker) *Renderer {
-	return &Renderer{e: &agentExport{s: New(t, c, Options{noTheme: true}), terms: map[*resolve.Node][]*resolve.Node{}}}
+	return &Renderer{e: &agentExport{s: New(t, c, Options{NoTheme: true}), terms: map[*resolve.Node][]*resolve.Node{}}}
 }
 
 // Terms are the terms the text of the nodes links, each once, ordered by

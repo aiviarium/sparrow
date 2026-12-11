@@ -17,7 +17,7 @@ import (
 
 	"github.com/aiviarium/sparrow/go/lang/check"
 	"github.com/aiviarium/sparrow/go/lang/diag"
-	"github.com/aiviarium/sparrow/go/lang/gen"
+	"github.com/aiviarium/sparrow/go/lang/gen/adapter"
 	"github.com/aiviarium/sparrow/go/lang/registry"
 	"github.com/aiviarium/sparrow/go/lang/resolve"
 	"github.com/aiviarium/sparrow/go/lang/types"
@@ -134,30 +134,15 @@ func (s *Site) files(withAssets bool) ([]File, error) {
 // DataJS returns the search index and hover cards as the script pages load.
 func (s *Site) DataJS() []byte { return s.dataJS() }
 
-// Register installs the docs renderers and the `docs` generation target.
+// Register installs the docs: what RegisterRender does, the `docs` and
+// `agents` generation targets and `heron dev`.
 func Register(r *registry.Registry) {
-	registerRenderers(r)
+	RegisterRender(r)
 	registerAgents(r)
 	registerDev(r)
 	registerChanges(r)
-	r.MustAddLint(registry.Lint{
-		Name:    siteAreaLint,
-		Summary: "a top-level section left in the catch-all Docs area when the site declares areas",
-		Run: func(in any) {
-			li := in.(*lint.Input)
-			siteNode := siteNodeWithAreas(li.Tree, li.Checker)
-			if siteNode == nil {
-				return
-			}
-			ls := NewLenses(li.Tree, li.Checker, Options{Registry: r, noTheme: true})
-			at := siteBlockPos(siteNode)
-			for _, w := range ls.Warnings() {
-				li.Report(siteNode, at, w.Severity, w.Message)
-			}
-		},
-	})
 	if err := r.SetGenerator(registry.Generator{Path: "site.config", Target: "docs", Generate: func(ctx context.Context, in any) ([]registry.GeneratedFile, error) {
-		gi := in.(*gen.Input)
+		gi := in.(*adapter.Input)
 		files, _, err := buildSite(ctx, r, gi.Tree, gi.Checker, gi.Dir, filepath.Join(gi.Dir, OutDir), "", 0)
 		if err != nil {
 			return nil, err
@@ -175,6 +160,30 @@ func Register(r *registry.Registry) {
 	}}); err != nil {
 		panic(err)
 	}
+}
+
+// RegisterRender installs what rendering pages and checking a tree need: the
+// renderers and the site's lint. A program that only renders and checks, as
+// the language server does, registers this alone, and so links neither the
+// generators nor the bundler and server they bring.
+func RegisterRender(r *registry.Registry) {
+	registerRenderers(r)
+	r.MustAddLint(registry.Lint{
+		Name:    siteAreaLint,
+		Summary: "a top-level section left in the catch-all Docs area when the site declares areas",
+		Run: func(in any) {
+			li := in.(*lint.Input)
+			siteNode := siteNodeWithAreas(li.Tree, li.Checker)
+			if siteNode == nil {
+				return
+			}
+			ls := NewLenses(li.Tree, li.Checker, Options{Registry: r, NoTheme: true})
+			at := siteBlockPos(siteNode)
+			for _, w := range ls.Warnings() {
+				li.Report(siteNode, at, w.Severity, w.Message)
+			}
+		},
+	})
 }
 
 func siteNodeWithAreas(t *resolve.Tree, c *types.Checker) *resolve.Node {
@@ -413,7 +422,7 @@ const PackKey = "pack"
 
 func registerAgents(r *registry.Registry) {
 	if err := r.SetGenerator(registry.Generator{Path: "docs.agents", Target: "agents", OnRequest: true, Generate: func(ctx context.Context, in any) ([]registry.GeneratedFile, error) {
-		gi := in.(*gen.Input)
+		gi := in.(*adapter.Input)
 		var packs []string
 		if id := gi.Options[PackKey]; id != "" {
 			packs = []string{id}

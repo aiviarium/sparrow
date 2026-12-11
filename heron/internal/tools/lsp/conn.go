@@ -68,6 +68,10 @@ func (c *streamConn) ReadMessage() ([]byte, error) {
 	return buf, nil
 }
 
+// Pending reports whether input is already buffered, which the next message
+// starts with.
+func (c *streamConn) Pending() bool { return c.r.Buffered() > 0 }
+
 func (c *streamConn) WriteMessage(b []byte) error {
 	c.mu.Lock()
 	defer c.mu.Unlock()

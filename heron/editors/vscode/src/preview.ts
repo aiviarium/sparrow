@@ -1,7 +1,7 @@
 // The live preview: a webview beside the code that shows heron/preview of
 // the cursor, asked again as the author types and moves.
 import * as vscode from "vscode";
-import type { LanguageClient } from "vscode-languageclient/node";
+import type { BaseLanguageClient } from "vscode-languageclient";
 import { nonce, previewPage } from "./core";
 
 /** heron/preview's answer. */
@@ -38,7 +38,7 @@ export class Preview implements vscode.Disposable {
   /** Resolved after each page the preview shows, for the tests. */
   onShown = new vscode.EventEmitter<PreviewState>();
 
-  constructor(private readonly client: () => LanguageClient | undefined) {
+  constructor(private readonly client: () => BaseLanguageClient | undefined) {
     this.subs.push(
       vscode.window.onDidChangeActiveTextEditor((e) => {
         if (e && isHeron(e.document) && this.panel) {
@@ -86,6 +86,11 @@ export class Preview implements vscode.Disposable {
     this.ask(0);
   }
 
+  /** Asks again, for the server that has just started. */
+  refresh() {
+    this.ask(0);
+  }
+
   private ask(after: number) {
     if (!this.panel) return;
     clearTimeout(this.timer);
@@ -103,7 +108,7 @@ export class Preview implements vscode.Disposable {
     let a: PreviewAnswer;
     try {
       a = await c.sendRequest<PreviewAnswer>("heron/preview", {
-        uri: doc.uri.toString(),
+        uri: c.code2ProtocolConverter.asUri(doc.uri),
         position: { line: position.line, character: position.character },
         styles: !this.styled,
       });

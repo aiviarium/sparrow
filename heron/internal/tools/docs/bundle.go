@@ -1,3 +1,5 @@
+//go:build !wasip1
+
 package docs
 
 import (
@@ -72,10 +74,6 @@ func bundleTheme(spec, dir, out string, entries []string, css bool) ([]byte, []A
 	}
 	return main, assets, nil
 }
-
-// themeNamespace is the bundler's namespace for the files of the themes
-// Heron ships, as "heron-theme:flair/flair.css".
-const themeNamespace = "heron-theme"
 
 // builtinThemePlugin reads the files of the themes Heron ships, and the
 // files they import, from builtinThemes.

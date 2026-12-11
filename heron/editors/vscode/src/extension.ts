@@ -1,20 +1,19 @@
-// The extension on the desktop: the language client over `heron lsp`, the live
-// preview, the commands that run `heron` in a task, and the client of Sparrow
-// hubs.
+// The extension on the desktop: the language client over the language server it
+// carries, or over `heron lsp` of the heron.path binary, the live preview, the
+// commands that run `heron` in a task, and the client of Sparrow hubs.
 import * as vscode from "vscode";
 import { LanguageClient, type LanguageClientOptions, type ServerOptions } from "vscode-languageclient/node";
-import { cliCommands, generateArgs, generateTargets, heronCommand, notFoundMessage, resolveCommand, serverArgs } from "./core";
+import { resolveCommand } from "./command";
+import { cliCommands, generateArgs, generateTargets, heronCommand, notFoundMessage } from "./core";
 import { activateHubs, type HubApi } from "./hub/index";
-import { Preview, type PreviewState } from "./preview";
+import { activateLanguage, begin, type LanguageApi } from "./language";
+import { carriedFailedMessage, documentSelector, fileSchemes, serverArgs } from "./lsp";
+import { carriedServer } from "./wasm";
 
-let client: LanguageClient | undefined;
-let preview: Preview | undefined;
+let stop: (() => Promise<void>) | undefined;
 
 /** What activate returns, for the tests. */
-export interface HeronApi {
-  client(): LanguageClient | undefined;
-  preview(): PreviewState | undefined;
-  onPreview: vscode.Event<PreviewState>;
+export interface HeronApi extends LanguageApi {
   hubs: HubApi;
 }
 
@@ -22,50 +21,36 @@ function folder(): vscode.WorkspaceFolder | undefined {
   return vscode.workspace.workspaceFolders?.[0];
 }
 
-function command(): string {
-  return heronCommand(vscode.workspace.getConfiguration("heron").get<string>("path"));
+/** The heron.path setting: empty runs the carried server for the language and `heron` from PATH for the commands. */
+function path(): string {
+  return (vscode.workspace.getConfiguration("heron").get<string>("path") ?? "").trim();
 }
 
-async function notFound(cmd: string) {
+async function failed(message: string) {
   const open = "Open Settings";
-  if ((await vscode.window.showErrorMessage(notFoundMessage(cmd), open)) === open) {
+  if ((await vscode.window.showErrorMessage(message, open)) === open) {
     await vscode.commands.executeCommand("workbench.action.openSettings", "heron.path");
   }
 }
 
-/** Starts the language client; when the command can't be started, says so and stays stopped. */
-async function start(out: vscode.OutputChannel): Promise<void> {
-  const cmd = command();
+/** Starts the language server: `heron lsp` of the heron.path binary when it's set, else the one the extension carries. */
+async function start(ctx: vscode.ExtensionContext, out: vscode.LogOutputChannel): Promise<LanguageClient | undefined> {
+  if (path() === "") {
+    const carried = carriedServer(ctx, out);
+    const options: LanguageClientOptions = { ...carried.options, outputChannel: out };
+    const client = new LanguageClient("heron", "Heron", carried.serverOptions, options);
+    return begin(client, out, (reason) => void failed(carriedFailedMessage(reason)));
+  }
+  const cmd = heronCommand(path());
   const cwd = folder()?.uri.fsPath;
   const file = resolveCommand(cmd, process.env, cwd);
   if (!file) {
-    void notFound(cmd);
-    return;
+    void failed(notFoundMessage(cmd));
+    return undefined;
   }
   const server: ServerOptions = { command: file, args: serverArgs, options: { cwd } };
-  const options: LanguageClientOptions = {
-    documentSelector: [
-      { scheme: "file", language: "sparrow" },
-      { scheme: "file", language: "sparrow-md" },
-      { scheme: "untitled", language: "sparrow" },
-      { scheme: "untitled", language: "sparrow-md" },
-    ],
-    outputChannel: out,
-  };
-  const c = new LanguageClient("heron", "Heron", server, options);
-  try {
-    await c.start();
-    client = c;
-  } catch (e) {
-    out.appendLine(`heron lsp: ${e instanceof Error ? e.message : String(e)}`);
-    void notFound(cmd);
-  }
-}
-
-async function stop(): Promise<void> {
-  const c = client;
-  client = undefined;
-  if (c) await c.stop().catch(() => undefined);
+  const options: LanguageClientOptions = { documentSelector: documentSelector(fileSchemes), outputChannel: out };
+  return begin(new LanguageClient("heron", "Heron", server, options), out, () => void failed(notFoundMessage(cmd)));
 }
 
 /** Runs `heron <args>` as a task in the first workspace folder's terminal. */
@@ -75,10 +60,10 @@ async function runTask(name: string, args: string[]) {
     void vscode.window.showErrorMessage("Heron: open a folder to run heron in.");
     return;
   }
-  const cmd = command();
+  const cmd = heronCommand(path());
   const file = resolveCommand(cmd, process.env, f.uri.fsPath);
   if (!file) {
-    void notFound(cmd);
+    void failed(notFoundMessage(cmd));
     return;
   }
   const task = new vscode.Task({ type: "heron", args }, f, name, "heron", new vscode.ProcessExecution(file, args, { cwd: f.uri.fsPath }), []);
@@ -87,13 +72,10 @@ async function runTask(name: string, args: string[]) {
 }
 
 export async function activate(ctx: vscode.ExtensionContext): Promise<HeronApi> {
-  const out = vscode.window.createOutputChannel("Heron");
-  preview = new Preview(() => client);
-  ctx.subscriptions.push(out, preview);
-  const restart = async () => {
-    await stop();
-    await start(out);
-  };
+  const out = vscode.window.createOutputChannel("Heron", { log: true });
+  ctx.subscriptions.push(out);
+  const language = activateLanguage(ctx, () => start(ctx, out));
+  stop = language.stop;
   for (const [id, c] of Object.entries(cliCommands)) {
     ctx.subscriptions.push(vscode.commands.registerCommand(id, () => runTask(c.title, c.args)));
   }
@@ -107,22 +89,16 @@ export async function activate(ctx: vscode.ExtensionContext): Promise<HeronApi> 
       if (picked === undefined) return;
       await runTask(picked.length ? `generate ${picked.join(" ")}` : "generate", generateArgs(picked));
     }),
-    vscode.commands.registerCommand("heron.openPreviewToSide", () => preview?.open(vscode.window.activeTextEditor)),
-    vscode.commands.registerCommand("heron.restartServer", restart),
     vscode.workspace.onDidChangeConfiguration((e) => {
-      if (e.affectsConfiguration("heron.path")) void restart();
+      if (e.affectsConfiguration("heron.path")) void language.restart();
     }),
   );
   const hubs = activateHubs(ctx);
-  await start(out);
-  return {
-    client: () => client,
-    preview: () => preview?.state,
-    onPreview: preview.onShown.event,
-    hubs,
-  };
+  // The server starts in the background: compiling the module takes seconds.
+  void language.restart();
+  return { ...language.api, hubs };
 }
 
 export async function deactivate(): Promise<void> {
-  await stop();
+  await stop?.();
 }
