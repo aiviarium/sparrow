@@ -19,6 +19,7 @@ const why = (e: unknown) => (e instanceof Problem || e instanceof Error ? e.mess
 const answer = (hub: string, signedOut: boolean) => (signedOut ? { command: "sparrow.signIn", title: "Sign In", arguments: [hub] } : { command: "sparrow.refresh", title: "Retry", arguments: [] });
 
 const message = (id: string, text: string, icon: string, command?: { command: string; title: string; arguments: unknown[] }): TreeNode => ({ kind: "message", id, text, icon, command });
+const signIn = (hub: string) => message(`message:${hub}|signin`, "Sign In", "sign-in", answer(hub, true));
 
 export class Outline {
   private readonly nodes = new Map<string, TreeNode>();
@@ -95,14 +96,15 @@ export class Outline {
 
   private failure(hub: string, e: unknown): TreeNode {
     return unauthenticated(e)
-      ? message(`message:${hub}|signin`, "Sign in to list the places", "key", answer(hub, true))
+      ? signIn(hub)
       : message(`message:${hub}|failed`, `Can't use the hub: ${why(e)}`, "warning", answer(hub, false));
   }
 
   private async hubNodes(url: string): Promise<TreeNode[]> {
     this.hold(url);
     try {
-      return [...this.under(url, await this.navs.of(url).snapshot()), this.keep({ kind: "facets", hub: url })];
+      const [snapshot, offer] = await Promise.all([this.navs.of(url).snapshot(), this.hubs.at(url).offersSignIn()]);
+      return [...(offer ? [signIn(url)] : []), ...this.under(url, snapshot), this.keep({ kind: "facets", hub: url })];
     } catch (e) {
       const usable = !unauthenticated(e) && (await this.hubs.at(url).model().then(() => true, () => false));
       return [this.failure(url, e), ...(usable ? [this.keep({ kind: "facets" as const, hub: url })] : [])];

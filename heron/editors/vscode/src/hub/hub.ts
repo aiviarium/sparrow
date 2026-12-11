@@ -200,6 +200,12 @@ export class Hub {
     }
   }
 
+  /** Optional sign-in must not prevent anonymous browsing if discovery fails. */
+  async offersSignIn(): Promise<boolean> {
+    if (await this.login.current()) return false;
+    return discover(this.f, this.url, AbortSignal.timeout(3000)).then((d) => !!pickIssuer(d), () => false);
+  }
+
   /** Signs in at the hub's issuer, with `open` showing the person its page. */
   async signIn(open: (url: string) => PromiseLike<unknown>, signal?: AbortSignal): Promise<void> {
     const issuer = pickIssuer(await discover(this.f, this.url, signal));

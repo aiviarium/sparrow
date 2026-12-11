@@ -15,8 +15,8 @@ export interface Req {
 export interface FakeHubOptions {
   /** The OpenAPI document the hub serves. */
   openapi: unknown;
-  /** Whether the hub names an issuer in its discovery, and wants a signed-in caller. */
-  oidc?: boolean;
+  /** An issuer with required or optional sign-in. */
+  oidc?: boolean | "optional";
   /** Seconds the access tokens it issues last. */
   expiresIn?: number;
   /** Answers a call: a JSON value, lines for a stream (that `drop` cuts off without an end, as a connection that breaks does), or bytes as they are, such as an asset's; none is a 404. */
@@ -100,7 +100,7 @@ export async function fakeHub(o: FakeHubOptions): Promise<FakeHub> {
           return void res.writeHead(200).end();
       }
       const signedIn = req.headers.authorization === "Bearer " + hub.access;
-      if (o.oidc && !signedIn) return json(res, 401, { status: 401, title: "Unauthorized", detail: "sign in", code: "unauthenticated" }, "application/problem+json");
+      if (o.oidc === true && !signedIn) return json(res, 401, { status: 401, title: "Unauthorized", detail: "sign in", code: "unauthenticated" }, "application/problem+json");
       if (u.pathname === "/sparrow/openapi.json") return json(res, 200, o.openapi);
       const out = o.call?.(r);
       if (out === undefined) return json(res, 404, { status: 404, title: "Not Found", detail: "no such call", code: "not_found" }, "application/problem+json");

@@ -181,3 +181,20 @@ test("the Facets node names a group by the title its facets share, with their nu
     await hub.close();
   }
 });
+
+test("a hub with optional sign-in offers it before its public places, for that hub", async () => {
+  const hub = await fakeHub({ openapi: withViews(doc), oidc: "optional" });
+  const t = treeOf([hub.url]);
+  try {
+    const [h] = await t.roots();
+    const nodes = await t.outline.children(h);
+    const first = t.item(nodes[0]);
+    assert.equal(first.label, "Sign In");
+    assert.equal(first.command?.command, "sparrow.signIn");
+    assert.deepEqual(first.command?.arguments, [hub.url]);
+    assert.equal(nodes.at(-1)?.kind, "facets");
+  } finally {
+    t.dispose();
+    await hub.close();
+  }
+});

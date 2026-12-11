@@ -12,7 +12,7 @@ views, so the two draw one view each in their own way and make the same calls.
 </rule>
 
 <rule id="hub_sign_in" refs="system.editor_extension">
-<must>sign in to a hub on `Sparrow: Sign In` as `sparrow login` does: read the hub's `/sparrow/auth` discovery, make an OIDC authorization code request with PKCE (S256) for the client the hub names, with a loopback redirect on `127.0.0.1` (RFC 8252), opened with `vscode.env.openExternal`, and keep the tokens in the extension's secret storage, never in settings, logs or files</must>
+<must>offer a `Sign In` item first under a hub that offers sign-in while the person is signed out, even when it lists places anonymously. Choosing the item signs in to that hub without asking which one. On the item or `Sparrow: Sign In`, sign in as `sparrow login` does: read the hub's `/sparrow/auth` discovery, make an OIDC authorization code request with PKCE (S256) for the client the hub names, with a loopback redirect on `127.0.0.1` (RFC 8252), opened with `vscode.env.openExternal`, and keep the tokens in the extension's secret storage, never in settings, logs or files</must>
 </rule>
 
 <rule id="hub_tokens" refs="system.editor_extension">
