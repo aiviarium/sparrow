@@ -1,0 +1,130 @@
+@import '../../../go/cmd/sparrow/shell/style.css';
+
+:root {
+  --frame: #e7e9ef;
+  --bg-side: #f7f8fa;
+  --picked: #dce5fc;
+  --accent: #315fce;
+  --accent-ink: #3159b8;
+  --theia-private-menubar-height: 46px;
+  --theia-foreground: var(--text);
+  --theia-sideBar-background: var(--bg-side);
+  --theia-sideBar-foreground: var(--text);
+  --theia-sideBarSectionHeader-background: var(--hover);
+  --theia-sideBarSectionHeader-foreground: var(--text);
+  --theia-sideBarSectionHeader-border: var(--line);
+  --theia-sideBarTitle-foreground: var(--text);
+  --theia-activityBar-background: var(--bg-side);
+  --theia-activityBar-foreground: var(--text);
+  --theia-activityBar-inactiveForeground: var(--muted);
+  --theia-editor-background: var(--bg);
+  --theia-editorGroupHeader-tabsBackground: var(--bg-side);
+  --theia-tab-activeBackground: var(--bg);
+  --theia-tab-activeForeground: var(--text);
+  --theia-tab-inactiveForeground: var(--muted);
+  --theia-tab-inactiveBackground: var(--bg-side);
+  --theia-tab-border: var(--line);
+  --theia-panel-border: var(--line);
+  --theia-focusBorder: var(--accent);
+  --theia-list-hoverBackground: var(--hover);
+  --theia-ui-font-family: var(--font);
+  --theia-ui-font-size1: 13px;
+  --theia-titleBar-activeBackground: var(--bg-side);
+  --theia-border-width: 1px;
+  --theia-toolbar-hoverBackground: var(--hover);
+  font-size: 14px;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --frame: #18191e;
+    --bg-side: #25272e;
+    --bg: #202127;
+    --surface: #282a32;
+    --hover: #30323b;
+    --line: #373942;
+    --line-strong: #515461;
+    --text: #e3e5ec;
+    --muted: #a4a8b7;
+    --picked: #354461;
+    --accent-weak: #2b3c58;
+    --accent: #4673d8;
+    --accent-ink: #9ebbff;
+    --ok-weak: #223b33;
+    --info-weak: #283750;
+  }
+}
+@media (prefers-contrast: more) {
+  :root { --line: currentColor; --line-strong: currentColor; --muted: var(--text) }
+}
+html[data-signed=out] .theia-ApplicationShell { visibility:hidden }
+.theia-ApplicationShell { position:absolute; inset:0 10px 10px 2px; background:var(--frame); font-size:13px }
+body { background:var(--frame) }
+#theia-top-panel { min-height:46px; max-height:46px; background:var(--frame) }
+#theia-statusBar { display:none }
+.hub-toolbar { width:100% }
+.hub-bar { height:46px; display:flex; align-items:center; gap:5px; padding:0 3px 0 8px; background:var(--frame); font-size:13px }
+.hub-picker { position:relative; display:flex; align-items:center; padding:0 6px; border-radius:7px }
+.hub-picker:hover { background:var(--hover) }
+.hub-picker .icon { pointer-events:none; position:absolute; margin-left:2px; width:19px; height:19px; color:var(--accent-ink) }
+.hub-picker .icon:last-child { right:10px; width:13px; color:var(--muted) }
+.hub-picker select { appearance:none; field-sizing:content; max-width:32vw; font:inherit; font-weight:600; padding:6px 24px 6px 29px; background:transparent; color:inherit; border:0; cursor:pointer }
+.hub-picker option { color:var(--text); background:var(--surface) }
+.hub-title { flex:1; text-align:center; font-size:12px; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+.hub-bar button, .hub-section button { display:flex; align-items:center; gap:8px; background:none; color:inherit; font:inherit; border:none; min-width:0; cursor:pointer; padding:6px 9px; border-radius:6px }
+.hub-bar button { color:var(--muted) }
+.hub-bar button:hover,.hub-section button:hover { background:var(--hover); color:var(--text) }
+
+/* Keep Theia in charge of the splitters and drag geometry. */
+#theia-left-content-panel > .lm-BoxPanel-child:not(.theia-app-sidebar-container),
+#theia-main-content-panel { border-radius:12px; overflow:clip; background:var(--bg-side) }
+#theia-main-content-panel { background:var(--bg) }
+#theia-bottom-split-panel { padding-left:9px }
+.theia-app-sidebar-container, .theia-app-sides { background:var(--frame) !important }
+.theia-sidepanel-title, .theia-view-container-part-header { text-transform:none !important; letter-spacing:normal; font-weight:600; font-size:13px !important }
+.theia-sidepanel-title { padding-left:1px }
+.theia-view-container-part-header { background:transparent !important; color:var(--text) !important }
+.theia-view-container-part-header:hover { background:var(--hover) !important }
+.theia-view-container-part-header .theia-ExpansionToggle { color:var(--muted) }
+.hub-section { overflow:auto; padding:4px 7px; background:var(--bg-side); flex:1 }
+.hub-section .hub-item { width:100%; min-height:28px; padding:4px 10px; text-align:left }
+.hub-section span,.hub-section small { overflow:hidden; white-space:nowrap; text-overflow:ellipsis }
+.hub-section small { flex-shrink:0; font-size:11px; max-width:48%; margin-left:auto; color:var(--muted) }
+.hub-section .icon { color:var(--muted); width:15px; height:15px }
+.hub-section .hub-item[aria-current] { background:var(--picked) }
+.hub-entry { display:flex; align-items:center; gap:2px }
+.hub-entry > :is(.hub-entry,.hub-item) { flex:1; min-width:0 }
+.hub-entry :is(.hub-more,.hub-toggle) { padding:3px; flex:none }
+.hub-entry :is(.hub-more,.hub-toggle) span { display:none }
+.hub-toggle[aria-expanded=true] svg { transform:rotate(90deg) }
+.hub-nested { padding-left:15px }
+.hub-page.lm-Widget { display:block; background:var(--bg); color:var(--text); overflow:auto; font-size:14px; container-type:inline-size }
+.hub-page > .page { width:100%; padding:1.75rem clamp(1.25rem,3cqw,3rem) 2rem; grid-template-columns:minmax(0,1fr) }
+.hub-page .page-head h1 { font-size:1.45rem }
+.hub-page .page-head h1 .icon { color:var(--muted) }
+.hub-page .card { border-radius:10px }
+.hub-icon { display:grid; place-items:center; font-size:16px }
+.lm-TabBar-tabIcon.hub-icon { background:transparent !important; mask:none !important }
+.lm-TabBar.theia-app-sides .lm-TabBar-tabIcon.hub-icon { display:grid; place-items:center }
+.theia-app-sides .hub-icon::before { width:21px; height:21px }
+.theia-app-sides .lm-TabBar-tab { border:none !important; background:transparent !important }
+.theia-app-sides .lm-TabBar-tab:hover .hub-icon { color:var(--text) }
+.theia-app-sides .lm-mod-current .hub-icon::before { background:var(--accent-ink) }
+.theia-app-sides .lm-mod-current .hub-icon { box-shadow:inset 0 0 0 5px var(--frame); border-radius:15px; background:var(--picked) !important }
+.theia-app-main .lm-TabBar-content { gap:3px; padding:2px 6px }
+.theia-app-main .lm-TabBar-tab { border:none !important; border-radius:7px; margin:2px 0; height:28px !important }
+.theia-app-main .lm-TabBar-tab.lm-mod-current { background:var(--hover) !important }
+.theia-ApplicationShell :focus:not(:focus-visible), .hub-page:focus { outline:none }
+@media (max-width:640px) {
+  .hub-bar button span, .hub-title { display:none }
+  .hub-picker { margin-right:auto }
+  .hub-picker select { max-width:55vw }
+}
+/* A checkbox controls the presence of its optional group. */
+.row .bare.unset, .row .bare.unset + .help { display:none }
+.row .head:has(input[type=checkbox]) { min-height:24px }
+.hub-page dl { grid-template-columns:fit-content(40%) minmax(0,1fr) }
+.hub-page :is(dt,dd,.meta,.idv) { min-width:0; max-width:100%; overflow-wrap:anywhere }
+.hub-page .each { display:grid; gap:1rem }
+.hub-launch { display:grid; place-items:center; padding:2px; margin:0 6px 0 auto; border:0; border-radius:4px; background:none; color:var(--muted); cursor:pointer }
+.hub-launch .icon { width:15px; height:15px }
+.hub-launch:hover,.hub-launch:focus-visible { color:var(--text); background:var(--line) }

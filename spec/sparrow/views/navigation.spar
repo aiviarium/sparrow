@@ -61,24 +61,62 @@ navigation: section {
       `channel` lists conversations and `job` lists work. Its `entries` names the
       collection by element id in the view its `open` resolves to. When that view
       belongs to another visible facet, use that facet's input type, methods and commands.
-      A client may support any subset. In a project use only a visible, uniquely
-      named, keyed collection whose read binds the page input from the project key.
+      A client may support any subset. In a project use only a visible, unambiguous,
+      keyed collection whose read binds the project key.
       Use the same page, calls, selection and commands as the view, as filtered for this caller.
-      A channel with a single selection opens the page with the chosen key in that
-      state. Listing channels or reading a badge makes no selection or state change.
+      In a tree an entry opens its own link under its title. Without that link,
+      a single selection opens the page with the chosen key in that state.
+      Listing entries or reading a badge makes no selection or state change.
       Drop results and stop subscriptions when their scope or binding goes away.
       A missing or unknown use, or a reference that no longer resolves, leaves the
       ordinary place available. Never infer a call, grant or code approval from a use.
     }}
   }
 
+  areas: rule(parts.renderer) {
+    must {{
+      Build areas from the caller's navigation, in its order. A named `group`
+      makes one area. An ungrouped place stands on its own. Use the group name
+      or place title and the first icon the places supply. Identify a group by
+      its least node key in lexical order, using its hub members when present.
+      A change of title or order alone leaves the identity intact. Keep each
+      place as a section with its `in` children and each keyed thing with its
+      `for` children. No destination tag is required. Leave generated method
+      browsing in the ordinary navigation. Preserve a service's own declared
+      places even when their use is new to the client.
+
+      With a project chosen, show its places directly. Replace a hub area of
+      the same group with its project area. Omit the project collection and
+      the hub counterpart of each project place, identified by the target
+      facet and node id or collection reference. Keep unrelated hub areas
+      distinct from the project. A missing or stale project, a hidden element
+      or an invalid binding never authorizes a broader read.
+
+      A section offers the page and collection commands available to the
+      caller even before a first entry exists. Use the page's ordinary state
+      and the same validated assignments, conditions, selection and links.
+      Show a link just once where a direct leaf opens the same facet, view
+      and typed input. Keep different inputs distinct.
+      For a collection node that has no page of its own use the collection
+      with the thing at hand. A project read must keep its key through
+      filtering and paging.
+
+      While a section is open, follow the page and its declared list. Read a
+      command's condition from the same `show` as the page when it is a
+      single idempotent read, bound to the project key in a project. Withhold
+      the command until that read succeeds and the condition holds. During
+      a refresh keep the last rows until the list answers or is withdrawn.
+      An earlier reply to a command condition cannot clear the rows. Stop the
+      old reads on a replacement, a scope change or a collapse. Discard late
+      replies and withdraw unavailable entries and commands together.
+    }}
+  }
+
   inventories: rule(parts.renderer) {
     should {{
-      Outside a project, offer each root `resource` and each unmarked root keyed
-      collection as an inventory. Include their unmarked `browse` peers in the
-      same named group. Where the hub declares no root inventories, offer a
-      derived area that opens its own main view and has a single `browse`
-      child with such a collection. Keep navigation order. Use the page the node opens without input.
+      Where the hub declares no areas, offer a derived area that opens its
+      main view and has a single keyed `browse` collection. Keep the hub's
+      navigation order. Use the page the node opens without input.
       Offer its available commands even with no rows, including on the page of
       a root `project` collection. An `entries` reference selects only the visible
       collection of that unique id. Without one, use only a single collection

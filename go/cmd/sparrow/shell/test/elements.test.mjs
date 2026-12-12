@@ -174,6 +174,8 @@ test('a compact choice keeps the requested parts, nonzero counts and zero measur
   assert.deepEqual([a.title, a.id, a.person, a.time], ['Test', 't', undefined, undefined])
   assert.deepEqual(a.badges.map((x) => x.text), ['Weight 0 kg'])
   assert.deepEqual(b.badges.map((x) => x.text), ['Unread 2', 'Weight 0 kg'])
+  const [direct] = get({ density: 'compact', select: undefined })
+  assert.deepEqual(direct.badges.map((x) => x.text), ['Weight 0 kg'])
   const [ordinary] = get({})
   assert.deepEqual([ordinary.person, ordinary.time, ordinary.badges[0].text], ['Kim', one.made, 'Unread 0'])
   const [head] = plan(m, f, [{ record: { groups: [], item: { title: [1] } } }], { item: { schema: ref('Task'), value: one } })

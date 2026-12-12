@@ -381,7 +381,7 @@ function show(b: Extract<Block, { t: "show" }>): HTMLElement {
       h("thead", "", h("tr", "", ...b.head.map((c) => attrs(h("th", "", c), { scope: "col" })), b.items.some((i) => i.each.length) && h("th", "", ""))),
       h("tbody", "", ...b.items.map((i) => h("tr", "", ...(i.cells ?? []).map((c) => h("td", "", tree(c))), i.each.length ? h("td", "acts-cell", ...i.each.map(kid)) : undefined)))));
   } else if (b.items.length) {
-    items = h("div", `items${b.items.some((i) => i.each.length) ? " flow" : ""}`, ...b.items.map((i) => (i.each.length ? h("div", "item each", ...i.each.map(kid)) : h("div", "item", i.tree && tree(i.tree)))));
+    items = h("div", `items${b.items.some((i) => i.each.length) ? " flow" : ""}`, ...b.items.map((i) => (i.each.length ? h("div", "item each", i.tree?.k === "fields" && i.tree.f.length ? tree(i.tree) : undefined, ...i.each.map(kid)) : h("div", "item", i.tree && tree(i.tree)))));
   }
   return h("div", "show", b.status.state === "live" && live(), s, items ?? (done ? empty(b.list ? "No items." : "Nothing to show.", "circle-slash") : undefined));
 }

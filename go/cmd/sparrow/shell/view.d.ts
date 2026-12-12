@@ -215,7 +215,7 @@ export interface Lookup { targets: LookupTarget[] }
 /** A reference to another facet's view of a thing, with the prefix its keys start with where there are several. */
 export interface Ref { facet: string; view: string; prefix?: string }
 /** A value as it is: of a call, or of the item at hand (`value`, with no `me`). */
-export interface ShowNode { t: 'show'; me?: Method; input?: any; value?: any; schema: Schema; display?: DisplayJson; f: Facet; at: At }
+export interface ShowNode { t: 'show'; me?: Method; input?: any; scopePath?: Path; value?: any; schema: Schema; display?: DisplayJson; f: Facet; at: At }
 export interface DividerNode { t: 'divider'; label?: string }
 export interface IconNode { t: 'icon'; name: string; tone?: Tone; label?: string }
 export interface StackNode { t: 'stack'; axis: 'vertical' | 'horizontal'; wrap: boolean; align?: string; justify?: string; density: Density; body: Node[] }

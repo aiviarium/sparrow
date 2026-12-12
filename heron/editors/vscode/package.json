@@ -308,7 +308,7 @@
       "view/title": [
         {
           "command": "sparrow.showJobOutput",
-          "when": "view == sparrow.jobs && sparrow.hasJobOutput",
+          "when": "view == sparrow.places && sparrow.hasJobOutput",
           "group": "navigation@0"
         },
         {
@@ -333,7 +333,7 @@
         },
         {
           "command": "sparrow.switchProject",
-          "when": "view == sparrow.projects || view == sparrow.resources || view == sparrow.messages || view == sparrow.jobs",
+          "when": "view == sparrow.projects || view == sparrow.places || view =~ /^sparrow\\.nav\\./",
           "group": "navigation@1"
         },
         {
@@ -348,7 +348,7 @@
         },
         {
           "command": "sparrow.refresh",
-          "when": "view == sparrow.projects || view == sparrow.resources || view == sparrow.messages || view == sparrow.jobs",
+          "when": "view == sparrow.projects || view == sparrow.places || view =~ /^sparrow\\.nav\\./",
           "group": "navigation@2"
         }
       ],
@@ -651,26 +651,14 @@
           "icon": "images/projects.svg"
         },
         {
-          "id": "sparrow-resources",
-          "title": "Resources",
+          "id": "sparrow-places",
+          "title": "Places",
           "icon": "images/resources.svg"
-        },
-        {
-          "id": "sparrow-messages",
-          "title": "Messages",
-          "icon": "images/messages.svg"
         },
         {
           "id": "sparrow-hubs",
           "title": "Hubs",
           "icon": "images/hubs.svg"
-        }
-      ],
-      "panel": [
-        {
-          "id": "sparrow-work",
-          "title": "Jobs",
-          "icon": "images/jobs.svg"
         }
       ]
     },
@@ -682,25 +670,11 @@
           "when": "!isWeb"
         }
       ],
-      "sparrow-resources": [
+      "sparrow-places": [
         {
-          "id": "sparrow.resources",
-          "name": "Resources",
-          "when": "!isWeb && sparrow.resource"
-        }
-      ],
-      "sparrow-messages": [
-        {
-          "id": "sparrow.messages",
-          "name": "Messages",
-          "when": "!isWeb && sparrow.channel"
-        }
-      ],
-      "sparrow-work": [
-        {
-          "id": "sparrow.jobs",
-          "name": "Jobs",
-          "when": "!isWeb && sparrow.job"
+          "id": "sparrow.places",
+          "name": "Places",
+          "when": "!isWeb && sparrow.hasPlaces"
         }
       ],
       "sparrow-hubs": [

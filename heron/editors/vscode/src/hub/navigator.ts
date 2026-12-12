@@ -55,7 +55,7 @@ export const idOf = (hub: string, steps: Step[]): string => `${hub}|${locationOf
 export const isThing = (h: Here): boolean => h.steps.at(-1)?.key !== undefined;
 
 /** The thing at hand of the nodes under a place. */
-const under = (m: Model, h: Here): Typed | undefined => heldUnder(m, { facet: h.node.facet, node: h.node, thing: isThing(h), key: h.steps.at(-1)?.key, siblings: [], held: h.held });
+export const under = (m: Model, h: Here): Typed | undefined => heldUnder(m, { facet: h.node.facet, node: h.node, thing: isThing(h), key: h.steps.at(-1)?.key, siblings: [], held: h.held });
 
 /** The place of a node under another (or at the root). */
 export const nodeHere = (m: Model, parent: Here | undefined, n: NavNode): Here => ({ steps: [...(parent?.steps ?? []), stepOf(n)], node: n, held: parent && under(m, parent) });
@@ -401,6 +401,7 @@ export class Navigator {
       hub: this.url,
       places: h.steps,
       title: h.thing?.title ?? titleOf(s.m, h.node),
+      ...(h.thing ? { itemTitle: h.thing.title } : {}),
       ...(h.node.opens ? { opens: h.node.opens } : {}),
     };
     if (o.link) {

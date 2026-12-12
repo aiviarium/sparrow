@@ -179,6 +179,15 @@ test('a display shows a part, the items, and what to draw with each', () => {
   assert.equal(present(m, d, latest.schema, { rows: [] }, latest.display).blocks[0].each[0].t, 'note')
 })
 
+test('a single record draws its authored elements and only explicit fields alongside', () => {
+  const [m, d] = desk()
+  const [n] = plan(m, d, [{ show: { call: { method: 0 } } }])
+  const draw = (fields) => present(m, d, n.schema, { rows: [] }, { fields, each: [{ text: { text: 'Details' } }] }).blocks[0]
+  assert.deepEqual(draw().tree, { k: 'fields', f: [] })
+  assert.equal(draw().each.length, 1)
+  assert.equal(draw([[0]]).tree.f.length, 1)
+})
+
 test('a list of structs is a table of every field under its title, an absent one an empty cell', () => {
   const [m, d] = desk()
   const rows = [{ id: 'a' }, { id: 'b', note: 'x' }]

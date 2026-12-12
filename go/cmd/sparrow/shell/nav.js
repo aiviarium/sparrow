@@ -6,7 +6,7 @@
 // A node is {id, facet, kind, ...} as the hub serves it. A place is a node, or a
 // thing of a collection node: {facet, node, key?}, where `key` is the thing's key.
 
-import { carryState, writeState, effectOf, kind, planView, plan, rolesOf, shape, thingType, typeAt, valueAt, words } from './view.js'
+import { carryState, choose, writeState, effectOf, kind, planView, plan, present, rolesOf, shape, thingType, typeAt, valueAt, words } from './view.js'
 
 /** The key of a node among all of a navigation's (merging): its facet's name, `:` and its id. */
 export const nodeKey = (facet, id) => `${facet}:${id}`
@@ -358,12 +358,65 @@ export function projects(m, nav) {
   return found
 }
 
-function pageOf(m, f, view, input, old, sets) {
-  const page = planView(m, f, view, input)
+// A bare main page is the fallback a facet gets for its methods. An authored
+// place has a purpose, position, target, binding or other navigation of its own.
+function placed(n) {
+  return n.destination || n.entries || n.collection || n.files?.length || n.order !== undefined ||
+    n.badge || n.opens || n.keywords?.length || (n.purpose && (n.group || n.purpose !== 'configure')) ||
+    !n.open || n.open.view || n.open.facet || n.open.input || n.open.url
+}
+
+/** Project areas replace their hub peers. The original nodes carry the rest
+ * of the tree and all bindings (sparrow.views.navigation.areas). */
+export function areas(m, nav, project, held) {
+  if (project && (nav.byKey.get(project.key) !== project || !kindOfNode(m, project))) return []
+  const visible = nav.roots.filter((n) => !n.in && m.facets[n.facet])
+  let roots = visible.filter(placed)
+  if (!project && !roots.length) {
+    // A service with derived navigation can still supply an ordinary keyed list.
+    roots = visible.filter((n) => {
+      if (n.kind !== 'area' || n.purpose) return false
+      const browse = children(m, nav, n).filter((c) => c.purpose === 'browse')
+      return browse.length === 1 && readable(collectionOf(m, browse[0]))
+    })
+  }
+  const local = project ? children(m, nav, project, true).filter((n) => m.facets[n.facet]) : []
+  const groups = new Set(local.map((n) => n.group).filter(Boolean))
+  const peers = (n, item) => {
+    const f = m.facets[n.facet]
+    const link = n.open?.facet && linked(m, f, { facet: n.open.facet }, item)
+    const target = link?.facet ?? n.facet
+    return [nodeKey(target, n.id), ...(n.entries ? [nodeKey(target, n.entries)] : [])]
+  }
+  const replaced = new Set(local.flatMap((n) => peers(n, held)))
+  const hub = project ? roots.filter((n) => n.destination !== 'project' && !groups.has(n.group) && !peers(n).some((k) => replaced.has(k))) : roots
+  const memberKeys = (nodes) => {
+    const ids = new Map()
+    for (const n of nodes) if (n.group && (!ids.has(n.group) || n.key < ids.get(n.group))) ids.set(n.group, n.key)
+    return ids
+  }
+  const ids = new Map([...memberKeys(local), ...memberKeys(roots)])
+  const byGroup = new Map()
+  const out = []
+  for (const n of [...local, ...hub].sort(byOrder)) {
+    let area = n.group && byGroup.get(n.group)
+    if (!area) {
+      area = { id: ids.get(n.group) ?? n.key, title: n.group || titleOf(m, n), nodes: [], scoped: !!n.for }
+      out.push(area)
+      if (n.group) byGroup.set(n.group, area)
+    }
+    area.icon ??= n.icon ?? m.facets[n.facet]?.icon
+    area.nodes.push(n)
+  }
+  return out
+}
+
+function pageOf(m, f, view, input, old, sets, item) {
+  const page = planView(m, f, view, input, undefined, item)
   if (!old && !sets.length) return page
   let state = carryState(m, old, page.state)
   for (const x of sets) if (state[x.name]) state = writeState(state, x.name, x.value)
-  return planView(m, f, view, input, state)
+  return planView(m, f, view, input, state, item)
 }
 
 // planView only keeps ids unique across the view, even for elements hidden by a condition.
@@ -384,65 +437,109 @@ function overrides(c, path) {
   return [c.page?.token, c.query, ...c.filters.map((e) => e.path)].some(overlaps)
 }
 
-// A root that opens a page directly, without a thing, an input or a URL.
-function inventoryFacet(m, n) {
-  const f = m.facets[n.facet]
-  if (!f || n.in || n.for || !['page', 'area', 'collection'].includes(n.kind)) return
-  if (n.destination && !['resource', 'project'].includes(n.destination)) return
-  if (!n.open) return n.kind === 'collection' && n.collection ? f : undefined
-  const link = linked(m, f, n.open)
-  if (link?.t === 'link' && !link.url && !link.input) return m.facets[link.facet ?? n.facet]
+// A read is scoped by the assignment from the page input (or the thing
+// itself for a built collection). An unrelated list must never take its place.
+function inScope(m, c, path, held) {
+  if (!path || (c.t === 'collection' && overrides(c, path))) return false
+  const value = JSON.stringify(valueAt(m, c.me.input, c.input, path))
+  return value === JSON.stringify(held.value) || value === JSON.stringify([held.value])
 }
 
-/** Root inventories and their browse peers, in navigation order (sparrow.views.navigation.inventories). */
-export function inventories(m, nav) {
-  const roots = nav.roots.filter((n) => n.destination !== 'project' && inventoryFacet(m, n))
-  const keyed = (n) => n.kind === 'collection' && readable(collectionOf(m, n))
-  const direct = new Set(roots.filter((n) => n.destination === 'resource' || keyed(n)))
-  const groups = new Set([...direct].map((n) => n.group).filter(Boolean))
-  return roots.filter((n) => {
-    if (direct.has(n)) return true
-    if (direct.size) return n.purpose === 'browse' && groups.has(n.group)
-    // Only fall back to derived areas when there are no root inventories.
-    if (n.kind !== 'area' || n.purpose || n.open.view || n.open.facet) return false
-    const browse = children(m, nav, n).filter((c) => c.purpose === 'browse')
-    return browse.length === 1 && !browse[0].destination && keyed(browse[0])
-  })
-}
-
-/** The commands of a root page stand even if its collection is absent or ambiguous. */
-export function inventory(m, n, view, old, sets = []) {
-  const f = inventoryFacet(m, n)
-  if (!f || view.input !== undefined) return
-  const page = pageOf(m, f, view, undefined, old, sets)
+function sectionCollection(m, n, held, page) {
   const lists = page.body.filter((x) => x.t === 'collection')
   const c = n.entries !== undefined ? namedCollection(page.body, n.entries) : lists.length === 1 && lists[0]
-  if (!readable(c)) return { page }
+  if (!readable(c)) return
   if (n.kind === 'collection') {
-    const root = collectionOf(m, n)
-    if (root?.me !== c.me || JSON.stringify([root.input, root.path, root.key]) !== JSON.stringify([c.input, c.path, c.key])) return { page }
-    if (n.collection.call.set?.some(({ to }) => overrides(c, to))) return { page }
+    const root = collectionOf(m, n, held)
+    if (root?.me !== c.me || JSON.stringify([root.input, root.path, root.key]) !== JSON.stringify([c.input, c.path, c.key])) return
+    if (n.collection.call.set?.some(({ to }) => overrides(c, to))) return
   }
-  return { page, collection: c }
+  if (held) {
+    const path = n.open ? c.scopePath : n.collection.call.set?.find((a) => a.from.item?.length === 0)?.to
+    if (!inScope(m, c, path, held)) return
+  }
+  return c
 }
 
-/** Resolve only the declared collection of the page, under its ordinary conditions and input.
- * A focused reader never falls back to another list, even if its item type matches. */
-export function destination(m, n, held, view, old, sets = []) {
-  if (!['resource', 'channel', 'job'].includes(n.destination) || !n.entries || !n.for || n.kind !== 'page' || !n.open || !held || held.value == null) return
-  const set = n.open.input?.set
-  if (!Array.isArray(set) || set.length !== 1 || set[0]?.to?.length !== 0 || set[0].from?.item?.length !== 0) return
+const available = (a) => a.t === 'link' || ((a.t === 'action' || a.t === 'form') && a.enabled)
+
+// Only ask for commands beside the list, never a record in another pane.
+function commandReads(m, body, held, collection) {
+  const reads = []
+  function visit(nodes) {
+    let contains = false
+    for (const x of nodes) {
+      if (x === collection) contains = true
+      if (x.t === 'show' && x.me?.effect === 'read' && x.me.idempotent && !x.me.outStream && !x.me.download &&
+          x.display?.each?.some((e) => e.form || e.action) && (!held || inScope(m, x, x.scopePath, held))) reads.push(x)
+      const inside = x.body ?? x.panes ?? x.tabs
+      if (!Array.isArray(inside)) continue
+      const start = reads.length
+      if (visit(inside)) contains = true
+      else if (x.t === 'pane' || x.t === 'section') reads.length = start
+    }
+    return contains
+  }
+  visit(body)
+  return reads
+}
+
+/** The commands a condition on an ordinary show result makes available. */
+export function sectionActions(m, show, result) {
+  const display = present(m, show.f, show.schema, result, show.display, show.at)
+  return display.list ? [] : display.blocks.flatMap((b) => b.each.filter(available))
+}
+
+/** Resolve a section without depending on its destination tag or position in the tree. */
+export function section(m, n, held, view, old, sets = []) {
   const owner = m.facets[n.facet]
-  const link = owner && linked(m, owner, n.open, held)
-  if (link?.t !== 'link' || link.url || link.input?.value == null) return
-  const f = m.facets[link.facet ?? n.facet]
-  if (!f || !f.types[view.input] || kind(shape(m, f.types[view.input].ref)) !== kind(shape(m, held.schema))) return
-  const page = pageOf(m, f, view, link.input, old, sets)
-  const c = namedCollection(page.body, n.entries)
-  if (!readable(c) || !c.scopePath) return
-  const path = c.scopePath
-  if (overrides(c, path)) return
-  const value = JSON.stringify(valueAt(m, c.me.input, c.input, path))
-  if (value !== JSON.stringify(held.value) && value !== JSON.stringify([held.value])) return
-  return { page, collection: c }
+  if (!owner || (n.for && !held) || (held && held.value == null)) return
+  const built = !n.open && n.kind === 'collection' && n.collection
+  const link = n.open && linked(m, owner, n.open, held)
+  if (!built && (link?.t !== 'link' || link.url)) return
+  const f = m.facets[link?.facet ?? n.facet]
+  if (!f) return
+  if (held && !built) {
+    const set = n.open.input?.set
+    if (!Array.isArray(set) || set.length !== 1 || set[0]?.to?.length !== 0 || set[0].from?.item?.length !== 0) return
+    if (link.input?.value == null || !f.types[view.input] || kind(shape(m, f.types[view.input].ref)) !== kind(shape(m, held.schema))) return
+  } else if (view.input !== undefined || link?.input) return
+  const page = pageOf(m, f, view, link?.input, old, sets, built ? held : undefined)
+  const collection = sectionCollection(m, n, held, page)
+  const actions = [...page.actions, ...(collection?.commands ?? []), ...(collection?.add ? [collection.add] : [])]
+    .filter(available)
+  const reads = collection ? commandReads(m, page.body, held, collection) : []
+  return { page, collection, actions, reads }
+}
+
+/** Open the current entry by its declared link, otherwise by single selection on its page. */
+export function sectionEntry(collection, entries, entry) {
+  if (entry.id == null || !entries.includes(entry)) return
+  const { title, open } = entry
+  if (open?.t === 'link') return { title, link: open }
+  const { select } = collection
+  if (select && !select.many) return { title, state: { [select.state]: choose(collection, entries, [entry]) } }
+  return { title }
+}
+
+/** A direct leaf already gives the person the action of opening its exact target. */
+export function sectionCommands(m, nav, node, held, actions) {
+  const nested = children(m, nav, node)
+  if (!nested.length || !actions.some((a) => a.t === 'link' && !a.url)) return actions
+  const key = (facet, link) => JSON.stringify([link.facet ?? facet, link.view, link.input?.type, link.input?.value])
+  const taken = new Set()
+  for (const n of nested) {
+    if (!n.open || n.collection || n.entries || children(m, nav, n).length) continue
+    const { facet, link } = opens(m, nav, n, { held })
+    if (link && !link.url) taken.add(key(facet, link))
+  }
+  const { facet } = opens(m, nav, node, { held })
+  return actions.filter((a) => a.t !== 'link' || a.url || !taken.has(key(facet, a)))
+}
+
+/** A focused reader requires an explicit scoped binding. The reader chooses which uses it supports. */
+export function destination(m, n, held, view, old, sets = []) {
+  if (!n.destination || !n.entries || !n.for || n.kind !== 'page') return
+  const d = section(m, n, held, view, old, sets)
+  if (d?.collection) return d
 }

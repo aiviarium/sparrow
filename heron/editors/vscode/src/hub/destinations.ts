@@ -1,14 +1,14 @@
 // The same places as the Hubs tree, arranged around the chosen project.
 // Only visible destinations subscribe to their page and read its collection.
 import * as vscode from "vscode";
-import { titleOf } from "../../../../../go/cmd/sparrow/shell/nav.js";
-import { applyWrites, choose, type Node } from "../../../../../go/cmd/sparrow/shell/view.js";
+import { children, sectionCommands, sectionEntry, titleOf } from "../../../../../go/cmd/sparrow/shell/nav.js";
+import { applyWrites, nest, type Node } from "../../../../../go/cmd/sparrow/shell/view.js";
 import { runCommand, targetOf, type Host } from "./commands";
 import { mainView } from "./feed";
 import { codicon, commandIcon } from "./icons";
 import type { EntryAction, ModuleCommands } from "./modulecommands";
-import { idOf, type Here, type Navigators, type Snapshot } from "./navigator";
-import { catalog, Destination, placesOf, roots, type Project, type Scope } from "./projects";
+import { idOf, nodeHere, thingHere, type Here, type Navigators, type Snapshot } from "./navigator";
+import { catalog, Destination, destinations, projectRoots, type DestinationSection, type Project, type Scope } from "./projects";
 import type { Navigation } from "./navigate";
 
 const execute = vscode.commands.executeCommand;
@@ -46,14 +46,20 @@ class Rows implements vscode.TreeDataProvider<Row> {
     this.roots = rows;
     this.event.fire(undefined);
   }
-  items() { return this.roots.flatMap((r) => [r, ...r.children ?? []]); }
+  items() {
+    const visit = (r: Row): Row[] => [r, ...r.children?.flatMap(visit) ?? []];
+    return this.roots.flatMap(visit);
+  }
   dispose() {
     this.event.dispose();
     this.view.dispose();
   }
 }
 
-function group(d: Destination, host: Host, changed: (hub: string, facet: string) => void, modules: ModuleCommands): Row {
+type Nested = ReturnType<typeof nest>;
+type EntryChildren = (item: Row, here: Here, below: Nested, visit: (rows: Nested) => Row[]) => void;
+
+function group(d: Destination, host: Host, changed: (hub: string, facet: string) => void, modules: ModuleCommands, entries?: EntryChildren): Row {
   const { scope: p, here } = d;
   const { nav, snapshot, hub } = p;
   const title = titleOf(snapshot.m, here.node);
@@ -77,10 +83,9 @@ function group(d: Destination, host: Host, changed: (hub: string, facet: string)
     await runCommand({ hub, facet, calls, host, main: (f) => mainView(nav.hub, f), changed: () => changed(hub, facet), current, write }, n);
   };
   const rows: Row[] = [];
-  if (feed?.status.state !== "error") for (const n of binding.actions) {
+  if (feed?.status.state !== "error") for (const n of sectionCommands(snapshot.m, snapshot.nav, here.node, here.held, binding.actions)) {
     if (n.t !== "link" && !((n.t === "form" || n.t === "action") && n.enabled)) continue;
-    const create = n.t !== "link" && n.me?.effect === "create";
-    if (!here.node.for && !create && (n.emphasis !== "primary" || here.node.destination === "project")) continue;
+    if (!entries && (n.t === "link" || n.me?.effect !== "create")) continue;
     const action = new Row(n.label, commandIcon(n.icon, n.t === "link" ? undefined : n.me?.effect), () => command(n));
     action.id = row.id + "|action|" + (n.id ?? rows.length);
     rows.push(action);
@@ -90,14 +95,21 @@ function group(d: Destination, host: Host, changed: (hub: string, facet: string)
     retry.tooltip = feed.status.error?.detail ?? feed.status.error?.title;
     rows.push(retry);
   } else if (feed) {
-    for (const e of feed.entries) {
-      if (e.id == null) continue;
+    const items = (tree: Nested): Row[] => tree.flatMap(({ entry: e, children }) => {
+      if (e.id == null) return [];
       const item = new Row(e.title, codicon(here.node.icon), () => {
-        if (!current() || !feed.entries.includes(e)) return;
-        const { select } = feed.node;
-        if (select && !select.many) return page({ [select.state]: choose(feed.node, feed.entries, [e]) });
-        if (e.open?.t === "link") return command(e.open);
-        return page();
+        if (!current()) return;
+        const to = sectionEntry(feed.node, feed.entries, e);
+        if (!to) return;
+        if (to.link?.url) return host.external(to.link.url);
+        if (here.node.kind === "collection" && !to.state && (!to.link || here.node.collection?.open)) {
+          return nav.open(thingHere(here, e));
+        }
+        if (to.link) return host.open({
+          ...targetOf({ hub, facet }, to.link), title: to.title, itemTitle: to.title, places: here.steps,
+          opens: to.link.present === "sheet" ? "split" : here.node.opens ?? "keep",
+        });
+        return page(to.state);
       }, [e.status?.text, ...e.badges?.map((b) => b.text) ?? [], !e.status && e.subtitle].filter(Boolean).join(" · "));
       item.id = row.id + "|" + e.key;
       item.tooltip = [e.subtitle, e.summary].filter(Boolean).join("\n") || undefined;
@@ -114,8 +126,10 @@ function group(d: Destination, host: Host, changed: (hub: string, facet: string)
           if (pick && current() && feed.entries.includes(e)) await (pick.value as EntryAction).run();
         };
       }
-      rows.push(item);
-    }
+      entries?.(item, thingHere(here, e), children, items);
+      return [item];
+    });
+    rows.push(...items(feed.node.parent ? nest(feed.entries) : feed.entries.map((entry) => ({ entry, children: [] }))));
     if (feed.next !== undefined) rows.push(new Row("Load more…", "ellipsis", () => current() && feed.more()));
   }
   row.children = rows;
@@ -126,6 +140,7 @@ function group(d: Destination, host: Host, changed: (hub: string, facet: string)
 /** Retain subscriptions as long as their navigation and location are unchanged. */
 class Sources {
   private all = new Map<string, Destination>();
+  get(key: string) { return this.all.get(key); }
   bind(places: { scope: Scope; here: Here }[], draw: () => void) {
     const next = new Map<string, Destination>();
     const start: Destination[] = [];
@@ -150,44 +165,142 @@ class Sources {
   }
 }
 
-type DrawGroup = (d: Destination) => Row;
+type DrawGroup = (d: Destination, entries?: EntryChildren) => Row;
 
+function pageRow(s: DestinationSection, here: Here, live: () => boolean) {
+  const { hub, nav, snapshot } = s.scope;
+  const row = new Row(titleOf(snapshot.m, here.node), codicon(here.node.icon), () =>
+    live() && nav.current === snapshot && nav.open(here, undefined, here.node.opens ?? "keep"));
+  row.id = idOf(hub, here.steps);
+  return row;
+}
+
+/** A contributed view shows one declared section. The built-in Places view
+ * groups every section without a contribution, including new declarations. */
 class Section extends Rows {
   private readonly sources = new Sources();
-  private places: { scope: Scope; here: Here }[] = [];
-  constructor(id: string, readonly role: string, readonly render: DrawGroup) {
+  private readonly expanded = new Map<string, boolean>();
+  private places: DestinationSection[] = [];
+  private project?: string;
+  private active?: boolean;
+  constructor(id: string, readonly render: DrawGroup) {
     super(id);
-    this.view.onDidChangeVisibility(() => this.sync());
+    this.view.onDidChangeVisibility(this.draw);
+    const toggle = (r: Row, open: boolean) => {
+      if (!r.id || !this.items().includes(r)) return;
+      this.expanded.set(r.id, open);
+      this.draw();
+    };
+    this.view.onDidExpandElement((e) => toggle(e.element, true));
+    this.view.onDidCollapseElement((e) => toggle(e.element, false));
   }
+
+  async open() {
+    const choices = this.places.filter((s) => !s.pages);
+    const section = choices.length <= 1 ? choices[0] : (await vscode.window.showQuickPick(
+      choices.map((s) => ({ label: s.scope.hub, section: s })), { title: "Open " + choices[0].title },
+    ))?.section;
+    if (section) return pageRow(section, section.places[0], () => this.places.includes(section)).open?.();
+  }
+
+  bind(places: DestinationSection[], project?: Project) {
+    if (this.project !== project?.projectId) {
+      this.project = project?.projectId;
+      this.sources.dispose();
+      this.expanded.clear();
+      this.roots = [];
+    }
+    this.places = places;
+    if (this.active !== !!places.length) {
+      this.active = !!places.length;
+      void execute("setContext", this.id === "places" ? "sparrow.hasPlaces" : "sparrow." + this.id, this.active);
+    }
+    if (this.id !== "places" && places.length) this.view.title = places[0].title;
+    this.draw();
+  }
+
+  private branch(row: Row, initial: boolean, read: () => Row[]) {
+    const open = this.expanded.get(row.id!) ?? initial;
+    row.collapsibleState = open ? vscode.TreeItemCollapsibleState.Expanded : vscode.TreeItemCollapsibleState.Collapsed;
+    if (open) row.children = read();
+    return row;
+  }
+
   readonly draw = () => {
-    const hubs = new Set(this.places.map(({ scope }) => scope.hub));
-    const rows = this.sources.visible().map((d) => {
-      const row = this.render(d);
-      if (hubs.size > 1) row.description = d.scope.hub.replace(/^https?:\/\//, "");
-      if (d.pending) {
-        row.collapsibleState = vscode.TreeItemCollapsibleState.Expanded;
-        return this.roots.find((r) => r.id === row.id) ?? row;
+    const places = this.view.visible ? this.places : [];
+    const wanted: { scope: Scope; here: Here }[] = [];
+    const previous = new Map(this.items().map((r) => [r.id, r]));
+    const many = new Set(places.map((s) => s.scope.hub)).size > 1;
+    const forest = (s: DestinationSection): Row[] => {
+      const { scope } = s;
+      const { m, nav } = scope.snapshot;
+      const live = () => this.places.includes(s) && this.view.visible;
+      const walk = (here: Here, root = false): Row[] => {
+        const { node } = here;
+        const row = pageRow(s, here, live);
+        const nested = children(m, nav, node);
+        const header = root && !many && this.id !== "places" && !s.pages;
+        const plain = node.kind !== "collection" && node.entries === undefined;
+        const read = (header && !nested.length) || !plain;
+        if (!read && !nested.length) return [row];
+        const entries: EntryChildren = (item, thing, below, visit) => {
+          const nodes = children(m, nav, thing.node, true);
+          if (nodes.length || below.length) this.branch(item, false, () => [
+            ...nodes.flatMap((n) => walk(nodeHere(m, thing, n))), ...visit(below),
+          ]);
+        };
+        const contents = () => {
+          const rows = nested.flatMap((n) => walk(nodeHere(m, here, n)));
+          if (read) {
+            wanted.push({ scope, here });
+            const d = this.sources.get(row.id!);
+            if (d?.scope.snapshot === scope.snapshot && d.available) {
+              row.tooltip = d.error;
+              const children = this.render(d, entries).children ?? [];
+              if (d.pending && !children.length) return header ? this.roots : previous.get(row.id)?.children ?? rows;
+              rows.push(...children);
+            }
+          }
+          if (header && plain && !rows.length) rows.push(new Row("Open", "go-to-file", row.open));
+          return rows;
+        };
+        // The native header is already the section, with a command to open
+        // its page. Only the fallback tree or a multi-hub view needs a row.
+        if (header) return contents();
+        return [this.branch(row, root, contents)];
+      };
+      return s.places.flatMap((h) => walk(h, true));
+    };
+    const byArea = new Map<string, DestinationSection[]>();
+    for (const s of places) {
+      const key = s.scope.hub + "|" + s.area;
+      if (!byArea.has(key)) byArea.set(key, []);
+      byArea.get(key)!.push(s);
+    }
+    const rows: Row[] = [];
+    for (const [key, sections] of byArea) {
+      const first = sections[0];
+      const hub = first.scope.hub.replace(/^https?:\/\//, "");
+      const single = sections.length === 1 && first.places.length === 1 && first.title === first.label;
+      if (this.id === "places" && !single && first.places[0].node.group) {
+        const area = new Row(first.label, codicon(first.icon), undefined, many ? hub : undefined);
+        area.id = "area|" + key;
+        rows.push(this.branch(area, true, () => sections.flatMap(forest)));
+      } else {
+        const children = sections.flatMap(forest);
+        if (many) for (const c of children) c.description = hub;
+        rows.push(...children);
       }
-      return row;
-    });
+    }
+    this.sources.bind(wanted, this.draw);
     this.set(rows);
   };
 
-  bind(p: Project | undefined, hubs: Scope[]) {
-    this.places = p ? placesOf(p).filter((h) => h.node.destination === this.role && h.node.entries).map((here) => ({ scope: p, here }))
-      : hubs.flatMap((scope) => roots(scope, this.role).map((here) => ({ scope, here })));
-    void execute("setContext", "sparrow." + this.role, !!this.places.length);
-    this.sync();
-  }
-  private sync() {
-    this.sources.bind(this.view.visible ? this.places : [], this.draw);
-    this.draw();
-  }
   reload(hub: string, facet: string, finished = false) {
     for (const d of this.sources.visible()) {
       if (d.scope.hub !== hub || !d.binding?.feed) continue;
       const { feed } = d.binding;
-      if (d.binding.facet === facet || (finished && this.role === "resource" && !feed.node.stream)) void feed.load(false);
+      if (d.binding.facet === facet || (finished && !feed.node.stream)) void feed.load(false);
     }
   }
   dispose() {
@@ -204,13 +317,13 @@ export function projectViews(ctx: vscode.ExtensionContext, navs: Navigators, url
   status.command = "sparrow.switchProject";
   const snapshots = new Map<string, Snapshot>();
   const scopes = (): Scope[] => [...snapshots].map(([hub, snapshot]) => ({ hub, snapshot, nav: navs.of(hub) }));
-  const render = (d: Destination) => group(d, host, changed, modules);
+  const render: DrawGroup = (d, entries) => group(d, host, changed, modules, entries);
   const projectActions = new Sources();
-  const sections = [
-    new Section("resources", "resource", render),
-    new Section("messages", "channel", render),
-    new Section("jobs", "job", render),
-  ];
+  const views: Record<string, { id: string }[]> = ctx.extension.packageJSON.contributes.views;
+  const native = new Set(Object.values(views).flat().map((v) => v.id).filter((id) => id.startsWith("sparrow.nav.")).map((id) => id.slice("sparrow.".length)));
+  const sections = ["places", ...native].map((id) => new Section(id, render));
+  let projectPages: DestinationSection[] = [];
+  let focus = "projects";
   const collections = new Set<string>();
   const releases = new Map<string, () => void>();
   const saved = (name: string) => ctx.globalState.get<string[]>("sparrow.projects." + name, []);
@@ -232,6 +345,8 @@ export function projectViews(ctx: vscode.ExtensionContext, navs: Navigators, url
   }
 
   function showProject(p?: Project) {
+    const title = p ? "Pages" : "Projects";
+    if (list.view.title !== title) list.view.title = title;
     void execute("setContext", "sparrow.hasProjects", !!(choices.length || extras.length));
     void execute("setContext", "sparrow.projectActive", !!p);
     if (!p || mounted()) return status.hide();
@@ -276,7 +391,7 @@ export function projectViews(ctx: vscode.ExtensionContext, navs: Navigators, url
     const items: (vscode.QuickPickItem & { project?: Project; action?: ProjectAction })[] = choices.map((p) => ({
       label: p.title, description: description(p, selected), detail: p.here.thing?.subtitle, project: p,
     }));
-    const manage = selected && window.mode !== "project" && scopes().some((s) => roots(s, "resource").length) ? { label: "All resources" } : undefined;
+    const manage = selected && window.mode !== "project" && scopes().some((s) => destinations(s).length) ? { label: "All resources" } : undefined;
     if (extras.length || manage) items.push({ label: "", kind: vscode.QuickPickItemKind.Separator });
     if (manage) items.push(manage);
     for (const action of extras) items.push({ label: action.label, description: action.hub, action });
@@ -290,7 +405,7 @@ export function projectViews(ctx: vscode.ExtensionContext, navs: Navigators, url
       active = undefined;
       void ctx.workspaceState.update("sparrow.project", active);
       draw();
-      await execute("sparrow.resources.focus");
+      await execute("sparrow." + focus + ".focus");
       return;
     }
     const action = one?.action;
@@ -318,23 +433,29 @@ export function projectViews(ctx: vscode.ExtensionContext, navs: Navigators, url
     choices.sort((a, b) => order(a) - order(b));
     showProject(selected);
     const hubs = scopes();
+    // Never use a hub-wide list while a mounted workspace is resolving or
+    // has lost its project. New declarations need no manifest contribution.
+    const all = selected ? destinations(selected, selected) : mounted() ? [] : hubs.flatMap((s) => destinations(s));
+    const viewOf = (s: DestinationSection) => s.id === "projects" || native.has(s.id) ? s.id : "places";
+    projectPages = all.filter((s) => viewOf(s) === "projects");
+    focus = all.map(viewOf).find((id) => id !== "projects") ?? "projects";
     projectActions.bind(!selected && list.view.visible
-      ? hubs.flatMap((scope) => roots(scope, "project").map((here) => ({ scope, here }))) : [], drawProjects);
+      ? hubs.flatMap((scope) => projectRoots(scope).map((here) => ({ scope, here }))) : [], drawProjects);
     drawProjects();
-    // A project workspace can still be resolving its key or have lost access.
-    // In either case it must never subscribe to the hub-wide inventories.
-    for (const section of sections) section.bind(selected, mounted() ? [] : hubs);
+    for (const section of sections) section.bind(all.filter((s) => viewOf(s) === section.id), selected);
   }
 
   function drawProjects() {
     const selected = current();
+    const pages = projectPages.flatMap((s) => s.places.map((here) => {
+      const row = pageRow(s, here, () => projectPages.includes(s));
+      if (!selected && snapshots.size > 1) row.description = s.scope.hub;
+      return row;
+    }));
     if (selected) {
       const { nav, snapshot } = selected;
-      const places = placesOf(selected);
       const open = (h: Here) => selected === current() && nav.current === snapshot && nav.open(h, undefined, "keep");
-      list.set(places.length
-        ? places.map((h) => new Row(titleOf(snapshot.m, h.node), codicon(h.node.icon), () => open(h)))
-        : [new Row("Overview", "home", () => open(selected.here))]);
+      list.set(pages.length ? pages : [new Row("Overview", "home", () => open(selected.here))]);
     } else {
       const actions = extras.map((a) => new Row(a.label, a.icon, () => extras.includes(a) && a.run(), a.hub));
       const create = projectActions.visible().flatMap((d) => {
@@ -342,7 +463,7 @@ export function projectViews(ctx: vscode.ExtensionContext, navs: Navigators, url
         if (snapshots.size > 1) for (const c of commands) c.description = d.scope.hub;
         return commands;
       });
-      list.set([...actions, ...create, ...choices.map(projectRow)]);
+      list.set([...pages, ...actions, ...create, ...choices.map(projectRow)]);
     }
   }
 
@@ -395,7 +516,8 @@ export function projectViews(ctx: vscode.ExtensionContext, navs: Navigators, url
     showProject();
     list.set([]);
     projectActions.dispose();
-    for (const section of sections) section.bind(undefined, []);
+    projectPages = [];
+    for (const section of sections) section.bind([]);
     void refresh();
   }
 
@@ -405,6 +527,7 @@ export function projectViews(ctx: vscode.ExtensionContext, navs: Navigators, url
       const snapshot = navs.of(url).current;
       if (!snapshot) reset();
       else if (snapshots.get(url) !== snapshot) void refresh();
+      else draw();
     } else if (collections.has(id)) void refresh();
   });
   const register = vscode.commands.registerCommand;
@@ -415,6 +538,7 @@ export function projectViews(ctx: vscode.ExtensionContext, navs: Navigators, url
   ctx.subscriptions.push(
     { dispose() { disposed = true; off(); for (const release of releases.values()) release(); } },
     list, status, projectActions, list.view.onDidChangeVisibility(draw), ...sections,
+    ...sections.filter((s) => native.has(s.id)).map((s) => register("sparrow." + s.id + ".open", () => s.open())),
     register("sparrow.switchProject", pick),
     register("sparrow.destination.open", (r) => r instanceof Row && r.open?.()),
     register("sparrow.destination.actions", (r) => r instanceof Row && r.actions?.()),

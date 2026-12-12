@@ -927,7 +927,8 @@ function show(m, f, x, at) {
   if (c.me.inStream) return note(`${c.me.title} takes a stream, which a view can't show`)
   const bad = keyProblem(m, c.me, x.display)
   if (bad) return note(bad)
-  return { t: 'show', me: c.me, input: c.input, schema: c.me.output, display: x.display, f, at }
+  const scopePath = x.call.set?.find((a) => a.from.input?.length === 0)?.to
+  return { t: 'show', me: c.me, input: c.input, schema: c.me.output, display: x.display, f, at, ...(scopePath ? { scopePath } : {}) }
 }
 
 // An image, a video or a sound by its web address (media): only an https or data URL is fetched.
@@ -1460,7 +1461,7 @@ export function entryOf(m, node, value, index = 0) {
   const read = (path) => (path ? valueAt(m, node.thing, value, path) : undefined)
   const [id, parent, group] = [node.key, node.parent, node.group].map(read)
   const timeline = node.layout === 'timeline'
-  const e = parts(m, node.thing, node.item, value, timeline || (node.select && node.density === 'compact'))
+  const e = parts(m, node.thing, node.item, value, timeline || node.density === 'compact')
   if (timeline && node.item.title && !node.each && !node.select) {
     const path = node.item.title
     const v = read(path)
@@ -2057,8 +2058,11 @@ export function present(m, f, s, v, display = {}, at = {}) {
   const item = list ? u.items : part.schema
   const struct = kind(shape(m, item)) === 'struct'
   const cols = list && struct ? columns(m, shape(m, item), display.fields) : undefined
+  // A single struct with its own presentation does not need a second,
+  // automatic dump of all its fields (views.rendering.elements.display_options).
+  const paths = display.fields ?? (struct && !list && display.each?.length ? [] : undefined)
   const blocks = (list ? (value ?? []) : value === undefined ? [] : [value]).map((x) => ({
-    ...(cols ? { cells: cells(m, f, shape(m, item), cols, x) } : { tree: display.fields ? fields(m, f, item, x, display.fields) : draw(m, f, item, x) }),
+    ...(cols ? { cells: cells(m, f, shape(m, item), cols, x) } : { tree: paths ? fields(m, f, item, x, paths) : draw(m, f, item, x) }),
     each: display.each ? plan(m, f, display.each, { ...at, item: { schema: item, value: x } }) : [],
   }))
   return { head: cols?.map((c) => c.title), blocks, list }

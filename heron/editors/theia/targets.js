@@ -1,0 +1,32 @@
+// Inputs in the location carry the wire value and optional type, never a schema.
+import { formatLocation, parseLocation } from '../../../go/cmd/sparrow/shell/nav.js'
+
+export function href(link, from, facet) {
+  if (link.url) return link.url
+  const i = link.input
+  const input = i?.type === undefined ? i?.value : { type: i.type, value: i.value }
+  return '#' + formatLocation({ view: { facet: link.facet ?? facet, name: link.view, input } })
+}
+
+export function target(hash) {
+  const { view, state, api, bad } = parseLocation(hash)
+  if (bad) return
+  if (api !== undefined) return { api }
+  if (!view) return
+  const i = view.input
+  const input = i === undefined || (typeof i?.type === 'number' && Object.hasOwn(i, 'value') && Object.keys(i).length === 2) ? i : { value: i }
+  return { facet: view.facet, view: view.name, input, address: state }
+}
+
+// A different project can open the same view with a local key of its own.
+export const tabKey = (scope, t) => JSON.stringify([scope, t.facet, t.view, t.input?.type, t.input?.value, t.api, Object.keys(t.address ?? {}).length ? t.address : undefined, t.item?.value, t.place])
+
+// A project may disappear from the caller's navigation during a refresh.
+// Never replace it with an unscoped inventory until the person asks.
+export function scopedAreas(groups, previous) {
+  return groups.filter(area => area.scoped || !area.nodes.some(n => previous.has(n.group ?? n.key)))
+}
+
+export function projectAreas(groups) {
+  return new Set(groups.filter(a => a.scoped).flatMap(a => a.nodes.map(n => n.group ?? n.key)))
+}

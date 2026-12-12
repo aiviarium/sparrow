@@ -1,0 +1,15 @@
+{
+  "name": "@aiviarium/heron-theia",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node --test test/*.test.mjs"
+  },
+  "dependencies": {
+    "@theia/core": "^1.78.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.25.12"
+  }
+}

@@ -30,6 +30,7 @@ export interface SessionEnv {
   hub: string;
   facet: string;
   host: Host;
+  itemTitle?: string;
   /** The name of the view, where it is one the hub serves. */
   view?: string;
   /** How long a change waits for the next before it's sent, in milliseconds. */
@@ -472,6 +473,7 @@ export class Session {
   private titleOf(head?: RecordPart): string {
     const t = head?.rec?.heading.title;
     if (t) return t;
+    if (this.root.plan && this.env.itemTitle) return this.env.itemTitle;
     if (this.root.view?.title !== undefined) return this.root.plan?.title ?? this.title;
     return this.title;
   }
@@ -601,7 +603,7 @@ export class Session {
     const to: OpenTarget = {
       hub, facet: l.facet ?? scope.facet, view: l.view, ...(l.present === "sheet" ? { opens: "split" as const } : {}),
       ...(l.input ? { input: l.input.type === undefined ? { value: l.input.value } : { type: l.input.type, value: l.input.value } } : {}),
-      ...(o.title ? { title: o.title } : {}),
+      ...(o.title ? { title: o.title, itemTitle: o.title } : {}),
     };
     return host.open(to);
   }

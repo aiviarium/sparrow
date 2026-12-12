@@ -20,6 +20,7 @@ const { held } = walk(m, nav, places)[1]
 const view = read('bulletins.editions')
 
 function channels(model, page, view, read) {
+  if (page.destination !== 'channel') return []
   const c = destination(model, page, held, view)?.collection
   if (!c?.select || c.select.many) return []
   const entries = entriesOf(model, c, read(c.me, inputOf(model, c)))

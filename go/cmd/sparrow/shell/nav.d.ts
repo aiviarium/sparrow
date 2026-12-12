@@ -1,6 +1,6 @@
 // The types of nav.js, written by hand: the hub's navigation as places to move through, what choosing one opens, the location text
 // and the palette's ranking (sparrow.views.navigation). Keep it exact: test/nav.test.mjs checks that it declares every export of nav.js.
-import type { State, CollectionNode, CollectionJson, Entry, LinkNode, Method, Model, Node, Path, Schema, SourceJson, Typed, ViewJson, ViewLinkJson, ViewNode } from './view.js'
+import type { State, CollectionNode, CollectionJson, Entry, LinkNode, Method, Model, Node, Path, Schema, ShowNode, SourceJson, Typed, ViewJson, ViewLinkJson, ViewNode } from './view.js'
 
 export type NodeKind = 'page' | 'area' | 'collection' | 'set'
 export type Purpose = 'home' | 'browse' | 'operate' | 'configure'
@@ -127,6 +127,11 @@ export function rank<E extends { label: string; keywords?: string[]; facetTitle?
 /** What a thing a person has opened shows, as a view to plan. */
 export const planOpened: (m: Model, o: { facet: string; view: ViewJson; item?: Typed }) => ViewNode
 export function projects(m: Model, nav: Navigation): NavNode[][]
-export function inventories(m: Model, nav: Navigation): NavNode[]
-export function inventory(m: Model, n: NavNode, view: ViewJson, old?: State, sets?: { name: string; value?: any }[]): { page: ViewNode; collection?: CollectionNode } | undefined
+export interface Area { id: string; title: string; icon?: string; nodes: NavNode[]; scoped: boolean }
+export function areas(m: Model, nav: Navigation, project?: NavNode, held?: Typed): Area[]
+export interface Section { page: ViewNode; collection?: CollectionNode; actions: Node[]; reads: (ShowNode & {me: Method})[] }
+export function section(m: Model, n: NavNode, held: Typed | undefined, view: ViewJson, old?: State, sets?: { name: string; value?: any }[]): Section | undefined
+export function sectionActions(m: Model, show: ShowNode, result: unknown): Node[]
+export function sectionCommands(m: Model, nav: Navigation, node: NavNode, held: Typed | undefined, actions: Node[]): Node[]
+export function sectionEntry(collection: CollectionNode, entries: Entry[], entry: Entry): { title: string; link?: LinkNode; state?: Record<string, unknown> } | undefined
 export function destination(m: Model, n: NavNode, held: Typed | undefined, view: ViewJson, old?: State, sets?: { name: string; value?: any }[]): { page: ViewNode; collection: CollectionNode } | undefined

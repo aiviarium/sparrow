@@ -1,11 +1,12 @@
 // Project keys are independent of workspace folders. A saved key can only
 // select a thing the current caller actually sees (hub_projects).
 import { createHash } from "node:crypto";
-import { children, destination, inventories, inventory, kindOfNode, parseLocation, projects } from "../../../../../go/cmd/sparrow/shell/nav.js";
+import { kindOfNode, parseLocation, projects, section, sectionActions } from "../../../../../go/cmd/sparrow/shell/nav.js";
 import { patchView, type Node, type State, type ViewJson } from "../../../../../go/cmd/sparrow/shell/view.js";
 import { CollectionFeed } from "./feed";
 import { unauthenticated, type Calls, type Served } from "./hub";
-import { idOf, locationOf, nodeHere, thingHere, type Here, type Navigator, type Snapshot, type Things } from "./navigator";
+import { idOf, locationOf, nodeHere, thingHere, under, type Here, type Navigator, type Snapshot, type Things } from "./navigator";
+import { layout } from "./sections.mjs";
 import type { Place } from "./places";
 
 export interface Project extends Place {
@@ -32,10 +33,8 @@ export async function catalog(nav: Navigator, at?: string): Promise<Catalog> {
     const [snapshot, account, signIn] = await Promise.all([nav.snapshot(), nav.hub.login.partition(), nav.hub.offersSignIn()]);
     out.signIn = signIn;
     const { m } = snapshot;
-    for (const path of projects(m, snapshot.nav)) {
-      let parent: Here | undefined;
-      for (const n of path) parent = nodeHere(m, parent, n);
-      if (!parent || nav.current !== snapshot) continue;
+    for (const parent of projectRoots({ snapshot })) {
+      if (nav.current !== snapshot) continue;
       const t = nav.things(snapshot, parent);
       if ("note" in t) continue;
       out.collections.push(idOf(nav.url, parent.steps));
@@ -63,21 +62,28 @@ export async function catalog(nav: Navigator, at?: string): Promise<Catalog> {
   return out;
 }
 
-export const placesOf = (p: Project) => children(p.snapshot.m, p.snapshot.nav, p.here.node, true).map((n) => nodeHere(p.snapshot.m, p.here, n));
-
 export type Scope = Pick<Project, "hub" | "nav" | "snapshot">;
 
-export function roots(scope: Scope, role: string) {
-  const { m, nav } = scope.snapshot;
-  const nodes = role === "resource" ? inventories(m, nav)
-    : role === "project" ? nav.roots.filter((n) => n.destination === "project" && n.kind === "collection") : [];
-  return nodes.map((n) => nodeHere(m, undefined, n));
+export function projectRoots({ snapshot: { m, nav } }: Pick<Scope, "snapshot">) {
+  return projects(m, nav).map((path) => path.reduce<Here | undefined>((h, n) => nodeHere(m, h, n), undefined)!);
 }
+
+export function destinations(scope: Scope, project?: Project) {
+  const { m, nav } = scope.snapshot;
+  return layout(m, nav, project?.here.node, project && under(m, project.here)).flatMap((area) =>
+    area.sections.map((s) => ({
+      scope, area: area.id, label: area.title, icon: area.icon, id: s.id, pages: s.pages, title: s.title,
+      places: s.nodes.map((n) => nodeHere(m, area.scoped ? project?.here : undefined, n)),
+    })));
+}
+
+export type DestinationSection = ReturnType<typeof destinations>[number];
 
 /** One live page and just its advertised feed. Discard its old commands
  * together with its rows before processing a replacement or a switch. */
 export class Destination {
   private readonly abort = new AbortController();
+  private guards?: AbortController;
   private opening = false;
   binding?: { facet: string; feed?: CollectionFeed; actions: Node[]; calls: Calls; state: State };
   error?: string;
@@ -92,8 +98,6 @@ export class Destination {
     const to = nav.target(snapshot, this.here);
     const { signal } = this.abort;
     if ("note" in to) return;
-    const scoped = !!this.here.node.for;
-    if (scoped ? !to.input || to.built : to.input !== undefined) return;
     this.opening = true;
     let previous: ViewJson | undefined;
     let state: State | undefined;
@@ -108,16 +112,29 @@ export class Destination {
         const sets = previous && s.patch ? patchView(previous, s.patch).sets : [];
         previous = s.view;
         const node = this.here.node;
-        const d = !s.said && (scoped
-          ? destination(s.calls.model, node, this.here.held, s.view, state, sets)
-          : inventory(s.calls.model, node, s.view, state, sets));
+        const d = !s.said && section(s.calls.model, node, this.here.held, s.view, state, sets);
         if (d && (!d.collection || d.collection.f.name === to.facet)) {
           const c = d.collection;
           // The project catalog already owns the feed that drives the switcher.
           const feed = c && node.destination !== "project" ? new CollectionFeed(s.calls, c, this.changed) : undefined;
           state = d.page.state;
-          const actions = [...d.page.actions, ...(c?.commands ?? []), ...(c?.add ? [c.add] : [])];
-          this.binding = { facet: to.facet, feed, actions, calls: s.calls, state };
+          const binding = this.binding = { facet: to.facet, feed, actions: d.actions, calls: s.calls, state };
+          if (d.reads.length) {
+            const { signal } = this.guards = new AbortController();
+            void Promise.all(d.reads.map(async (read) => {
+              try {
+                const result = await s.calls.call(read.me, read.input, signal, true);
+                return sectionActions(s.calls.model, read, result);
+              } catch {
+                return [];
+              }
+            })).then((commands) => {
+              if (!signal.aborted && this.available && this.binding === binding) {
+                binding.actions = [...d.actions, ...commands.flat()];
+                this.changed();
+              }
+            });
+          }
           if (feed) void feed.load();
         }
         this.changed();
@@ -136,6 +153,7 @@ export class Destination {
   }
 
   private clear() {
+    this.guards?.abort();
     this.binding?.feed?.stop();
     this.binding = undefined;
   }

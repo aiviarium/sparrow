@@ -1,4 +1,4 @@
-import type { CrumbV, FromWebview, Overlay, Page, ToWebview } from "../hub/protocol";
+import type { Block, CrumbV, FromWebview, Overlay, Page, ToWebview } from "../hub/protocol";
 import { attrs, avatar, badge, checkMenu, commandBar, h, icon, menu, picture, plainButton, problem, say, skeleton, time, to } from "./dom";
 import { fill, idsIn, sweep } from "./draw";
 import { fillOptions } from "./form";
@@ -52,10 +52,20 @@ function header(p: Page) {
   const meta = hd && h("div", "meta", hd.status && badge(hd.status), ...(hd.badges ?? []).map(badge), hd.person, hd.time && time(hd.time));
   const subtitle = hd?.subtitle ?? p.subtitle;
   const title = sameTitle && current?.project ? projectButton(current, true) : p.title;
-  const head = h("header", "heading", hd?.image ? picture(hd.image) : hd?.person ? avatar(hd.person) : p.icon && icon(p.icon),
+  // The first record may already name the entry. Keep the trail and all
+  // commands, but only one heading for the same thing.
+  let lead: Block | undefined = p.body[0];
+  while (lead) {
+    if (lead.t === "view") lead = lead.body[0];
+    else if (lead.t === "show" && !lead.list) lead = lead.items[0]?.each[0];
+    else break;
+  }
+  const named = lead?.t === "record" && !lead.head && lead.heading?.title === p.title;
+  const omit = named && !hd && !subtitle && !sameTitle;
+  const head = !omit && h("header", "heading", hd?.image ? picture(hd.image) : hd?.person ? avatar(hd.person) : p.icon && icon(p.icon),
     h("div", "titles", h("h1", "title", title, sameTitle && !current?.project && !!current?.siblings.length && choose(current)), subtitle && h("div", "subtitle", subtitle), meta),
     commandBar(p.actions));
-  top.replaceChildren(h("div", "", !!trail.children.length && trail, head, p.summary && h("p", "summary", p.summary), p.said && h("p", "said", p.said)));
+  top.replaceChildren(h("div", "", !!trail.children.length && trail, omit && !!p.actions.length && commandBar(p.actions), head, p.summary && h("p", "summary", p.summary), p.said && h("p", "said", p.said)));
 }
 
 const dialogs = new Map<string, HTMLDialogElement>();

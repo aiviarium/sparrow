@@ -32,6 +32,32 @@ To build it, with Node 22, run `bun install` at the repository's root, then in `
 npm run package   # writes heron.vsix
 ```
 
+### Give a hub its own Activity Bar icons
+
+The standard package shows live navigation under **Places**. VS Code takes
+Activity Bar icons and separate collapsible views from an extension's manifest.
+To publish a package with those contributions, use the hub's OpenAPI document
+and its `sparrow.views` navigation response (`{ "nodes": [...] }` or the array).
+Run these commands in the same directory as the standard build.
+
+```sh
+npm run build
+node package-navigation.mjs openapi.json navigation.json --list
+node package-navigation.mjs openapi.json navigation.json team.vsix --panel acme.builds:pipeline
+```
+
+`--list` prints the native view IDs and their source nodes for both hub and
+project navigation. The optional `--panel facet:node` puts that node's area
+in the panel. Every other area gets an Activity Bar icon. The project picker
+and its pages stay in **Projects**. A section with a list or nested places has
+its own collapsible view. Use **Open View** in its header for the full page.
+
+The command stages a copy and leaves the installed extension alone. Use
+declarations whose titles can be distributed with the package. The package
+includes the contributions and icons, never the input documents or caller's
+data. At runtime the connected hub determines the available places, entries
+and actions. New areas or sections appear under **Places** immediately.
+
 ## Settings
 
 | Setting      | Default | What it does                                                                 |
@@ -76,15 +102,15 @@ extension says so with a button that opens the setting, and stays stopped until 
   sidebar switches in place. Click the project name in the status bar to switch.
   The **Projects** menu lets you pin a project or open its own workspace.
   In a view, click the name above the title for its overview or sibling projects.
-- **Resources.** In an empty window or a local folder, open **Resources** in the
-  Activity Bar to see inventories from your hubs. Choose a creation command above
-  the entries, click an entry for its details or click the collection for its full page.
-  Choosing a project scopes **Resources** to its entries. To leave an in-place
+- **Places.** Open a hub's area in the Activity Bar or under **Places**.
+  Expand a collection to see its entries and creation commands. Open an
+  entry for details or the collection for its full page. Choosing a project
+  shows its own sections alongside the other hub areas. To leave an in-place
   selection, click the project name in the status bar and choose **All resources**.
-- **Messages.** When a project offers channels, open **Messages** in the Activity
-  Bar. Opening a channel or following a link leaves its unread count alone.
+- **Messages.** When a project offers channels, click one to open its conversation.
+  Opening a channel or following a link leaves its unread count alone.
   Use **Mark read** to acknowledge the messages shown.
-- **Jobs.** Open **Jobs** in the panel to see the project's queue. Open a job to
+- **Jobs.** Open a job in the project's queue to
   follow its progress. For jobs with a live log, **Show Job Output** follows the
   same log in **Output**. Closing a view leaves the job running.
 - **Hubs.** Choose **Hubs** in the Activity Bar to browse the full navigation and

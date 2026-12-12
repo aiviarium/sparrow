@@ -11,7 +11,7 @@ const table: Record<string, string> = {
   "circle-stop": "debug-stop", command: "symbol-key", container: "server-environment", "corner-left-up": "reply", crown: "star-full",
   eraser: "clear-all", "external-link": "link-external", "file-output": "export", "file-pen": "edit", "file-plus": "new-file",
   fingerprint: "key", "folder-input": "folder-opened", "folder-kanban": "project", "folder-plus": "new-folder", "folder-tree": "root-folder",
-  "git-fork": "repo-forked", "heart-pulse": "pulse", "id-card": "account", kanban: "project", "key-round": "key",
+  "git-fork": "repo-forked", "heart-pulse": "pulse", "id-card": "account", hash: "comment-discussion", kanban: "project", "key-round": "key",
   "key-square": "key", keyboard: "keyboard", layers: "layers", "layout-dashboard": "dashboard", library: "library",
   "list-ordered": "list-ordered", "lock-open": "unlock", "message-square-plus": "comment-add", move: "move", "move-diagonal": "screen-full",
   "move-right": "arrow-right", "octagon-x": "error", "package-check": "package", paperclip: "attach", "plug-zap": "plug",

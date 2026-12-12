@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { rootsOf } from "../../src/hub/navigator";
-import { catalog, Destination, placesOf, projectId, roots } from "../../src/hub/projects";
+import { nodeHere, rootsOf } from "../../src/hub/navigator";
+import { catalog, Destination, destinations, projectId } from "../../src/hub/projects";
 import { editorTitle } from "../../src/hub/target";
 import { child, treeOf } from "../navtree";
 import { fakeHub } from "../fakehub";
@@ -14,6 +14,17 @@ test("home editors distinguish areas even when the view keeps its initial title"
   assert.equal(editorTitle("East", "Overview"), "East · Overview");
   assert.equal(editorTitle("West", "West"), "West");
   assert.equal(editorTitle(undefined, "Overview"), "Overview");
+});
+
+test("an entry keeps its name when the view supplies a generic page title", () => {
+  const calls = fakeCalls(modelOf(projectsDoc()), {});
+  const s = new Session({
+    hub: "https://news.example", facet: "field.bulletins", host: fakeHost().host, delay: 0, itemTitle: "Orchards",
+  }, () => {}, "Orchards");
+  try {
+    s.update({ calls, view: { title: "Subscription", body: [] } });
+    assert.equal(s.page.title, "Orchards");
+  } finally { s.dispose(); }
 });
 
 test("a workspace scopes the sidebar, passes its key to other facets and opens folders from its whole entry", async (t) => {
@@ -65,7 +76,7 @@ test("hub resources expose an area and a paged collection without a project, wit
   t.after(async () => { tree.dispose(); await a.close(); await b.close(); });
   const first = await tree.navs.of(a.url).snapshot();
   const scope = { hub: a.url, nav: tree.navs.of(a.url), snapshot: first };
-  const places = roots(scope, "resource");
+  const places = destinations(scope).filter((s) => s.label === "Operations").flatMap((s) => s.places);
   assert.deepEqual(places.map((h) => h.node.title), ["Builds", "Teams"]);
   await scope.nav.open(places[1]);
   assert.equal(tree.opened[0].view, "overview");
@@ -82,12 +93,35 @@ test("hub resources expose an area and a paged collection without a project, wit
   store.builds.length = 0;
   await feed.load();
   assert.deepEqual(feed.entries, []);
-  assert.deepEqual(roots({ hub: b.url, nav: tree.navs.of(b.url), snapshot: await tree.navs.of(b.url).snapshot() }, "resource"), []);
+  assert.ok(!destinations({ hub: b.url, nav: tree.navs.of(b.url), snapshot: await tree.navs.of(b.url).snapshot() }).some((s) => s.label === "Operations"));
 });
 
 test("the project key separates hubs, accounts, kinds and wire values", () => {
   const id = (url = "a", account = "one", kind = "p", key: unknown = 1) => projectId(url, account, "demo", kind, key);
   assert.equal(new Set([id(), id("b"), id("a", "two"), id("a", "one", "q"), id("a", "one", "p", "1")]).size, 5);
+});
+
+test("a publisher's nested collection keeps the project key through an ordinary parent page", async (t) => {
+  const definition = projectsNavigation();
+  const builds = definition.nodes.find((n: { id: string }) => n.id === "project-builds");
+  delete builds.for;
+  builds.in = { facet: "acme.projects", node: "board" };
+  const hub = await fakeHub({ openapi: projectsDoc(), call: projectsAnswer(projectsStore(), () => definition) });
+  const tree = treeOf([hub.url]);
+  const nav = tree.navs.of(hub.url);
+  const release = nav.attach();
+  t.after(async () => { release(); tree.dispose(); await hub.close(); });
+  const [alpha] = (await catalog(nav)).choices;
+  const root = destinations(alpha, alpha).flatMap((s) => s.places);
+  assert.ok(!root.some((p) => p.node.id === builds.id));
+  const board = root.find((p) => p.node.id === "board")!;
+  const { m, nav: index } = alpha.snapshot;
+  const nested = nodeHere(m, board, index.byKey.get("acme.builds:project-builds")!);
+  const d = new Destination(alpha, nested, () => {});
+  t.after(() => d.dispose());
+  await d.start();
+  assert.deepEqual(d.binding?.feed?.node.input, { project: "p_alpha" });
+  assert.deepEqual(d.here.steps.map((s) => s.node), ["projects", "board", "project-builds"]);
 });
 
 test("a workspace opened on a later project page restores its exact key", async (t) => {
@@ -113,7 +147,7 @@ test("in-place projects share the filtered pipeline page and its scoped paging, 
   const [a, b] = choices;
   assert.deepEqual(choices.map((p) => p.title), ["Alpha", "Beacon", "Cedar"]);
   const open = async (p: typeof a) => {
-    const h = placesOf(p).find((x) => x.node.destination === "resource")!;
+    const h = destinations(p, p).flatMap((s) => s.places).find((x) => x.node.id === "pipeline")!;
     const d = new Destination(p, h, () => {
       if (d.binding?.feed?.status.state === "done") ready();
     });

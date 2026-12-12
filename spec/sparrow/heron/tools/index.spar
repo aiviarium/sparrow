@@ -4,6 +4,7 @@ include(
   "./mcp.spar.md",
   "./lsp_api/",
   "./vscode/",
+  "./theia.spar.md",
   "./docs/",
   "./prose.spar",
   "./agents.spar.md",

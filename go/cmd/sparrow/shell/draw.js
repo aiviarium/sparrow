@@ -371,7 +371,7 @@ export function openLink(n, cx, from) {
     m.closed.then(() => page.dispose())
     return
   }
-  env.go(env.href(n, from))
+  env.go(env.href(n, from, cx.facet))
 }
 
 function linkPart(n, cx, ctx) {
@@ -388,7 +388,7 @@ function linkPart(n, cx, ctx) {
     return { el: p.el, dispose: () => { cx.reloaders.delete(reload); p.dispose() } }
   }
   const { attrs, content } = commandFace(n, ctx, n.label)
-  const a = el('a', { ...attrs, href: n.url ?? env.href(n),
+  const a = el('a', { ...attrs, href: n.url ?? env.href(n, undefined, cx.facet),
     target: n.url ? '_blank' : undefined, rel: n.url ? 'noopener noreferrer' : undefined,
     onclick: (ev) => { if (n.present === 'dialog' || n.present === 'sheet') { ev.preventDefault(); openLink(n, cx) } } }, ...content)
   return { el: a }
@@ -430,7 +430,7 @@ function cardPart(n, cx, ctx) {
   const led = !!n.body[0]?.lead // headed by its record, which draws the card's icon, link and commands with its own title (card_head)
   const card = el('article', { class: 'card emph-' + (n.emphasis ?? 'secondary') + (n.open ? ' opens' : '') + (led ? ' led' : '') }, !led && el('header', {}, icon(n.icon), titles, bar))
   const fillHead = (x) => {
-    const t = x.open?.t === 'link' ? el('a', { href: env.href(x.open), onclick: (ev) => { if (x.open.present === 'dialog' || x.open.present === 'sheet') { ev.preventDefault(); openLink(x.open, cx) } } }, x.title) : x.title
+    const t = x.open?.t === 'link' ? el('a', { href: env.href(x.open, undefined, cx.facet), onclick: (ev) => { if (x.open.present === 'dialog' || x.open.present === 'sheet') { ev.preventDefault(); openLink(x.open, cx) } } }, x.title) : x.title
     put(titles, x.title && el('h3', {}, t), x.summary && el('p', { class: 'sub' }, x.summary))
     commandBar(bar, x.actions, cx, ctx, true)
   }
@@ -774,6 +774,7 @@ export class Page {
     if (this.signal.aborted) return
     if (!this.inline) this.reload()
     this.parent?.afterCall()
+    if (!this.parent) env.afterCall?.(this.facet)
   }
 
   /** Content in place of the view, with a way back, for a form presented as a page. */

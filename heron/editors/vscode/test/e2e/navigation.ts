@@ -17,9 +17,9 @@ export function navigationTests(it: (name: string, f: () => Promise<void>) => vo
     const label = status.accessibilityInformation?.label ?? "";
     assert.ok(label.includes(name));
     assert.match(label, /switch/i);
-    for (const id of ["projects", "resources", "messages", "jobs"]) {
+    for (const id of ["projects", "places"]) {
       const rows = api.destinationItems(id);
-      assert.ok(!rows.some((r) => r.command?.command === "sparrow.switchProject" || ["Alpha", "Beacon", "Cedar"].includes(String(r.label))), id);
+      assert.ok(!rows.some((r) => r.command?.command === "sparrow.switchProject" || r.contextValue === "project" || r.contextValue === "pinnedProject"), id);
     }
     return status;
   };
@@ -74,7 +74,8 @@ export function navigationTests(it: (name: string, f: () => Promise<void>) => vo
   it("an unmarked inventory shows its add and open commands before and after a project choice", async () => {
     const nav = projectsNavigation();
     const project = nav.nodes.find((n: { id: string }) => n.id === "projects");
-    nav.nodes.push({ ...project, id: "archive", title: "Archive", destination: undefined, open: { view: "" } });
+    nav.nodes.find((n: { id: string }) => n.id === "pipeline").group = "Records";
+    nav.nodes.push({ ...project, group: "Records", id: "archive", title: "Archive", destination: undefined, open: { view: "" } });
     const store = projectsStore();
     const hub = await fakeHub({ openapi: projectsDoc(), call: projectsAnswer(store, () => nav) });
     const input = vscode.window as unknown as { showInputBox(): Promise<string | undefined> };
@@ -93,27 +94,27 @@ export function navigationTests(it: (name: string, f: () => Promise<void>) => vo
     try {
       await settings.update("hubs", [hub.url], vscode.ConfigurationTarget.Global);
       await until("project choices", () => api.destinationItems("projects").find((r) => r.label === "Beacon"));
-      await vscode.commands.executeCommand("sparrow.resources.focus");
-      const add = await until("create command", () => api.destinationItems("resources").find((r) => r.label === "Create project")?.command);
-      assert.ok(!api.destinationItems("resources").some((r) => r.label === "Overview"));
+      await vscode.commands.executeCommand("sparrow.places.focus");
+      const add = await until("create command", () => api.destinationItems("places").find((r) => r.label === "Create project")?.command);
+      assert.ok(api.destinationItems("places").some((r) => r.label === "Records" && r.collapsibleState));
       await vscode.commands.executeCommand(add.command, ...(add.arguments ?? []));
-      await until("created record", () => api.destinationItems("resources").find((r) => r.label === "Autumn"));
+      await until("created record", () => api.destinationItems("places").find((r) => r.label === "Autumn"));
       assert.equal(store.projects.filter((r) => r.name === "Autumn").length, 1);
-      await open("resources", "Alpha");
+      await open("places", "Alpha");
       const overview = await until("record", () => api.views().find((v) => v.key?.view === "project"));
       assert.equal(overview.key?.input?.value, "p_alpha");
       assert.equal(api.projectStatus(), undefined);
       await open("projects", "Beacon");
       await activeProject("Beacon");
       await until("the empty pipeline", () => hub.requests.find((r) => r.path.endsWith("/listBuilds") && JSON.parse(r.body).project === "p_beacon"));
-      const resources = api.destinationItems("resources");
-      assert.ok(resources.length && resources.every((r) => r.command));
+      const resources = api.destinationItems("places");
+      assert.ok(resources.some((r) => r.label === "Records" && r.collapsibleState));
       assert.ok(!resources.some((r) => r.label === "Create project"));
       await vscode.commands.executeCommand(add.command, ...(add.arguments ?? []));
       assert.equal(hub.requests.filter((r) => r.path.endsWith("/createProject")).length, 1);
       w.showQuickPick = async (items) => items.find((i) => i.label === "All resources");
       await vscode.commands.executeCommand("sparrow.switchProject");
-      await until("hub resources", () => api.destinationItems("resources").find((r) => r.label === "Create project"));
+      await until("hub resources", () => api.destinationItems("places").find((r) => r.label === "Create project"));
       assert.equal(api.projectStatus(), undefined);
       assert.ok(api.views().includes(overview));
     } finally {
@@ -200,12 +201,12 @@ export function navigationTests(it: (name: string, f: () => Promise<void>) => vo
       await press(alpha);
       await activeProject("Alpha");
       const places = api.destinationItems("projects");
-      for (const name of ["Board", "Newsletters", "Settings"]) assert.ok(places.some((r) => r.label === name && r.command), name);
+      for (const name of ["Board", "Settings"]) assert.ok(places.some((r) => r.label === name && r.command), name);
       assert.ok(places.every((r) => !r.collapsibleState));
       await vscode.commands.executeCommand("sparrow.project.pin");
-      await vscode.commands.executeCommand("sparrow.messages.focus");
-      const reports = await row("messages", "Field reports");
-      const fruit = await row("messages", "Orchards");
+      await vscode.commands.executeCommand("sparrow.places.focus");
+      const reports = await row("places", "Field reports");
+      const fruit = await row("places", "Orchards");
       assert.match(String(reports.description), /Unread 2/);
       assert.ok(calls("subscriptions").every((i) => i.site === "p_alpha"));
       assert.deepEqual(calls("latest"), []);
@@ -218,17 +219,18 @@ export function navigationTests(it: (name: string, f: () => Promise<void>) => vo
       await api.trails.go(hub.url, "/acme.projects:projects@%22p_alpha%22/field.bulletins:letters?state.letter=%22birds%20%26%20bees%22");
       await until("the original article", () => JSON.stringify(edition.page).includes("Summer nests"));
       await switchByName("Alpha", "Beacon");
-      await row("messages", "Interruptions");
+      await row("places", "Interruptions");
       assert.equal(calls("subscriptions").at(-1)?.site, "p_beacon");
-      await vscode.commands.executeCommand("sparrow.resources.focus");
-      await until("the hidden Messages view to release its entries", () => !api.destinationItems("messages").length);
+      await vscode.commands.executeCommand("sparrow.projects.focus");
+      await until("the hidden Places view to release its entries", () => !api.destinationItems("places").length);
       await switchByName("Beacon", "Alpha", /Pinned/);
+      await vscode.commands.executeCommand("sparrow.places.focus");
       await until("the selected project's builds", () => calls("listBuilds").find((i) => i.project === "p_alpha"));
       await vscode.commands.executeCommand("sparrow.projects.focus");
       await vscode.commands.executeCommand("sparrow.project.pin");
       await switchByName("Alpha", "Beacon", /Recent/);
-      await vscode.commands.executeCommand("sparrow.messages.focus");
-      await row("messages", "Interruptions");
+      await vscode.commands.executeCommand("sparrow.places.focus");
+      await row("places", "Interruptions");
       await press(fruit); // The old project's row has been retired.
       assert.equal(calls("subscriptions").at(-1)?.site, "p_beacon");
       assert.deepEqual(calls("acknowledge"), []);
@@ -243,7 +245,7 @@ export function navigationTests(it: (name: string, f: () => Promise<void>) => vo
       await vscode.commands.executeCommand("sparrow.refresh");
       await until("the original issue after refresh", () => calls("latest").length === 4 && JSON.stringify(edition.page).includes("Summer nests"));
       assert.deepEqual(calls("latest").at(-1), { letter: "birds & bees" });
-      const stale = await until("the refreshed subscription", () => api.destinationItems("messages").find((r) => r.label === "Interruptions"));
+      const stale = await until("the refreshed subscription", () => api.destinationItems("places").find((r) => r.label === "Interruptions"));
       delete doc.paths["/sparrow/call/field.bulletins/acknowledge"];
       await vscode.commands.executeCommand("sparrow.refresh");
       await until("the article without a command", () => JSON.stringify(edition.page).includes("Summer nests") && !JSON.stringify(edition.page).includes("Mark read"));
@@ -252,7 +254,7 @@ export function navigationTests(it: (name: string, f: () => Promise<void>) => vo
       await vscode.commands.executeCommand("sparrow.refresh");
       await until("the withdrawn page", () => edition.page.failed);
       assert.doesNotMatch(JSON.stringify(edition.page), /Summer nests|Mark read/);
-      assert.deepEqual(api.destinationItems("messages"), []);
+      assert.ok(!api.destinationItems("places").some((r) => r.label === "Interruptions" || r.label === "Newsletters"));
       const reads = calls("latest").length;
       await press(stale);
       assert.equal(calls("latest").length, reads);

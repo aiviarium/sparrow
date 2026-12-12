@@ -43,7 +43,7 @@ views, so the two draw one view each in their own way and make the same calls.
 </rule>
 
 <rule id="hub_open" refs="system.editor_extension">
-<must>open a view, from a node, from an entry's `open` or from a link, in an editor, using the ordinary webview when there is no compatible native editor, named after the view's title, including the area name in the editor title for its home view, one for each facet, view and input, drawn with VS Code's theme colours, fonts and codicons only, and open the same editor again rather than a second one; a link presented as a `sheet` in an editor beside the one it's chosen from, and a node by its `opens`: in the preview editor for `tab`, a pinned one for `keep`, and in the group beside for `split`</must>
+<must>open a view, from a node, from an entry's `open` or from a link, in an editor, using the ordinary webview when there is no compatible native editor. Name an entry's editor for the thing it opens. Otherwise use the view's title, including the area name for its home view. Keep one editor for each facet, view and input, drawn with VS Code's theme colours, fonts and codicons only, and open the same editor again when chosen. Present a `sheet` beside the editor it is chosen from. Follow a node's `opens` in the preview editor for `tab`, a pinned one for `keep`, and in the group beside for `split`</must>
 </rule>
 
 <rule id="hub_keep" refs="system.editor_extension">
@@ -154,18 +154,23 @@ views, so the two draw one view each in their own way and make the same calls.
 </rule>
 
 <rule id="hub_inventories" refs="system.editor_extension">
-<must>draw the inventories of the current [navigation](#sparrow.views.navigation) from their own pages. Show enabled primary and creation commands above the entries even with an empty list. Keep the remaining hub commands on their page. Use the same forms, defaults, confirmation, results and follow-up links as the page. A row opens its own target before a multiple selection. Keep the page itself within reach for bulk commands and other content. When a job log ends, refresh visible inventories of that hub whose lists do not stream. Project destinations replace hub inventories when a project is chosen. Do not retain the old commands across that change</must>
+<must>draw the sections of the current [navigation](#sparrow.views.navigation) from their own pages. Keep the section's commands available even with an empty list. Use the same forms, defaults, confirmation, results and follow-up links as the page. A row opens its own target where it has one. Otherwise, a single choice opens the page with its selection. Keep the page itself within reach for bulk commands and other content. When a job log ends, refresh visible inventories of that hub whose lists do not stream. Follow the project and hub places the navigation gives in the current scope. Do not retain the old commands across a change of scope</must>
 <then>a newly listed collection offers its things and commands directly, without editor code for its facet or a trip through the facet list</then>
 </rule>
 
 <rule id="hub_containers" refs="system.editor_extension">
-<must>give Projects, Resources, Messages and Hubs separate Activity Bar entries by default. Use a project board, a package, conversations and a network respectively. Keep Jobs in the panel with a workflow icon. Identify a Sparrow virtual workspace in the native Remote indicator and offer the project picker in its menu. Where a project scopes the views in place, put its name at the left of the status bar to open the picker. Respect the person's arrangement. In a project show its destinations. Outside a project show the caller’s inventories in Resources without requiring a workspace or a project choice. Keep general browsing in Hubs. Distinguish hubs where needed</must>
-<then>before a choice, Projects lists the projects and offers their collection’s creation commands. With a project chosen, its places stand directly at the root of Projects. The scoped views have no extra project row or group. Keep recent and pinned choices, sign-in, paging and workspace actions within reach. Clear the active name when the project leaves the caller's navigation</then>
+<must>keep Projects, the places of the current [navigation](#sparrow.views.navigation) and general browsing in Hubs within reach from the Activity Bar, with distinct icons. Identify a Sparrow virtual workspace in the native Remote indicator and offer the project picker in its menu. Where a project scopes the views in place, put its name at the left of the status bar to open the picker. Respect the person's arrangement. Offer the caller's hub places with no project or workspace. Distinguish hubs where needed</must>
+<then>before a choice, Projects lists the projects and offers their collection’s creation commands. With a project chosen, the sidebar has no repeated project root. Keep recent and pinned choices, sign-in, paging and workspace actions within reach. Clear the active name when the project leaves the caller's navigation</then>
+</rule>
+
+<rule id="hub_native_areas" refs="system.editor_extension">
+<must>derive the areas and sections to offer from the caller's [navigation](#sparrow.views.navigation), without a fixed list of destinations. Where the extension's manifest contributes containers for those areas, give their sections separate collapsible views. Show all the remaining areas as trees in Places, including ones published after installation. A change to a declaration takes effect in the running editor without changing the installed extension</must>
+<then>a newly published area, its nested collections and their commands work in an installed editor. A package can derive Activity Bar and panel contributions, icons and view identities from a publisher's navigation. These contributions grant no access, contain no calls and replace none of the live navigation</then>
 </rule>
 
 <rule id="hub_destinations" refs="system.editor_extension">
-<must>offer the chosen project's [destinations](#sparrow.views.navigation) in movable Resources, Messages and Jobs views. Follow changes to the caller's navigation and views, preserve scoped paging and row commands, open a channel with its selection and leave unread state alone while listing. Keep the ordinary pages available. In navigation trees show places, things and commands. Never insert explanatory or loading messages as rows. Keep existing rows through a refresh while their scope and access hold</must>
-<then>choosing another channel changes the selection of that project's page, even while it opens. The link to the page keeps the selected key. Changing projects leaves the open conversation with its project</then>
+<must>offer the places and things within each area in the [navigation](#sparrow.views.navigation) as a tree. Expand nested places and the children of a keyed thing in their declared order and scope. Release reads on collapse or withdrawal. Keep the ordinary pages, scoped paging and row commands available. In navigation trees show places, things and commands. Never insert explanatory or loading messages as rows. Keep existing rows through a refresh while their scope and access hold</must>
+<then>choosing a channel with an open target opens that channel by name, without a repeated heading, a second channel list or a read acknowledgement. A copied link keeps its typed target. Changing projects leaves the open conversation with its project</then>
 </rule>
 
 <rule id="hub_access" refs="system.editor_extension">

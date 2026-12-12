@@ -16,6 +16,8 @@ import { viewPage, viewPolicy } from "../../src/hub/page";
 import { Problem, Transport } from "../../src/hub/transport";
 import { fakeHub, withViews } from "../fakehub";
 import { notes } from "../harness";
+import { projectsDoc, projectsNavigation } from "../projects";
+import { nativeNavigation } from "../../navigation-manifest.mjs";
 
 const root = join(__dirname, "../..");
 const manifest = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
@@ -36,13 +38,12 @@ test("the hubs setting: web addresses, each once, as sparrow login names them", 
   assert.deepEqual(withoutHub(withHub([], "https://a.example"), "https://a.example"), []);
 });
 
-test("the manifest: distinct project tools, Jobs in the panel, hub commands and settings on desktop", () => {
+test("the manifest: project tools, live places, hub commands and settings on desktop", () => {
   assert.equal(manifest.name, "heron");
   assert.equal(manifest.displayName, "Sparrow and Heron");
-  const { activitybar, panel } = manifest.contributes.viewsContainers;
-  assert.deepEqual(activitybar.map((c: any) => c.id), ["sparrow", "sparrow-resources", "sparrow-messages", "sparrow-hubs"]);
-  assert.deepEqual([...activitybar, ...panel].map((c: any) => c.icon), ["projects", "resources", "messages", "hubs", "jobs"].map((id) => `images/${id}.svg`));
-  assert.deepEqual(panel.map((c: any) => c.id), ["sparrow-work"]);
+  const { activitybar } = manifest.contributes.viewsContainers;
+  assert.deepEqual(activitybar.map((c: any) => c.id), ["sparrow", "sparrow-places", "sparrow-hubs"]);
+  assert.deepEqual(activitybar.map((c: any) => c.icon), ["projects", "resources", "hubs"].map((id) => `images/${id}.svg`));
   const views = manifest.contributes.views;
   assert.deepEqual(views.sparrow.map((v: any) => v.id), ["sparrow.projects"]);
   assert.equal(views["sparrow-hubs"][0].id, "sparrow.hubs");
@@ -52,10 +53,8 @@ test("the manifest: distinct project tools, Jobs in the panel, hub commands and 
   assert.equal(manifest.contributes.resourceLabelFormatters.find((f: any) => f.scheme === "sparrow").formatting.workspaceSuffix, "Sparrow");
   const projectActions = manifest.contributes.menus["view/title"].filter((m: any) => m.when === "view == sparrow.projects && sparrow.projectActive");
   assert.deepEqual(projectActions.map((m: any) => m.command), ["sparrow.project.pin", "sparrow.project.workspace"]);
-  assert.deepEqual(views["sparrow-resources"], [{ id: "sparrow.resources", name: "Resources", when: "!isWeb && sparrow.resource" }]);
-  assert.deepEqual(views["sparrow-messages"], [{ id: "sparrow.messages", name: "Messages", when: "!isWeb && sparrow.channel" }]);
-  assert.equal(views["sparrow-work"][0].id, "sparrow.jobs");
-  for (const v of [...views.sparrow, ...views["sparrow-work"]]) assert.match(v.when, /!isWeb/);
+  assert.deepEqual(views["sparrow-places"], [{ id: "sparrow.places", name: "Places", when: "!isWeb && sparrow.hasPlaces" }]);
+  for (const v of [...views.sparrow, ...views["sparrow-places"]]) assert.match(v.when, /!isWeb/);
   const hubs = manifest.contributes.configuration.flatMap((c: any) => Object.entries(c.properties)).find(([k]: [string]) => k === "sparrow.hubs");
   assert.deepEqual(hubs?.[1].items, { type: "string" });
   const approve = manifest.contributes.configuration.flatMap((c: any) => Object.entries(c.properties)).find(([k]: [string]) => k === "sparrow.code.approve");
@@ -64,6 +63,32 @@ test("the manifest: distinct project tools, Jobs in the panel, hub commands and 
   assert.deepEqual(sparrow, ["Add Hub…", "Remove Hub", "Sign In", "Sign Out", "Show Job Output", "Refresh", "Go to…", "Copy Link", "Open Link…", "Open Files in New Window", "Open as Workspace", "Switch Workspace…", "Add Facet Files to Workspace", "Open View", "Open", "Open in New Tab", "Primary Action", "Destructive Action", "Actions…", "Add", "Show More", "Load More", "Facet Commands…", "View Actions…", "Switch Project…", "Toggle Project Pin", "Open as Workspace", "Actions…"]);
   const palette = Object.fromEntries(manifest.contributes.menus.commandPalette.map((m: any) => [m.command, m.when]));
   for (const c of manifest.contributes.commands.filter((c: any) => c.category === "Sparrow")) assert.ok(palette[c.command], `${c.command} is hidden on the web or everywhere`);
+});
+
+test("packaging gives unknown groups separate views, with the same project sections the live client sees", () => {
+  const nav = projectsNavigation();
+  for (const n of nav.nodes) if (n.facet === "acme.builds") {
+    n.group = "Work";
+    delete n.destination;
+  }
+  nav.nodes.push({ facet: "acme.projects", id: "about", kind: "page", group: "Work", title: "About work", purpose: "browse", open: { view: "overview" } });
+  const copy = structuredClone(manifest);
+  const { bindings, icons } = nativeNavigation(copy, projectsDoc(), nav, "acme.builds:pipeline");
+  const { panel, activitybar } = copy.contributes.viewsContainers;
+  assert.equal(panel.length, 1);
+  assert.equal(panel[0].title, "Work");
+  assert.match(icons.get(panel[0].icon), /<svg/);
+  const views = copy.contributes.views[panel[0].id];
+  assert.equal(views.length, 3);
+  assert.ok(views.some((v: any) => v.name === "About work"));
+  assert.equal(new Set(bindings.map((b) => b.id)).size, bindings.length);
+  for (const v of views) {
+    assert.ok(bindings.some((b) => b.scoped === (v.name !== "About work") && b.container === panel[0].id && b.id === v.id));
+    assert.equal(v.when, "!isWeb && " + v.id);
+    assert.ok(copy.contributes.commands.some((c: any) => c.command === v.id + ".open"));
+  }
+  assert.ok(activitybar.some((a: any) => a.title === "Newsletters"));
+  assert.doesNotMatch(JSON.stringify(copy), /acme\.builds|field\.bulletins|project-builds/);
 });
 
 test("icons: each Lucide name maps to a codicon the font has, and the rest to symbol-misc", () => {

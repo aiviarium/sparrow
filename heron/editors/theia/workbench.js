@@ -1,0 +1,42 @@
+import keyboardModule from '@theia/core/lib/browser/keyboard/browser-keyboard-module'
+import { Container } from '@theia/core/shared/inversify'
+import { frontendApplicationModule } from '@theia/core/lib/browser/frontend-application-module'
+import { loggerFrontendModule } from '@theia/core/lib/browser/logger-frontend-module'
+import windowModule from '@theia/core/lib/browser/window/browser-window-module'
+import menuModule from '@theia/core/lib/browser/menu/browser-menu-module'
+import { ApplicationShell, ApplicationShellOptions } from '@theia/core/lib/browser/shell/application-shell'
+import { ViewContainer, ViewContainerIdentifier } from '@theia/core/lib/browser/view-container'
+import { Widget } from '@theia/core/lib/browser/widgets'
+import { ILoggerServer } from '@theia/core/lib/common/logger-protocol'
+import { LocalConnectionProvider, RemoteConnectionProvider } from '@theia/core/lib/browser/messaging/service-connection-provider'
+import { WebSocketConnectionProvider } from '@theia/core/lib/browser/messaging/ws-connection-provider'
+import { PreferenceScope, ValidPreferenceScopes } from '@theia/core/lib/common/preferences'
+import './workbench.css'
+
+const c = new Container()
+c.load(frontendApplicationModule, windowModule, menuModule, keyboardModule, loggerFrontendModule)
+c.rebind(ValidPreferenceScopes).toConstantValue([PreferenceScope.Default, PreferenceScope.Session])
+c.rebind(ApplicationShellOptions).toConstantValue({ leftPanel: { initialSizeRatio: Math.max(0.20, Math.min(0.46, 325 / window.innerWidth)) } })
+c.rebind(ILoggerServer).toConstantValue({
+  async child() {}, async getLogLevel() { return 40 }, async log(name, level, msg) { console.warn(name, msg) }
+})
+// Sparrow is the only backend. Core services can register handlers locally.
+const local = { createProxy(path, target) { return target } }
+for (const key of [LocalConnectionProvider, RemoteConnectionProvider, WebSocketConnectionProvider]) c.bind(key).toConstantValue(local)
+export const shell = c.get(ApplicationShell)
+
+Widget.attach(shell, document.body)
+window.addEventListener('resize', () => shell.update())
+// A scope can disappear between showing a part and Theia's next layout frame.
+class Area extends ViewContainer {
+  applyPendingPartSizes() {
+    if (!this.isDisposed) super.applyPendingPartSizes()
+  }
+}
+
+export function createContainer(options) {
+  const local = c.createChild()
+  local.bind(ViewContainerIdentifier).toConstantValue(options)
+  local.bind(ViewContainer).to(Area).inSingletonScope()
+  return local.get(ViewContainer)
+}

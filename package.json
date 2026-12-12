@@ -12,6 +12,7 @@
     "heron/web/samples/docs-site",
     "heron/web/samples/docs-theme",
     "heron/editors/vscode",
+    "heron/editors/theia",
     "heron/grammar/tree-sitter-sparrow"
   ],
   "scripts": {

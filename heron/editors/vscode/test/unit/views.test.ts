@@ -267,7 +267,7 @@ test("an entry opens its view with the note at hand; a failing call is shown as 
   const v = await openView(nm, "acme.notes", notes.main, { listNotes: () => [n7] });
   const id = v.page.body[0].id;
   await v.session.receive({ t: "open", id, key: '"n_7"' });
-  assert.deepEqual(v.seen.opened, [{ hub: "https://hub.example", facet: "acme.notes", view: "note", title: "Plan the week", input: { type: 64, value: "n_7" } }]);
+  assert.deepEqual(v.seen.opened, [{ hub: "https://hub.example", facet: "acme.notes", view: "note", title: "Plan the week", itemTitle: "Plan the week", input: { type: 64, value: "n_7" } }]);
   const bad = await openView(nm, "acme.notes", notes.main, {});
   const c = only(bad.page.body[0], "collection");
   assert.equal(c.status.state, "error");

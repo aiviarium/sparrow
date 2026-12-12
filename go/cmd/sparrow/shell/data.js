@@ -109,7 +109,7 @@ function recordPart(n, cx, ctx) {
       case 'url': return el('a', { href: f.href, target: '_blank', rel: 'noopener noreferrer' }, f.value)
       case 'image': return el('img', { class: 'thumb', src: f.src, alt: f.label, loading: 'lazy' })
       case 'id': return el('span', { class: 'idv' }, el('code', {}, f.text), el('button', { type: 'button', class: 'quiet small icon-only', 'aria-label': 'Copy', onclick: () => copy(f.text) }, icon('copy')))
-      case 'ref': return el('a', { href: env.href(f.link) }, f.text)
+      case 'ref': return el('a', { href: env.href(f.link, undefined, cx.facet) }, f.text)
       case 'badge': return chip(f.badge)
       default: return tree(f.tree)
     }
@@ -141,7 +141,7 @@ function recordPart(n, cx, ctx) {
     const leadBar = lead && el('div', { class: 'acts' })
     if (lead) commandBar(leadBar, lead.actions, cx, { key: ctx.key + '/lead', kids: ctx.kids }, true)
     const to = lead?.open?.t === 'link' && lead.open
-    const name = to ? el('a', { href: env.href(to), onclick: (ev) => { if (to.present === 'dialog' || to.present === 'sheet') { ev.preventDefault(); openLink(to, cx) } } }, h.title ?? '') : h.title ?? ''
+    const name = to ? el('a', { href: env.href(to, undefined, cx.facet), onclick: (ev) => { if (to.present === 'dialog' || to.present === 'sheet') { ev.preventDefault(); openLink(to, cx) } } }, h.title ?? '') : h.title ?? ''
     add(box,
       el('div', { class: 'heading' }, h.image ? el('img', { class: 'thumb', src: h.image, alt: '', loading: 'lazy' }) : lead?.icon && el('span', { class: 'lead-icon' }, icon(lead.icon)),
         el('div', { class: 'who' }, el('h2', {}, name), h.subtitle && el('p', { class: 'sub' }, h.subtitle),
@@ -240,14 +240,14 @@ function collectionPart(n, cx, ctx) {
     if (n.select && e.key !== undefined) {
       return el('button', { type: 'button', class: 'title', 'data-stop': '', 'aria-pressed': n.select.many ? String(isIn(e)) : undefined, 'aria-current': !n.select.many && isIn(e) ? 'true' : undefined, onclick: () => pick(e, all) }, e.title)
     }
-    if (open) return el('a', { class: 'title', 'data-stop': '', href: env.href(open, from), onclick: (ev) => { if (open.present === 'dialog' || open.present === 'sheet') { ev.preventDefault(); openLink(open, cx, from) } } }, label)
+    if (open) return el('a', { class: 'title', 'data-stop': '', href: env.href(open, from, cx.facet), onclick: (ev) => { if (open.present === 'dialog' || open.present === 'sheet') { ev.preventDefault(); openLink(open, cx, from) } } }, label)
     return el('span', { class: 'title' }, label)
   }
 
   const acts = (e, k) => {
     const bar = el('div', { class: 'acts' })
     commandBar(bar, e.actions, cx, { key: ctx.key + '/e/' + k, kids: rows }, true)
-    const open = n.select && e.open?.t === 'link' && el('a', { class: 'btn emph-quiet compact icon-only', href: env.href(e.open, { key: e.id }), title: 'Open ' + e.title, 'aria-label': 'Open ' + e.title }, icon('arrow-up-right'))
+    const open = n.select && e.open?.t === 'link' && el('a', { class: 'btn emph-quiet compact icon-only', href: env.href(e.open, { key: e.id }, cx.facet), title: 'Open ' + e.title, 'aria-label': 'Open ' + e.title }, icon('arrow-up-right'))
     return open || e.actions.length ? el('div', { class: 'row-acts' }, open, bar) : null
   }
 
@@ -424,7 +424,7 @@ function collectionPart(n, cx, ctx) {
         each: (x) => {
           if (mine !== gen) return
           es = x
-          env.seen(n, es)
+          env.seen?.(n, es)
           loaded = true
           if (!frame) requestAnimationFrame(() => { frame = false; if (!ctx.life.signal.aborted) draw() }) // a stream draws once for the items that come together
           frame = true
@@ -434,9 +434,10 @@ function collectionPart(n, cx, ctx) {
       es = r.entries
       token = r.more
       loaded = true
-      env.seen(n, es)
+      env.seen?.(n, es)
       draw()
       put(status, n.stream && note('The stream ended.'))
+      if (progress && !signal.aborted) env.followEnded?.()
     } catch (e) {
       if (mine !== gen || signal.aborted || e.name === 'AbortError') return
       if (lostAccess(e.problem)) {
@@ -444,7 +445,7 @@ function collectionPart(n, cx, ctx) {
         chosen.clear()
         next = token = undefined
         loaded = false
-        env.seen(n, es)
+        env.seen?.(n, es)
         draw()
       }
       status.replaceChildren(failure(n.f, e, () => run(next)))

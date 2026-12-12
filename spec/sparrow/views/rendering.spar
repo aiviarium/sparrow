@@ -37,7 +37,7 @@ rendering: section {
 
     display_options: rule(parts.renderer) {
       must {{ draw, for a `Display`, the part of the value its `path` reaches, only the parts its `fields` reach of each struct item, in their order, only the latest item of a stream when `latest` is true, and the elements of its `each` with each [item](#views.model.item_at_hand) }}
-      then {{ where the part is a list of structs, the table of its items has a column for each of the `fields`, or for every field without them, and the elements of an item's `each` stand in the row of the item }}
+      then {{ for a single struct with elements in `each`, draw those elements and only the fields explicitly requested. Do not repeat the entire struct beside its authored presentation. Where the part is a list of structs, the table of its items has a column for each of the `fields`, or for every field without them, and the elements of an item's `each` stand in the row of the item }}
     }
 
     @display("Command list")
@@ -190,7 +190,7 @@ rendering: section {
     }}
 
     compact_entries: rule(parts.renderer) {
-      should {{ keep compact choices short and make the selected one clear. In a compact choice or timeline, omit a zero count badge. Keep measurements and nonzero counts. Let long names and commands wrap clear of one another }}
+      should {{ keep compact choices short and make the selected one clear. In a compact list or timeline, omit a zero count badge. Keep measurements and nonzero counts. Let long names and commands wrap clear of one another }}
     }
 
     timeline_body: rule(parts.renderer) {

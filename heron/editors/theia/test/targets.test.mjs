@@ -1,0 +1,33 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { href, projectAreas, scopedAreas, tabKey, target } from '../targets.js'
+
+test('links carry only the type and wire value, including cross-facet inputs', () => {
+  const link = { facet: 'example.notes', view: 'inspect', input: { type: 76, value: 'blue/#1', schema: {} } }
+  const route = target(href(link, undefined, 'example.catalogue'))
+  assert.deepEqual(route, { facet: link.facet, view: link.view, input: { type: 76, value: 'blue/#1' }, address: {} })
+  assert.equal(tabKey('north', route), tabKey('north', link))
+  assert.notEqual(tabKey('north', route), tabKey('south', route))
+  assert.notEqual(tabKey('north', route), tabKey('north', { ...route, input: { value: 'blue/#1' } }))
+})
+
+test('local links use the issuing facet and reject malformed input', () => {
+  const t = target(href({ view: 'entry', input: { value: 0 } }, undefined, 'example.journal'))
+  assert.equal(t.facet, 'example.journal')
+  assert.deepEqual(t.input, { value: 0 })
+  assert.equal(target('#/?view=unknown'), undefined)
+  assert.equal(target('#/?view=a:b&input=%7B'), undefined)
+  assert.deepEqual(target('#/?api=example.entries'), { api: 'example.entries' })
+  assert.notEqual(tabKey('', { place: 'a' }), tabKey('', { place: 'b' }))
+})
+
+test('withdrawing the last local section never substitutes an unfiltered hub section', () => {
+  const group = 'Observations'
+  const scoped = { scoped: true, nodes: [{ key: 'example.project:readings', group }] }
+  const global = { scoped: false, nodes: [{ key: 'example.thermometer:list', group }] }
+  const other = { scoped: false, nodes: [{ key: 'example.catalogue:tags' }] }
+  const previous = projectAreas([scoped, other])
+  assert.deepEqual(scopedAreas([other, global], previous), [other])
+  assert.deepEqual(scopedAreas([other, scoped], previous), [other, scoped])
+  assert.deepEqual(scopedAreas([other, global], new Set()), [other, global])
+})

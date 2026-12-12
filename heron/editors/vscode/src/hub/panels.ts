@@ -105,7 +105,7 @@ class Editor implements OpenView, vscode.Disposable {
     const key = memoKey(this.id, this.account);
     return new Session(
       {
-        hub: to.hub, facet: to.facet, view: to.built ? undefined : to.view, host: deps.host(), delay: this.delay,
+        hub: to.hub, facet: to.facet, view: to.built ? undefined : to.view, host: deps.host(), delay: this.delay, itemTitle: to.itemTitle,
         retitle: (t) => {
           panel.title = editorTitle(to.area, t);
           this.focus(this);
