@@ -9,11 +9,13 @@ import type { CodeEntry, Facet } from "../../../../../go/cmd/sparrow/shell/view.
 import { codeHost, type Code } from "./code";
 import type { Host } from "./commands";
 import { unauthenticated, type Hub } from "./hub";
+import type { ModuleCommands } from "./modulecommands";
 import { problemV } from "./blocks";
 import type { ThemeV } from "./protocol";
 
 export interface ModuleEnv {
   host: Host;
+  commands?: ModuleCommands;
   /** The API a module is given as `host`: the `vscode` namespace. */
   vscode: unknown;
   theme(): ThemeV;
@@ -37,6 +39,7 @@ interface Running {
 export class Modules {
   /** By hub, facet and hash: a module is activated once. */
   private running = new Map<string, Running>();
+  private generation = 0;
 
   constructor(
     private readonly code: Code,
@@ -45,22 +48,26 @@ export class Modules {
 
   /** Runs the modules the facets of these hubs bring, and ends those of facets that are gone, of changed modules and of hubs that aren't listed; settles when they have started and ended. */
   async sync(hubs: Hub[]): Promise<void> {
+    const generation = ++this.generation;
+    if (this.code.never) hubs = [];
     const urls = new Set(hubs.map((h) => h.url));
     const ended = [...this.running].filter(([, r]) => !urls.has(r.hub)).map(([k, r]) => this.end(k, r));
-    await Promise.all([...ended, ...hubs.map((h) => this.one(h))]);
+    await Promise.all([...ended, ...hubs.map((h) => this.one(h, generation))]);
   }
 
-  private async one(hub: Hub) {
+  private async one(hub: Hub, generation: number) {
     let facets: Facet[] = [];
     try {
       facets = Object.values((await hub.model()).facets);
     } catch (e) {
       if (!unauthenticated(e)) return void hub.reload(); // not listed now: what runs goes on, and the next listing asks again
     }
+    if (generation !== this.generation) return;
     const want = new Map<string, { f: Facet; e: CodeEntry }>();
     if (!this.code.never) for (const f of facets) for (const e of modulesFor(f, "vscode")) want.set(`${hub.url}\n${f.name}\n${e.hash}`, { f, e });
     // What a module changed to replaces is disposed of before the new one is activated, so they can't hold the same command.
     await Promise.all([...this.running].filter(([k, r]) => r.hub === hub.url && !want.has(k)).map(([k, r]) => this.end(k, r)));
+    if (generation !== this.generation) return;
     const started = [...want].filter(([k]) => !this.running.has(k)).map(([k, w]) => {
       const r = this.start(hub, w.f, w.e);
       this.running.set(k, r);
@@ -90,8 +97,12 @@ export class Modules {
           state: this.code.state, theme: this.env.theme, signal: stopped.signal,
         }),
       );
-      out = await m.activate(link, this.env.vscode);
+      const registerCommand = this.env.commands?.forModule({ hub: hub.url, facet: f.name }, stopped.signal);
+      out = await m.activate(Object.assign(link, { registerCommand }), this.env.vscode);
     })().catch((err) => {
+      if (stopped.signal.aborted) return;
+      stopped.abort();
+      link?.close();
       const p = problemV(undefined, f, err);
       this.env.host.fail(`${f.title}: can't run ${e.name ?? "its module"}: ${p.detail || p.title}`, p.signIn ? hub.url : undefined);
     });
@@ -118,6 +129,7 @@ export class Modules {
   }
 
   dispose() {
+    this.generation++;
     for (const [k, r] of this.running) void this.end(k, r);
   }
 }

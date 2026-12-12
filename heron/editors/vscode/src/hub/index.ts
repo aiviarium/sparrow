@@ -17,6 +17,7 @@ import type { MoreNode, PlaceNode } from "./items";
 import { collectionOf } from "../../../../../go/cmd/sparrow/shell/nav.js";
 import type { Node } from "../../../../../go/cmd/sparrow/shell/view.js";
 import { Modules } from "./modules";
+import { ModuleCommands } from "./modulecommands";
 import { guessHub, Mount, type MountedHub } from "./mount";
 import { activateNavigation, rememberPlace, type Navigation } from "./navigate";
 import { Navigators } from "./navigator";
@@ -87,7 +88,11 @@ export function activateHubs(ctx: vscode.ExtensionContext): HubApi {
     open: (to) => panels.open(to).then(() => undefined),
     signIn: (hub) => Promise.resolve(vscode.commands.executeCommand("sparrow.signIn", hub)),
   });
-  const modules = new Modules(code, { host, vscode, theme: () => ({ kind: kindOf(vscode.window.activeColorTheme.kind), tokens: {} }) });
+  const commands = new ModuleCommands(host, vscode.commands.registerCommand, () => panels.active()?.target, (menu) => {
+    void vscode.commands.executeCommand("setContext", "sparrow.facetCommands", menu);
+    projects.redraw();
+  });
+  const modules = new Modules(code, { host, commands, vscode, theme: () => ({ kind: kindOf(vscode.window.activeColorTheme.kind), tokens: {} }) });
   /** Lists the hubs' facets again, for the modules they bring. */
   const listed = () => void modules.sync(hubs.sync(configured()));
   const panels = new Panels(ctx.extensionUri, {
@@ -147,7 +152,7 @@ export function activateHubs(ctx: vscode.ExtensionContext): HubApi {
     projects.reload(hub, facet);
   };
 
-  const projects = projectViews(ctx, navigators, configured, navigation.window, host, changed);
+  const projects = projectViews(ctx, navigators, configured, navigation.window, host, changed, commands);
   const refresh = () => { tree.refresh(); projects.reset(); };
 
   /** Presses a command of a thing: the one with the intent asked for, or one a person picks. */
@@ -222,6 +227,7 @@ export function activateHubs(ctx: vscode.ExtensionContext): HubApi {
       listed();
     }),
     vscode.commands.registerCommand("sparrow.openView", openView),
+    vscode.commands.registerCommand("sparrow.facetCommands", () => commands.menu()),
     vscode.commands.registerCommand("sparrow.place.open", (arg) => openPlace(arg)),
     vscode.commands.registerCommand("sparrow.place.keep", (arg) => openPlace(arg, "keep")),
     vscode.commands.registerCommand("sparrow.entry.primary", (arg?: unknown) => entryCommand(arg, "Primary Action", intended("primary"))),

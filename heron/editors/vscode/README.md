@@ -117,6 +117,21 @@ the result. The other requests are `open({ facet, view, input })`, `notify({ tex
 where the code runs and its theme, and `on('theme' | 'context', handler)`, which returns what
 to dispose of.
 
+In VS Code an approved module can use `bridge.registerCommand(id, run, options)` to share
+one command across hubs. The handler gets `{ hub, facet, view?, input? }` from an explicit
+target or the active editor for `options.view`. A hub alone selects that hub's handler.
+A command with a title appears in **Sparrow: Facet Commands…**. Add an `entry` predicate
+to offer it on matching rows in Resources instead. The row must open this facet's named
+view with a typed input. Check the record again before acting on it.
+
+```js
+export function activate(bridge) {
+  return bridge.registerCommand('acme.notes.preview', async ({ input }) => {
+    if (input) await bridge.open({ view: 'preview', input: input.value })
+  }, { title: 'Preview Note', view: 'note', entry: note => note.published === true })
+}
+```
+
 **Calls of any other shape** are made with `bridge.stream(method, input, facet)`, which returns
 the call at once: a server stream, a client stream, a bidirectional one, an upload, a download,
 and a method whose input has a `sparrow.ByteStream` field (a TCP connection as bytes both
@@ -151,7 +166,7 @@ A terminal session, as a module adds it:
 
 ```js
 export function activate(bridge, vscode) {
-  const open = vscode.commands.registerCommand('acme.shells.open', () => {
+  const open = bridge.registerCommand('acme.shells.open', () => {
     const out = new vscode.EventEmitter()
     const text = new TextDecoder()
     let call
@@ -168,7 +183,7 @@ export function activate(bridge, vscode) {
         close: () => call?.cancel(),
       },
     }).show()
-  })
+  }, { title: 'Open Shell' })
   return { dispose: () => open.dispose() }
 }
 ```

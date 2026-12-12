@@ -3,8 +3,9 @@
 import * as vscode from "vscode";
 import { titleOf } from "../../../../../go/cmd/sparrow/shell/nav.js";
 import { applyWrites, choose, type Node } from "../../../../../go/cmd/sparrow/shell/view.js";
-import { pickCommand, runCommand, type Host } from "./commands";
+import { runCommand, targetOf, type Host } from "./commands";
 import { codicon } from "./icons";
+import type { EntryAction, ModuleCommands } from "./modulecommands";
 import { idOf, type Navigators, type Snapshot } from "./navigator";
 import { catalog, Destination, placesOf, type Project } from "./projects";
 import type { WindowScope } from "./navigate";
@@ -42,7 +43,7 @@ class Rows implements vscode.TreeDataProvider<Row> {
   }
 }
 
-function group(d: Destination, host: Host, changed: (hub: string, facet: string) => void): Row {
+function group(d: Destination, host: Host, changed: (hub: string, facet: string) => void, modules: ModuleCommands): Row {
   const { project: p, here } = d;
   const { nav, snapshot, hub } = p;
   const title = titleOf(snapshot.m, here.node);
@@ -54,9 +55,8 @@ function group(d: Destination, host: Host, changed: (hub: string, facet: string)
   if (!binding) return row;
   const { feed, calls } = binding;
   const facet = here.node.facet;
-  const command = async (nodes: Node[]) => {
-    const n = await pickCommand(host, title, nodes);
-    if (!n || !current()) return;
+  const command = async (n: Node) => {
+    if (!current()) return;
     const write = async (result?: unknown) => {
       if (!current() || (n.t !== "action" && n.t !== "form") || !n.write.length) return;
       const at = n.me ? { ...n.at, item: { schema: n.me.output, value: result } } : n.at;
@@ -75,13 +75,22 @@ function group(d: Destination, host: Host, changed: (hub: string, facet: string)
         if (!current() || !feed.entries.includes(e)) return;
         const { select } = feed.node;
         if (select) return page({ [select.state]: choose(feed.node, feed.entries, [e]) });
-        if (e.open?.t === "link") return command([e.open]);
+        if (e.open?.t === "link") return command(e.open);
         return page();
       }, [e.status?.text, e.subtitle, ...e.badges?.map((b) => b.text) ?? []].filter(Boolean).join(" · "));
       item.tooltip = e.summary;
-      if (e.actions.length) {
+      const actions: EntryAction[] = [];
+      for (const n of e.actions) {
+        if (n.t === "link" || ((n.t === "form" || n.t === "action") && n.enabled)) actions.push({ label: n.label, run: () => command(n) });
+      }
+      if (e.open?.t === "link") actions.push(...modules.actions(facet, targetOf({ hub, facet }, e.open), e.thing.value));
+      if (actions.length) {
         item.contextValue = "destinationActions";
-        item.actions = async () => { if (current() && feed.entries.includes(e)) await command(e.actions); };
+        item.actions = async () => {
+          if (!current() || !feed.entries.includes(e)) return;
+          const pick = await host.pick({ title: e.title, items: actions.map((value) => ({ label: value.label, value })) });
+          if (pick && current() && feed.entries.includes(e)) await (pick.value as EntryAction).run();
+        };
       }
       rows.push(item);
     }
@@ -89,7 +98,7 @@ function group(d: Destination, host: Host, changed: (hub: string, facet: string)
     if (!rows.length) rows.push(new Row(feed.status.state === "loading" ? "Loading…" : feed.node.empty || "No entries", "info"));
   }
   for (const n of binding.actions) {
-    if (n.t === "link" || ((n.t === "form" || n.t === "action") && n.enabled)) rows.push(new Row(n.label, codicon(n.icon), () => command([n])));
+    if (n.t === "link" || ((n.t === "form" || n.t === "action") && n.enabled)) rows.push(new Row(n.label, codicon(n.icon), () => command(n)));
   }
   row.children = rows;
   row.collapsibleState = vscode.TreeItemCollapsibleState.Expanded;
@@ -99,12 +108,12 @@ function group(d: Destination, host: Host, changed: (hub: string, facet: string)
 class Section extends Rows {
   private sources: Destination[] = [];
   private project?: Project;
-  constructor(id: string, readonly role: string, host: Host, changed: (hub: string, facet: string) => void) {
+  constructor(id: string, readonly role: string, host: Host, changed: (hub: string, facet: string) => void, modules: ModuleCommands) {
     super(id);
-    this.draw = () => this.set(this.sources.map((d) => group(d, host, changed)));
+    this.draw = () => this.set(this.sources.map((d) => group(d, host, changed, modules)));
     this.view.onDidChangeVisibility(() => this.show(this.project));
   }
-  private draw: () => void;
+  readonly draw: () => void;
 
   show(p?: Project) {
     this.project = p;
@@ -127,9 +136,9 @@ class Section extends Rows {
   }
 }
 
-export function projectViews(ctx: vscode.ExtensionContext, navs: Navigators, urls: () => string[], window: WindowScope, host: Host, changed: (hub: string, facet: string) => void) {
+export function projectViews(ctx: vscode.ExtensionContext, navs: Navigators, urls: () => string[], window: WindowScope, host: Host, changed: (hub: string, facet: string) => void, modules: ModuleCommands) {
   const list = new Rows("projects");
-  const sections = [new Section("resources", "resource", host, changed), new Section("messages", "channel", host, changed), new Section("jobs", "job", host, changed)];
+  const sections = [new Section("resources", "resource", host, changed, modules), new Section("messages", "channel", host, changed, modules), new Section("jobs", "job", host, changed, modules)];
   const snapshots = new Map<string, Snapshot | undefined>();
   const collections = new Set<string>();
   const releases = new Map<string, () => void>();
@@ -247,5 +256,9 @@ export function projectViews(ctx: vscode.ExtensionContext, navs: Navigators, url
     }),
   );
   void refresh();
-  return { reset, reload(hub: string, facet: string) { for (const section of sections) section.reload(hub, facet); } };
+  return {
+    reset,
+    redraw() { if (!disposed) for (const section of sections) section.draw(); },
+    reload(hub: string, facet: string) { for (const section of sections) section.reload(hub, facet); },
+  };
 }

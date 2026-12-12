@@ -387,6 +387,36 @@ it("a facet's own editor is drawn in a frame of its view, and the host makes its
   await hub!.close();
 });
 
+it("one approved command routes to its chosen hub until the last registration ends", async () => {
+  const routed = asset("sparrow.module", "route", `export function activate(bridge) {
+    return bridge.registerCommand("acme.notes.route", t => [bridge.context().hub, t.input?.value], { view: "note" });
+  }
+  // ${stamp}`, ["vscode"]);
+  const doc = JSON.parse(JSON.stringify(notes));
+  doc.tags[0]["x-sparrow-code"] = [routed.entry];
+  const start = () => fakeHub({ openapi: doc, call: (r) => r.path.startsWith("/sparrow/assets/") ? routed.bytes : answers(r) });
+  const a = await start(), b = await start();
+  const id = "acme.notes.route";
+  const run = (hub: string) => vscode.commands.executeCommand<string[]>(id, { hub, facet: "acme.notes", view: "note", input: { type: 6, value: "n_7" } });
+  try {
+    await answering(async (seen) => {
+      await setHubs([a.url, b.url]);
+      await until("both approved commands", async () => (await hasCommand(id)) && (await run(a.url))?.[0] === a.url && (await run(b.url))?.[0] === b.url);
+      ok(seen.asked.length === 2, "each hub requires its own approval");
+      ok((await run(b.url))[1] === "n_7", "the chosen record reaches the handler");
+      await setHubs([a.url]);
+      await until("the removed hub to stop", async () => !(await run(b.url)));
+      ok((await run(a.url))[0] === a.url, "the other hub still has the command");
+      await setHubs([]);
+      await until("the command to go", async () => !(await hasCommand(id)));
+    });
+  } finally {
+    await setHubs([]);
+    await a.close();
+    await b.close();
+  }
+});
+
 placesTests(it, () => api);
 navigationTests(it, () => api);
 

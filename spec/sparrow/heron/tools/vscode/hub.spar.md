@@ -81,6 +81,16 @@ views, so the two draw one view each in their own way and make the same calls.
 <then>a facet can add commands, status bar items, editors and anything else the `vscode` API offers</then>
 </rule>
 
+<rule id="hub_module_commands" refs="system.editor_extension">
+<must>let an approved module use `bridge.registerCommand(id, run, options)` to share one VS Code command across hubs. Keep a handler for each hub and facet until its registration or its module ends. An explicit target names the hub and may name the facet, view and typed input. Route a command without a target to the active editor of the matching facet and `options.view` when possible. Ask which hub only where the choice is still open</must>
+<then>the handler receives the chosen hub and facet and, for a matching view, its name and input. An invalid target or a choice that has since gone away runs nothing. Removing a hub keeps the command on the others</then>
+</rule>
+
+<rule id="hub_module_entries" refs="system.editor_extension">
+<must>offer a registered command with a title and an `entry` predicate alongside a resource's actions only when its collection belongs to that module's hub and facet, the entry opens the named view there with a typed input and the predicate accepts the entry. Pass that same target on selection. Offer titled commands without a predicate in `Facet Commands`</must>
+<then>the module can check the selected record again before it acts. The ordinary actions and links work whether or not a module runs. A view alone cannot register or invoke an editor command</then>
+</rule>
+
 <rule id="hub_modules_at_start" refs="system.editor_extension">
 <must>start with every window once it has started, connect the hubs the person keeps and run their approved modules then, as again whenever the extension host starts over</must>
 <then>what a module adds, as a file system a workspace folder names, is there in a window that opens with it and after VS Code restarts its extension host, as it does when a window's first folder is added</then>

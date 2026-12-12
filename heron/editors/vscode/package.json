@@ -224,6 +224,12 @@
         "category": "Sparrow"
       },
       {
+        "command": "sparrow.facetCommands",
+        "title": "Facet Commands…",
+        "category": "Sparrow",
+        "icon": "$(tools)"
+      },
+      {
         "command": "sparrow.viewActions",
         "title": "View Actions…",
         "category": "Sparrow",
@@ -256,6 +262,10 @@
     ],
     "menus": {
       "editor/title": [
+        {
+          "command": "sparrow.facetCommands",
+          "when": "activeWebviewPanelId == sparrow.view && sparrow.facetCommands"
+        },
         {
           "command": "heron.openPreviewToSide",
           "when": "editorLangId == sparrow || editorLangId == sparrow-md",
@@ -397,6 +407,10 @@
         }
       ],
       "commandPalette": [
+        {
+          "command": "sparrow.facetCommands",
+          "when": "sparrow.facetCommands"
+        },
         {
           "command": "sparrow.openView",
           "when": "false"
