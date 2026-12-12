@@ -1213,7 +1213,7 @@ function checkDirectory(v) {
 // 1 bool, 3 uint, 6 string, 8 timestamp; [4] is a byte stream. read and watch end their output (0x10), write its input (0x8).
 const FILES_TYPES = [
   [1, 64, 'FileType', [64, 65], {}],
-  [0, 65, 'FileStat', [[0, 'type', 64, 0, {}], [1, 'size', 3, 0, {}], [2, 'modified', 8, 0, {}], [3, 'created', 8, 1, {}], [4, 'readonly', 1, 1, {}], [5, 'link', 1, 1, {}], [6, 'mediaType', 6, 1, {}]], 0, {}],
+  [0, 65, 'FileStat', [[0, 'type', 64, 0, {}], [1, 'size', 3, 0, {}], [2, 'modified', 8, 0, {}], [3, 'created', 8, 1, {}], [4, 'readonly', 1, 1, {}], [5, 'link', 1, 1, {}], [6, 'mediaType', 6, 1, {}], [7, 'revision', 6, 1, {}]], 0, {}],
   [0, 66, 'FileEntry', [[0, 'name', 6, 0, {}], [1, 'type', 64, 0, {}], [2, 'size', 3, 1, {}], [3, 'modified', 8, 1, {}], [4, 'link', 1, 1, {}]], 0, {}],
   [3, 67, 'FileEntries', [0, 66], {}],
   [1, 68, 'ChangeKind', [66, 67, 68], {}],
@@ -1221,7 +1221,7 @@ const FILES_TYPES = [
   [0, 70, 'StatInput', [[0, 'path', 6, 0, {}]], 0, {}],
   [0, 71, 'ListInput', [[0, 'path', 6, 0, {}]], 0, {}],
   [0, 72, 'ReadInput', [[0, 'path', 6, 0, {}], [1, 'offset', 3, 1, {}], [2, 'length', 3, 1, {}]], 0, {}],
-  [0, 73, 'WriteInput', [[0, 'path', 6, 0, {}], [1, 'data', [4], 0, {}], [2, 'create', 1, 1, {}], [3, 'overwrite', 1, 1, {}]], 0, {}],
+  [0, 73, 'WriteInput', [[0, 'path', 6, 0, {}], [1, 'data', [4], 0, {}], [2, 'create', 1, 1, {}], [3, 'overwrite', 1, 1, {}], [4, 'revision', 6, 1, {}]], 0, {}],
   [0, 74, 'MakeDirectoryInput', [[0, 'path', 6, 0, {}]], 0, {}],
   [0, 75, 'DeleteInput', [[0, 'path', 6, 0, {}], [1, 'recursive', 1, 1, {}]], 0, {}],
   [0, 76, 'RenameInput', [[0, 'from', 6, 0, {}], [1, 'to', 6, 0, {}], [2, 'overwrite', 1, 1, {}]], 0, {}],
@@ -1247,7 +1247,7 @@ function checkFiles(v) {
   checkSchema(v);
   const iface = v.input;
   checkEq(iface[0], 'sparrow.files', v, 'interface name');
-  checkEq(iface[1], '1.0.0', v, 'interface version');
+  checkEq(iface[1], '1.1.0', v, 'interface version');
   const c = canonicalIface(iface);
   check(eqTJ(c[2], FILES_TYPES), v, 'types 64-77 with names, fields and flags');
   check(eqTJ(c[4], FILES_SIGILS), v, 'the sigils of FileType and ChangeKind');

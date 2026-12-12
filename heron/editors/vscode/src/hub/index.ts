@@ -7,6 +7,7 @@ import { Code } from "./code";
 import { intended, pickCommand, runCommand } from "./commands";
 import { projectViews } from "./destinations";
 import { filesFacets } from "./files";
+import { revisions } from "./revisions";
 import { SparrowFiles } from "./filesystem";
 import { FrameServer } from "./frameserver";
 import { Hub, Hubs, unauthenticated } from "./hub";
@@ -57,7 +58,8 @@ export function activateHubs(ctx: vscode.ExtensionContext): HubApi {
         open: (facet, method, input, sink, signal) => hub.channel(facet, 0, method, input, sink, signal),
       };
     });
-  const files = new SparrowFiles(new Mount(mounted, { log: (t) => log.appendLine(t) }), {
+  const mount = new Mount(mounted, { log: (t) => log.appendLine(t) });
+  const files = new SparrowFiles(mount, {
     signIn: (url) => void offerSignIn(hubs.at(url), "Can't read the files"),
     addHub: (authority) =>
       void vscode.window
@@ -80,6 +82,7 @@ export function activateHubs(ctx: vscode.ExtensionContext): HubApi {
   });
   const frames = new FrameServer();
   const host = vscodeHost({
+    revision: revisions(ctx, mount),
     panels: () => panels,
     open: (to) => panels.open(to).then(() => undefined),
     signIn: (hub) => Promise.resolve(vscode.commands.executeCommand("sparrow.signIn", hub)),

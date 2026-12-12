@@ -6,6 +6,7 @@ import {
   applyWrites, carryState, checkForm, fileName, formInput, initialState, kind, markdown, patchView, planView, shape, thenLink, writeState,
   type CodeEntry, type Download, type Facet, type FormNode, type LinkNode, type Node, type PatchJson, type State, type Typed, type ViewJson, type ViewNode, type WriteJson, type At,
 } from "../../../../../go/cmd/sparrow/shell/view.js";
+import { downloadTarget } from "./download";
 import { cmdOf, cmdsOf, headingV, problemV, type Registered } from "./blocks";
 import type { State as CodeState } from "./code";
 import { askNative, type Host } from "./commands";
@@ -516,7 +517,7 @@ export class Session {
     if (me.outStream && !(n as { each?: unknown }).each) return { kind: "stream", items: out as AsyncIterable<unknown> };
     if (me.download) {
       const d = out as Download;
-      if (d.bytes) await this.env.host.save({ name: fileName(me, d.type), data: d.bytes });
+      if (d.bytes) await this.env.host.save({ name: fileName(me, d.type), data: d.bytes, target: downloadTarget(this.env.hub, model, n, d.rest) });
       return { kind: "done", result: d.rest, ...(d.rest !== undefined ? { show: d.rest } : {}) };
     }
     const shows = !!n.result && !n.then && kind(shape(model, me.output)) !== "unit";

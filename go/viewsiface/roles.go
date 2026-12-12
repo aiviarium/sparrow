@@ -24,7 +24,7 @@ const (
 
 // AllRoles are all the roles.
 var AllRoles = []Role{RoleID, RoleTitle, "subtitle", "summary", RoleBody, "media_type", "status", "progress", RoleCreated, "updated", RoleTime,
-	"person", "image", "url", "tag", RoleParent, RoleFacet}
+	"person", "image", "url", "tag", RoleParent, RoleFacet, "file_path", "file_revision"}
 
 // roleNames is the table of the roles a field takes by its name in words,
 // without case, where it has none of its own.
@@ -56,7 +56,7 @@ var roleKinds = func() map[Role][]string {
 		"progress": {"integer", "float"},
 		"tag":      {"string", "enum", "list:string", "list:enum"},
 	}
-	for _, r := range []Role{RoleTitle, "subtitle", "summary", RoleBody, "media_type", "url", RoleFacet} {
+	for _, r := range []Role{RoleTitle, "subtitle", "summary", RoleBody, "media_type", "url", RoleFacet, "file_path", "file_revision"} {
 		m[r] = []string{"string"}
 	}
 	return m

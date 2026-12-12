@@ -3,6 +3,7 @@
 import { after, test } from "node:test";
 import assert from "node:assert/strict";
 import { Session, SparrowError, memPair } from "@aiviarium/sparrow";
+import { Drafts } from "../../src/hub/drafts";
 import { FilesError } from "../../src/hub/files";
 import { channelByNumbers } from "../../src/hub/hub";
 import { authorityOf, globTest, guessHub, Mount, namesAbove, UnknownHub, type Edge, type MountedHub } from "../../src/hub/mount";
@@ -258,5 +259,69 @@ test("a hub that isn't there is tried again for a watch, after a wait", async ()
   hub.failing = undefined;
   await until(() => served["acme.docs"].files.watching === 1);
   off();
+  mount.dispose();
+});
+
+test("a draft uses the revision read, even after a comparison, and advances only on a successful save", async () => {
+  const name = "acme.docs";
+  const { hub, served } = await hubAt("https://example.test", { [name]: { "/note": "one" } });
+  const files = served[name].files;
+  files.checked = true;
+  const mount = new Mount(() => [hub], quick);
+  const file = { authority: "example.test", path: "/" + name + "/note" };
+  const draft = new Drafts();
+  const read = (dirty = false) => draft.read("a", mount, file, () => dirty);
+  const save = (s: string) => draft.write("a", mount, file, bytes(s), { create: true, overwrite: true });
+  assert.equal(text(await read()), "one");
+  await save("two");
+  await save("three");
+  files.put("/note", "outside");
+  assert.equal(text(await read(true)), "outside");
+  await assert.rejects(save("late"), /file changed/);
+  await assert.rejects(save("again"), /file changed/);
+  assert.equal(files.text("/note"), "outside");
+  await read();
+  await save("merged");
+  assert.equal(files.text("/note"), "merged");
+  mount.dispose();
+});
+
+test("a rename keeps a draft's revision and a restored draft cannot blindly replace a checked file", async () => {
+  const name = "acme.docs";
+  const { hub, served } = await hubAt("https://example.test", { [name]: { "/old/note": "one" } });
+  const files = served[name].files;
+  files.checked = true;
+  // The list of hubs can be built afresh for each lookup.
+  const mount = new Mount(() => [{ ...hub }], quick);
+  const at = (path: string) => ({ authority: "example.test", path: "/" + name + path });
+  const draft = new Drafts();
+  const save = () => draft.write("new/note", mount, at("/new/note"), bytes("late"), { create: true, overwrite: true }, true);
+  await draft.read("old/note", mount, at("/old/note"), () => false);
+  assert.equal(await mount.rename(at("/old"), at("/new"), false), "renamed");
+  draft.rename("old", "new");
+  files.put("/new/note", "someone else");
+  await assert.rejects(save(), /file changed/);
+  draft.forget("new/note");
+  await assert.rejects(save(), /original revision is unknown/);
+  assert.equal(files.text("/new/note"), "someone else");
+  mount.dispose();
+});
+
+test("a file replaced during a read has no draft revision", async () => {
+  const name = "acme.docs";
+  const { hub, served } = await hubAt("https://example.test", { [name]: { "/note": "one" } });
+  const files = served[name].files;
+  files.checked = true;
+  const mount = new Mount(() => [hub], quick);
+  const file = { authority: "example.test", path: "/" + name + "/note" };
+  const draft = new Drafts();
+  const read = mount.read.bind(mount);
+  mount.read = async (...args) => {
+    const data = await read(...args);
+    files.put("/note", "two");
+    return data;
+  };
+  await assert.rejects(draft.read("a", mount, file, () => false), /changed while it was being read/);
+  await assert.rejects(draft.write("a", mount, file, bytes("late"), { create: true, overwrite: true }, true), /original revision/);
   mount.dispose();
 });

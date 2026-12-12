@@ -4,7 +4,8 @@
 // a download is saved, and the Facets node lists the facets of one interface together.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { planView, words, type ViewJson } from "../../../../../go/cmd/sparrow/shell/view.js";
+import { planView, words, type FormNode, type ViewJson } from "../../../../../go/cmd/sparrow/shell/view.js";
+import { downloadTarget } from "../../src/hub/download";
 import { entryFields } from "../../src/hub/blocks";
 import { fromWebview, type Block, type Page, type ToWebview } from "../../src/hub/protocol";
 import { Session } from "../../src/hub/session";
@@ -197,4 +198,23 @@ test("a hub with optional sign-in offers it before its public places, for that h
     t.dispose();
     await hub.close();
   }
+});
+
+test("a download names a unique accessible text file by roles, never by its title", () => {
+  const field = (role: string) => ({ type: "string", "x-sparrow-role": role });
+  const properties = { folder: field("facet"), where: field("file_path"), token: field("file_revision"), media: field("media_type") };
+  function target(changes: Record<string, unknown>, extra = {}, iface = "sparrow.files") {
+    const model = modelOf({
+      ...doc, tags: [...doc.tags, { name: "acme.pages", "x-sparrow-interface": iface }],
+      components: { schemas: { ...doc.components.schemas, "acme.machine.Backup": struct(69, { ...properties, ...extra }, []) } },
+    });
+    const node = planView(model, model.facets["acme.machine"], { body: [{ action: { call: { method: 5 } } }] }).body[0] as FormNode;
+    return downloadTarget("https://example.test", model, node, { folder: "acme.pages", where: "/June/Log (2).md", token: "2", media: "text/markdown", ...changes });
+  }
+  assert.deepEqual(target({}), { hub: "https://example.test", facet: "acme.pages", path: "/June/Log (2).md", revision: "2" });
+  for (const bad of [{ folder: "missing" }, { token: "" }, { media: "application/octet-stream" }, { where: "/../a" }, { where: "http://example.test" }])
+    assert.equal(target(bad), undefined);
+  assert.equal(target({}, { second: field("file_path") }), undefined);
+  assert.equal(target({}, { token: { type: "integer", "x-sparrow-role": "file_revision" } }), undefined);
+  assert.equal(target({}, {}, "acme.files"), undefined);
 });

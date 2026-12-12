@@ -181,8 +181,8 @@ export class Mount {
     return this.at(authority, path, (w) => w.client.read(w.facet, w.path));
   }
 
-  async write(authority: string, path: string, data: Uint8Array, o: { create: boolean; overwrite: boolean }): Promise<void> {
-    await this.at(authority, path, (w) => w.client.write(w.facet, w.path, data, o));
+  write(authority: string, path: string, data: Uint8Array, o: { create: boolean; overwrite: boolean; revision?: string }): Promise<Stat> {
+    return this.at(authority, path, (w) => w.client.write(w.facet, w.path, data, o));
   }
 
   makeDirectory(authority: string, path: string): Promise<void> {
@@ -194,19 +194,23 @@ export class Mount {
   }
 
   /** Moves a path: by the facet's `rename` where it stays in a facet, and otherwise by copying it to where it goes and deleting it, as the facets know nothing of each other. */
-  async rename(from: { authority: string; path: string }, to: { authority: string; path: string }, overwrite: boolean): Promise<void> {
+  async rename(from: { authority: string; path: string }, to: { authority: string; path: string }, overwrite: boolean): Promise<"renamed" | "copied"> {
     const a = await this.where(from.authority, from.path);
     const b = await this.where(to.authority, to.path);
     if (a.kind === "above" || b.kind === "above") throw new FilesError("denied", "a folder that holds the files of the hub's facets can't be moved or moved to");
     const hub = a.hub.url;
     try {
       if (a.path === "/" || b.path === "/") return await top(a.path === "/" ? a.facet : b.facet);
-      if (a.hub === b.hub && a.facet === b.facet) return await a.client.rename(a.facet, a.path, b.path, overwrite);
+      if (a.hub.url === b.hub.url && a.facet === b.facet) {
+        await a.client.rename(a.facet, a.path, b.path, overwrite);
+        return "renamed";
+      }
       const exists = await b.client.stat(b.facet, b.path).then(() => true, (e: FilesError) => (e.kind === "notFound" ? false : Promise.reject(e)));
       if (exists && !overwrite) throw new FilesError("exists", `${b.path} is there`);
       if (exists) await b.client.delete(b.facet, b.path, true);
       await copyTree(a, b);
       await a.client.delete(a.facet, a.path, true);
+      return "copied";
     } catch (e) {
       throw Object.assign(e instanceof FilesError ? e : failure(e, "stat"), { hub });
     }

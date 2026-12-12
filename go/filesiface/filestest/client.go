@@ -150,8 +150,12 @@ func (x *tree) read(path string, offset, length int64) ([]byte, error) {
 }
 
 // write writes a file from r, and answers its stat.
-func (x *tree) write(path string, r io.Reader, create, overwrite bool) (stat, error) {
-	cc, err := x.call(filesiface.MethodWrite, value.Struct{0: path, 1: value.Token(1), 2: create, 3: overwrite})
+func (x *tree) write(path string, r io.Reader, create, overwrite bool, revision ...string) (stat, error) {
+	in := value.Struct{0: path, 1: value.Token(1), 2: create, 3: overwrite}
+	if len(revision) != 0 {
+		in[4] = revision[0]
+	}
+	cc, err := x.call(filesiface.MethodWrite, in)
 	if err != nil {
 		return stat{}, err
 	}

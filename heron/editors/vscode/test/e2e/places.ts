@@ -110,6 +110,88 @@ export function placesTests(it: (name: string, f: () => Promise<void>) => void, 
     }
   });
 
+  it("checked files save successive edits and a conflicting save leaves the editor draft intact", async () => {
+    const hub = await filesHub("acme.pages", { "/log.md": "one" });
+    hub.served.files.checked = true;
+    const uri = vscode.Uri.from({ scheme: "sparrow", authority: new URL(hub.url).host, path: "/acme.pages/log.md" });
+    try {
+      await setHubs([hub.url]);
+      const editor = await vscode.window.showTextDocument(uri, { preview: false });
+      const doc = editor.document;
+      for (const word of [" two", " three"]) {
+        ok(await editor.edit((e) => e.insert(doc.positionAt(doc.getText().length), word)), "the edit applies");
+        ok(await doc.save(), "the editor saves a checked write");
+      }
+      ok(hub.served.files.text("/log.md") === "one two three", "both writes reached the facet");
+      ok(await editor.edit((e) => e.insert(new vscode.Position(0, 0), "draft ")), "the draft is entered");
+      hub.served.files.put("/log.md", "other writer");
+      ok(text(await vscode.workspace.fs.readFile(uri)) === "other writer", "a comparison reads the other version");
+      const error = await asCode(vscode.workspace.fs.writeFile(uri, new TextEncoder().encode(doc.getText())));
+      ok(error !== "none" && hub.served.files.text("/log.md") === "other writer", "a conflict protects the other writer");
+      ok(doc.isDirty && doc.getText() === "draft one two three", "the draft survives the conflict");
+    } finally {
+      if (vscode.window.activeTextEditor?.document.uri.toString() === uri.toString()) await vscode.commands.executeCommand("workbench.action.revertAndCloseActiveEditor");
+      await setHubs([]);
+      await hub.close();
+    }
+  });
+
+  it("a version download compares its read-only bytes to the named file", async () => {
+    const name = "acme.pages";
+    const doc = filesDoc(name);
+    const field = (role: string) => ({ type: "string", "x-sparrow-role": role });
+    const output = {
+      type: "object", "x-sparrow-tags": { source: 0, path: 1, revision: 2, media: 3, data: 4 },
+      properties: { source: field("facet"), path: field("file_path"), revision: field("file_revision"), media: field("media_type"), data: { type: "string", contentEncoding: "base64" } },
+    };
+    const openapi = withViews({
+      ...doc, tags: [...doc.tags, { name: "acme.history" }],
+      paths: { "/sparrow/call/acme.history/get": { post: {
+        operationId: "acme.history/get", tags: ["acme.history"], summary: "Version", "x-sparrow-method": 0,
+        "x-sparrow-download": "data", "x-sparrow-output": output,
+        requestBody: { content: { "application/json": { schema: { type: "null" } } } },
+        responses: { 200: { content: { "application/octet-stream": {} } } },
+      } } },
+    });
+    const path = "/Log (2).md";
+    const hub = await filesHub(name, { [path]: "now" }, {
+      openapi,
+      call: (r) => {
+        if (r.path.endsWith("/sparrow.views/open")) return { lines: [{ view: { body: [{ action: { call: { method: 0 } } }] } }] };
+        if (r.path.endsWith("/acme.history/get")) return {
+          bytes: new TextEncoder().encode("then"),
+          output: { source: name, path, revision: hub.served.files.stat(path).revision, media: "text/markdown" },
+        };
+      },
+    });
+    hub.served.files.checked = true;
+    try {
+      await setHubs([hub.url]);
+      await vscode.commands.executeCommand("sparrow.openView", hub.url, "acme.history");
+      const { view, cmd } = await until("the version command", () => {
+        const view = getApi().hubs.views().find((v) => v.target?.facet === "acme.history");
+        const block = view?.page.body[0];
+        return view && block?.t === "command" ? { view, cmd: block.cmd } : undefined;
+      });
+      await stubbed([
+        [vscode.window, "showQuickPick", async (items: string[]) => items.find((item) => item === "Compare with Current File")],
+        [vscode.window, "showSaveDialog", async () => undefined],
+      ], () => view.receive({ t: "run", id: cmd.id }));
+      const diff = await until("a comparison of the saved version with its file", () => {
+        const input = vscode.window.tabGroups.activeTabGroup.activeTab?.input;
+        return input instanceof vscode.TabInputTextDiff ? input : undefined;
+      });
+      ok(diff.modified.scheme === "sparrow" && diff.modified.path === "/" + name + path, "the current file");
+      ok(diff.original.scheme === "sparrow-revision", "the read-only side");
+      ok((await vscode.workspace.openTextDocument(diff.original)).getText() === "then", "the version");
+      ok((await vscode.workspace.openTextDocument(diff.modified)).getText() === "now", "the current content");
+    } finally {
+      await vscode.commands.executeCommand("workbench.action.closeAllEditors");
+      await setHubs([]);
+      await hub.close();
+    }
+  });
+
   let notes: FakeHub | undefined;
   const open = () => `/acme.notes:main`;
   it("Copy Link copies the link of a facet's place, and the link opens that place; a place of a hub the person doesn't keep is asked about first", async () => {

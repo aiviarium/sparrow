@@ -25,6 +25,8 @@ FileStat: type {
   link?: Bool
   /// Its media type, where the facet knows.
   media_type?: String
+  /// An opaque token for this file and content, where checked replacement is available.
+  revision?: String
 }
 
 /// One entry of a folder.
@@ -68,7 +70,7 @@ sparrow_files: service {
 
   /// Writes a file whole: makes it where `create` is set and it isn't there,
   /// and replaces it where `overwrite` is set and it is.
-  write(path: String, data: sparrow.ByteStream, create?: Bool, overwrite?: Bool): call(FileStat)
+  write(path: String, data: sparrow.ByteStream, create?: Bool, overwrite?: Bool, revision?: String): call(FileStat)
 
   /// Makes a folder, in a folder that is there.
   make_directory(path: String): call
@@ -85,7 +87,7 @@ sparrow_files: service {
   watch(path: String, recursive?: Bool): call(Stream(FileChange))
 }
 
-files_v1: sparrow.interface("sparrow.files", version = "1.0.0", case = camel) {
+files_v1: sparrow.interface("sparrow.files", version = "1.1.0", case = camel) {
   service(sparrow_files, id = 0, name = "Files") {
     stat           = method<idempotent>(0)
     list           = method<idempotent>(1)

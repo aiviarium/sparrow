@@ -191,7 +191,7 @@ types: package(version = "3.0") {
   role(r: Role): annotation(on = [member, param, type])
 
   /// The roles of `@role`.
-  Role: enum("id", "title", "subtitle", "summary", "body", "media_type", "status", "progress", "created", "updated", "time", "person", "image", "url", "tag", "parent", "facet")
+  Role: enum("id", "title", "subtitle", "summary", "body", "media_type", "status", "progress", "created", "updated", "time", "person", "image", "url", "tag", "parent", "facet", "file_path", "file_revision")
 
   /// How the value of an enum or the variant of a union is meant, as
   /// `@tone(critical)`: a renderer draws it in the colours of its tone. A

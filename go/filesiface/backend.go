@@ -43,6 +43,12 @@ type Backend interface {
 	Watch(ctx context.Context, path string, recursive bool) (*Feed, error)
 }
 
+// RevisionWriter is implemented by backends that return Stat.Revision.
+// Replace checks the file identity and revision atomically with the write.
+type RevisionWriter interface {
+	Replace(ctx context.Context, path, revision string, data io.Reader) (Stat, error)
+}
+
 // Stat is what a path names.
 type Stat struct {
 	Dir bool
@@ -56,6 +62,7 @@ type Stat struct {
 	// Link says the path is a symbolic link to what it names.
 	Link      bool
 	MediaType string
+	Revision  string
 }
 
 // Entry is one entry of a folder.
@@ -94,6 +101,7 @@ var (
 	ErrExists       = errors.New("already exists")
 	ErrPrecondition = errors.New("failed precondition")
 	ErrDenied       = errors.New("permission denied")
+	ErrConflict     = errors.New("file changed since it was read")
 	ErrInvalid      = errors.New("invalid argument")
 	// ErrExhausted is what a watch ends with where it dropped changes.
 	ErrExhausted = errors.New("resource exhausted")

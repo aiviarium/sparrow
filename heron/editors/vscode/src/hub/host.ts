@@ -2,10 +2,12 @@
 import * as vscode from "vscode";
 import { safeUrl, type FormNode } from "../../../../../go/cmd/sparrow/shell/view.js";
 import type { CommandEnv, Host } from "./commands";
+import type { FileTarget } from "./download";
 import type { Panels } from "./panels";
 import type { OpenTarget } from "./target";
 
 export interface HostDeps {
+  revision?(target: FileTarget, data: Uint8Array): Promise<boolean>;
   panels: () => Panels;
   open(to: OpenTarget): Promise<void>;
   signIn(hub: string): Promise<unknown>;
@@ -57,6 +59,13 @@ export function vscodeHost(d: HostDeps): Host {
     show: (env, node, result) =>
       d.panels().openNode(env, node.label, [{ t: "show", value: result, schema: node.me!.output, display: node.result, f: node.f, at: node.at }]),
     async save(file) {
+      if (file.target && d.revision) {
+        try {
+          if (await d.revision(file.target, file.data)) return;
+        } catch (e) {
+          void vscode.window.showWarningMessage(e instanceof Error ? e.message : String(e));
+        }
+      }
       const uri = await vscode.window.showSaveDialog({ defaultUri: vscode.Uri.file(file.name) });
       if (uri) await vscode.workspace.fs.writeFile(uri, file.data);
     },

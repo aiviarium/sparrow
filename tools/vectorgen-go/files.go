@@ -31,6 +31,7 @@ func filesTypes() (types, sigils []any) {
 			field(4, "readonly", tBool, opt, nil),
 			field(5, "link", tBool, opt, nil),
 			field(6, "mediaType", tString, opt, nil),
+			field(7, "revision", tString, opt, nil),
 		), 0, nil),
 		structDef(ftFileEntry, "FileEntry", list(
 			field(0, "name", tString, 0, nil),
@@ -61,6 +62,7 @@ func filesTypes() (types, sigils []any) {
 			field(1, "data", tByteStream(), 0, nil),
 			field(2, "create", tBool, opt, nil),
 			field(3, "overwrite", tBool, opt, nil),
+			field(4, "revision", tString, opt, nil),
 		), 0, nil),
 		structDef(ftMakeDirectoryInput, "MakeDirectoryInput", list(
 			field(0, "path", tString, 0, nil),
@@ -106,7 +108,7 @@ func filesMethods() []any {
 
 func filesIface() []any {
 	types, sigils := filesTypes()
-	return ifaceDoc("sparrow.files", "1.0.0", types, list(service(0, "Files", filesMethods(), nil)), sigils)
+	return ifaceDoc("sparrow.files", "1.1.0", types, list(service(0, "Files", filesMethods(), nil)), sigils)
 }
 
 func filesVectors() O {
@@ -116,7 +118,7 @@ func filesVectors() O {
 	}
 	ic := canonicalIface(iface)
 	return o("area", "files", "vectors", []any{
-		o("name", "files/interface", "description", "The canonical interface document of sparrow.files v1: types 64-77 (FileType, FileStat, FileEntry, FileEntries, ChangeKind, FileChange, and the method inputs StatInput, ListInput, ReadInput, WriteInput, MakeDirectoryInput, DeleteInput, RenameInput, WatchInput), the sigils 64-68 of the enums FileType (file, directory) and ChangeKind (created, changed, deleted), and service 0 Files with methods 0 stat, 1 list (idempotent, flag 0x1), 2 read (idempotent and output end, 0x11, answering with a byte stream), 3 write (input end, 0x8, its WriteInput carrying the data as a byte stream field), 4 makeDirectory, 5 delete, 6 rename (no flags) and 7 watch (output end, 0x10, a stream of FileChange). An optional field has flag 0x1 and its plain type. The document is named sparrow.files, version \"1.0.0\", carries no annotations, and its methods list no errors, since every error they use is a core code.",
+		o("name", "files/interface", "description", "The canonical interface document of sparrow.files v1: types 64-77 (FileType, FileStat, FileEntry, FileEntries, ChangeKind, FileChange, and the method inputs StatInput, ListInput, ReadInput, WriteInput, MakeDirectoryInput, DeleteInput, RenameInput, WatchInput), the sigils 64-68 of the enums FileType (file, directory) and ChangeKind (created, changed, deleted), and service 0 Files with methods 0 stat, 1 list (idempotent, flag 0x1), 2 read (idempotent and output end, 0x11, answering with a byte stream), 3 write (input end, 0x8, its WriteInput carrying the data as a byte stream field), 4 makeDirectory, 5 delete, 6 rename (no flags) and 7 watch (output end, 0x10, a stream of FileChange). An optional field has flag 0x1 and its plain type. The document is named sparrow.files, version \"1.1.0\", carries no annotations, and its methods list no errors, since every error they use is a core code.",
 			"spec", "files.interface_document, schema.interfaces, schema.canonical_form", "type", "interface", "input", tj(iface), "canonical", tj(ic), "canonical_cbor", hx(enc(ic)),
 			"hash", hx(ifaceHash(iface)), "expected_valid", true),
 	})

@@ -2,6 +2,7 @@
 // `sparrow://<hub authority>/<facet>/<path>`, as a folder of a window. It holds nothing of its own: mount.ts makes the
 // calls, and this makes of them what VS Code's file system API asks.
 import * as vscode from "vscode";
+import { Drafts } from "./drafts";
 import { FilesError } from "./files";
 import { Mount, UnknownHub, type Edge } from "./mount";
 
@@ -17,10 +18,13 @@ const types = { created: vscode.FileChangeType.Created, changed: vscode.FileChan
 
 /** The same ask not twice within this long, as an explorer that reads a folder again asks again. */
 const quiet = 20_000;
+const dirty = (key: string) => vscode.workspace.textDocuments.some((d) => d.uri.toString() === key && d.isDirty);
 
 export class SparrowFiles implements vscode.FileSystemProvider, vscode.Disposable {
   private readonly changed = new vscode.EventEmitter<vscode.FileChangeEvent[]>();
   readonly onDidChangeFile = this.changed.event;
+  private readonly drafts = new Drafts();
+  private readonly closed = vscode.workspace.onDidCloseTextDocument((doc) => this.drafts.forget(doc.uri.toString()));
   private readonly asked = new Map<string, number>();
 
   constructor(
@@ -91,11 +95,13 @@ export class SparrowFiles implements vscode.FileSystemProvider, vscode.Disposabl
   }
 
   readFile(uri: vscode.Uri): Promise<Uint8Array> {
-    return this.run(uri, () => this.mount.read(uri.authority, uri.path));
+    const key = uri.toString();
+    return this.run(uri, () => this.drafts.read(key, this.mount, uri, () => dirty(key)));
   }
 
   writeFile(uri: vscode.Uri, content: Uint8Array, o: { create: boolean; overwrite: boolean }): Promise<void> {
-    return this.run(uri, () => this.mount.write(uri.authority, uri.path, content, o));
+    const key = uri.toString();
+    return this.run(uri, () => this.drafts.write(key, this.mount, uri, content, o, dirty(key)));
   }
 
   createDirectory(uri: vscode.Uri): Promise<void> {
@@ -107,10 +113,13 @@ export class SparrowFiles implements vscode.FileSystemProvider, vscode.Disposabl
   }
 
   rename(from: vscode.Uri, to: vscode.Uri, o: { overwrite: boolean }): Promise<void> {
-    return this.run(from, () => this.mount.rename({ authority: from.authority, path: from.path }, { authority: to.authority, path: to.path }, o.overwrite));
+    return this.run(from, async () => {
+      if (await this.mount.rename(from, to, o.overwrite) === "renamed") this.drafts.rename(from.toString(), to.toString());
+    });
   }
 
   dispose() {
+    this.closed.dispose();
     this.mount.dispose();
     this.changed.dispose();
   }

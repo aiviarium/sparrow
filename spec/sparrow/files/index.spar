@@ -27,7 +27,7 @@ path: term {{
 }}
 
 interface_document: rule {
-  must {{ name the interface document `sparrow.files` with version `1.0.0`, carrying no annotations, with methods that list no errors, since every error they use is a core code }}
+  must {{ name the interface document `sparrow.files` with version `1.1.0`, carrying no annotations, with methods that list no errors, since every error they use is a core code }}
 }
 
 published_vectors: rule {
@@ -92,6 +92,17 @@ serving: section {
   writes: rule(parts.callee) {
     must {{ replace a file with the bytes of `write`'s `data` once its stream ends, leaving the file as it was where the call fails or is cancelled before then }}
     then {{ a file is never left half written, and one that is replaced keeps its permissions }}
+  }
+
+  checked_writes: rule(parts.callee) {
+    must {{
+      Where a file offers checked replacement, answer `stat` and `write` with a
+      nonempty `revision` unique to that file and revision of its content. A `write`
+      with a revision can only replace that file at that revision, with `overwrite`.
+      Check as part of the write. Never create or silently make an unchecked write.
+      Fail a mismatch with `aborted`, and an unsupported check with `unimplemented`.
+      A write without the field keeps the original behaviour.
+    }}
   }
 
   renames: rule(parts.callee) {

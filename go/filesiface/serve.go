@@ -102,7 +102,7 @@ func wire(err error) error {
 	}{
 		{ErrNotFound, status.NotFound}, {fs.ErrNotExist, status.NotFound},
 		{ErrExists, status.AlreadyExists}, {fs.ErrExist, status.AlreadyExists},
-		{ErrPrecondition, status.FailedPrecondition},
+		{ErrPrecondition, status.FailedPrecondition}, {ErrConflict, status.Aborted},
 		{ErrDenied, status.PermissionDenied}, {fs.ErrPermission, status.PermissionDenied},
 		{ErrInvalid, status.InvalidArgument},
 		{ErrExhausted, status.ResourceExhausted},
@@ -156,6 +156,9 @@ func statValue(s Stat) value.Struct {
 	}
 	if s.MediaType != "" {
 		v[6] = s.MediaType
+	}
+	if s.Revision != "" {
+		v[7] = s.Revision
 	}
 	return v
 }
@@ -243,7 +246,20 @@ func (s *server) write(ctx context.Context, b Backend, c *session.ServerCall, in
 	if !ok {
 		return nil, Errorf(ErrInvalid, "the data is a byte stream")
 	}
-	st, err := b.Write(ctx, p, c.Reader(uint64(tok)), flag(in, 2), flag(in, 3))
+	var st Stat
+	data := c.Reader(uint64(tok))
+	if rev, checked := in[4].(string); checked {
+		if rev == "" || !flag(in, 3) {
+			return nil, Errorf(ErrInvalid, "a revision requires a token and overwrite")
+		}
+		writer, ok := b.(RevisionWriter)
+		if !ok {
+			return nil, &session.Error{Code: status.Unimplemented, Message: "this file system cannot check revisions"}
+		}
+		st, err = writer.Replace(ctx, p, rev, data)
+	} else {
+		st, err = b.Write(ctx, p, data, flag(in, 2), flag(in, 3))
+	}
 	if err != nil {
 		return nil, err
 	}

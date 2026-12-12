@@ -136,7 +136,11 @@ descriptions: section {
     }
 
     role_types: rule(parts.renderer) {
-      must {{ ignore a role on a field of a type it can't play: `id` and `parent` on a type other than a `String`, an integer, a `uuid` or an alias of one; `title`, `subtitle`, `summary`, `body`, `media_type`, `url` and `facet` on a type other than a `String`; `created`, `updated` and `time` on a type other than a `timestamp`; `progress` on a type other than a number; and `tag` on a type other than a `String`, an enum, or a list or set of either }}
+      must {{ ignore a role on a field of a type it can't play: `id` and `parent` on a type other than a `String`, an integer, a `uuid` or an alias of one; `title`, `subtitle`, `summary`, `body`, `media_type`, `url`, `facet`, `file_path` and `file_revision` on a type other than a `String`; `created`, `updated` and `time` on a type other than a `timestamp`; `progress` on a type other than a number; and `tag` on a type other than a `String`, an enum, or a list or set of either }}
+    }
+
+    file_download: rule(parts.renderer) {
+      may {{ where a download names one `facet` that offers `sparrow.files`, one absolute `file_path` in it and one `file_revision`, offer to open that file or compare the downloaded bytes with it. These roles name the current file even when the download is an older version. Check that the file still has that revision and keep the download available without the roles or the file }}
     }
 
     hub_roles: rule(parts.hub) {

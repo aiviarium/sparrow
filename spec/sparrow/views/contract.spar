@@ -1291,6 +1291,10 @@ description_annotations: format(cbor.codec, Example, Constraints, Role, Effect, 
     parent: Self
     /// The name of a facet, as the view's own facet is named.
     facet: Self
+    /// The absolute path in the files facet beside it.
+    file_path: Self
+    /// The file's current revision at that path.
+    file_revision: Self
   }
 
   /// What a call does to the things it reaches, as `sparrow.effect` gives it

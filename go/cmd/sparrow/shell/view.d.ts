@@ -19,7 +19,7 @@ export type Width = 'narrow' | 'medium' | 'wide'
 export type Density = 'compact' | 'regular' | 'spacious'
 export type TextRole = 'heading' | 'subheading' | 'body' | 'caption' | 'quote'
 export type MediaSize = 'icon' | 'avatar' | 'small' | 'medium' | 'large' | 'banner'
-export type Role = 'id' | 'title' | 'subtitle' | 'summary' | 'body' | 'media_type' | 'status' | 'progress' | 'created' | 'updated' | 'time' | 'person' | 'image' | 'url' | 'tag' | 'parent' | 'facet'
+export type Role = 'id' | 'title' | 'subtitle' | 'summary' | 'body' | 'media_type' | 'status' | 'progress' | 'created' | 'updated' | 'time' | 'person' | 'image' | 'url' | 'tag' | 'parent' | 'facet' | 'file_path' | 'file_revision'
 export type Control = 'text' | 'multiline' | 'markdown' | 'code' | 'secret' | 'choice' | 'toggle' | 'number' | 'date' | 'time' | 'date_time' | 'file' | 'hex' | 'slider'
 export type Layout = 'list' | 'table' | 'grid' | 'tree' | 'timeline' | 'board' | 'log'
 /** The kind of a type, as `kind` gives it. */

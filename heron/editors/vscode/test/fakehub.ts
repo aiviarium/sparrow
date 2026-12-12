@@ -104,6 +104,10 @@ export async function fakeHub(o: FakeHubOptions): Promise<FakeHub> {
       if (u.pathname === "/sparrow/openapi.json") return json(res, 200, o.openapi);
       const out = o.call?.(r);
       if (out === undefined) return json(res, 404, { status: 404, title: "Not Found", detail: "no such call", code: "not_found" }, "application/problem+json");
+      if (typeof out === "object" && out !== null && "bytes" in out && "output" in out && out.bytes instanceof Uint8Array) {
+        res.writeHead(200, { "Content-Type": "application/octet-stream", "Sparrow-Output": JSON.stringify(out.output) });
+        return void res.end(out.bytes);
+      }
       if (out instanceof Uint8Array) {
         res.writeHead(200, { "Content-Type": "application/octet-stream" });
         return void res.end(out);

@@ -3,6 +3,7 @@
 // modal for its confirmation and an input box or a quick pick for a single
 // text or choice entry, and a form of more is drawn in a webview. The calls it
 // makes are the resolver's, so they are those of the hub's shell.
+import { downloadTarget, type FileTarget } from "./download";
 import {
   checkForm, emptyFilters, fileName, formInput, kind, shape, startValues, thenLink, valueTitle,
   type CollectionNode, type Download, type FormEntry, type FormNode, type LinkNode, type Node, type ViewJson,
@@ -36,7 +37,7 @@ export interface Host {
   /** Draws the result of an action in a webview editor. */
   show(env: CommandEnv, node: FormNode, result: unknown): Promise<void>;
   /** Asks where to save a file, and saves it. */
-  save(file: { name: string; data: Uint8Array }): Promise<void>;
+  save(file: { name: string; data: Uint8Array; target?: FileTarget }): Promise<void>;
   /** Opens a link outside the editor. */
   external(url: string): void;
   /** Puts text on the clipboard. */
@@ -179,7 +180,7 @@ export async function runCommand(env: CommandEnv, node: Node): Promise<void> {
       case "done": return said(env, node);
       case "result": return node.result ? host.show(env, node, done.result) : said(env, node);
       case "download":
-        if (done.data) await host.save({ name: done.name, data: done.data });
+        if (done.data) await host.save({ name: done.name, data: done.data, target: downloadTarget(env.hub, env.calls.model, node, done.rest) });
         return done.rest === undefined ? (done.data ? undefined : host.info(`${node.label}: it gave no file.`)) : host.show(env, node, done.rest);
     }
   } catch (e) {

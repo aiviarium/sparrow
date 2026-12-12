@@ -286,7 +286,7 @@ function canPlay(m, role, u) {
   const k = kind(u)
   switch (role) {
     case 'id': case 'parent': return k === 'text' || (k === 'number' && u.type === 'integer')
-    case 'title': case 'subtitle': case 'summary': case 'body': case 'media_type': case 'url': case 'facet': return k === 'text'
+    case 'title': case 'subtitle': case 'summary': case 'body': case 'media_type': case 'url': case 'facet': case 'file_path': case 'file_revision': return k === 'text'
     case 'created': case 'updated': case 'time': return k === 'text' && u.format === 'date-time'
     case 'progress': return k === 'number'
     case 'tag': { const x = k === 'list' ? shape(m, u.items) : u; return ['text', 'enum'].includes(kind(x)) }

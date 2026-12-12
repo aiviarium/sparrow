@@ -23,6 +23,7 @@ export interface Stat {
   /** Milliseconds since the epoch. */
   modified: number;
   created: number;
+  revision?: string;
   readonly: boolean;
   link: boolean;
 }
@@ -100,7 +101,7 @@ const kindOf = (v: unknown): "file" | "directory" => {
 export function statOf(j: unknown): Stat {
   const o = (j ?? {}) as Record<string, unknown>;
   const modified = toMs(o.modified);
-  return { type: kindOf(o.type), size: Number(o.size ?? 0), modified, created: toMs(o.created, modified), readonly: o.readonly === true, link: o.link === true };
+  return { ...(typeof o.revision === "string" && o.revision ? { revision: o.revision } : {}), type: kindOf(o.type), size: Number(o.size ?? 0), modified, created: toMs(o.created, modified), readonly: o.readonly === true, link: o.link === true };
 }
 
 const entryOf = (j: unknown): Entry => {
@@ -204,8 +205,8 @@ export class FilesClient {
   }
 
   /** Writes a file whole, its bytes sent as a stream, and tells what it is then. The facet leaves it as it was where the call fails or is ended before the stream is. */
-  async write(facet: string, path: string, data: Uint8Array, o: { create: boolean; overwrite: boolean }, signal = new AbortController().signal): Promise<Stat> {
-    const input = { path, create: o.create, overwrite: o.overwrite };
+  async write(facet: string, path: string, data: Uint8Array, o: { create: boolean; overwrite: boolean; revision?: string }, signal = new AbortController().signal): Promise<Stat> {
+    const input = { path, create: o.create, overwrite: o.overwrite, ...(o.revision ? { revision: o.revision } : {}) };
     const send = async (c: Channel) => {
       for (let at = 0; at < data.length; at += writeChunk) await c.write("/data", data.subarray(at, at + writeChunk), false);
       await c.close(); // ends the byte stream, and the call's input

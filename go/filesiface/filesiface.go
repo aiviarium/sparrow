@@ -18,7 +18,7 @@ import (
 // Name is the interface's name; Version its version.
 const (
 	Name    = "sparrow.files"
-	Version = "1.0.0"
+	Version = "1.1.0"
 )
 
 // TypeIds of the interface's types.
@@ -65,7 +65,7 @@ var decoded = sync.OnceValue(func() *schema.Interface {
 	return i
 })
 
-// Interface returns the interface document sparrow.files 1.0.0, written in
+// Interface returns the interface document sparrow.files 1.1.0, written in
 // Sparrow in spec/sparrow/files/contract.spar. It carries no annotations.
 func Interface() *schema.Interface { return decoded().Clone() }
 

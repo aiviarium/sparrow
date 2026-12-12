@@ -141,6 +141,14 @@ views, so the two draw one view each in their own way and make the same calls.
 <then>a file of any size is read and written whole, as VS Code asks, and a hub that restarts is a wait, not a failure</then>
 </rule>
 
+<rule id="hub_file_revisions" refs="system.editor_extension">
+<must>where a file supplies a revision, keep the revision of the bytes read for the draft, checking that it matches on both sides of the read. Pass it to each save and advance it on success. A background read while the editor holds changes must leave the draft's revision alone. Keep it across a rename within the facet. Where the editor restores a dirty draft without its revision, never replace a file that offers checked writes. Surface a conflict and keep the draft without retrying the write</must>
+</rule>
+
+<rule id="hub_compare_download" refs="system.editor_extension">
+<must>for a UTF-8 text download of at most 1 MiB whose [roles](#sparrow.views.descriptions.roles) name a file and its revision, offer to open the file in the text editor, read the download as a read-only revision, or compare the two in the diff editor. Keep Save As available. Use a private URI for the read-only text, forgetting it when the editor closes</must>
+</rule>
+
 <rule id="hub_files_errors" refs="system.editor_extension">
 <must>tell VS Code a failed call as [a client of files](#sparrow.files.clients) is to, as `FileNotFound`, `FileExists`, `FileIsADirectory`, `FileNotADirectory` and `NoPermissions`, and a hub that isn't there as `Unavailable`; offer `Sign In` for a call that fails as `unauthenticated`, and `Add Hub` for a URI whose authority names no hub the person keeps, once in a while for each hub</must>
 <then>a window opened before the person has signed in says what to do about it, and the files come once they have</then>
