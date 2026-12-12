@@ -96,6 +96,11 @@ views, so the two draw one view each in their own way and make the same calls.
 <then>what a module adds, as a file system a workspace folder names, is there in a window that opens with it and after VS Code restarts its extension host, as it does when a window's first folder is added</then>
 </rule>
 
+<rule id="hub_follow" refs="system.editor_extension">
+<must>share a [log follow](#sparrow.views.rendering.collections) among open readers on the same hub and account for the same method and input. Offer the work in Jobs, report progress and keep a bounded tail in Output. Reopen only the read at the last sequence, and let go of it when the last reader leaves or the declaration or permission goes away</must>
+<then>restoring an editor or switching to the ordinary view cannot repeat the action that opened it. Only the view's own commands can retry or cancel the work, with their ordinary confirmation and follow-up link</then>
+</rule>
+
 <rule id="hub_live" refs="system.editor_extension">
 <must>keep the calls of an open view's streams open while it's shown, and in the tree the hub's navigation, the things of a collection node and the badges of the nodes shown for as long as the node that holds them is expanded, and close them when the editor closes or the node folds</must>
 </rule>

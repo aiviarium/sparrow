@@ -242,6 +242,12 @@ rendering: section {
     collection_pages: rule(parts.renderer) {
       must {{ draw, for a collection with a `page` whose result holds a token at `next`, absent, empty or not, a way to ask for more, which makes the call again with that value at `token`, whatever its type, and adds the things of the result after those drawn }}
     }
+
+    follow_log: rule(parts.renderer) {
+      when {{ a collection of layout `log` has a `follow`, a call with effect `read` that answers a stream, and an unsigned integer key of each entry that increases with the sequence of the log. It has no query, filters, paging or removal }}
+      may {{ share that read among the clients of the same view input on one hub for one caller. On reconnect set only the unbound optional input field at `after`, of the key's type, to the last sequence seen. Keep a bounded tail in order, ignoring repeated sequences. Read `done` and `total` as numbers and `note` as text from each stream item where present, including items without a log entry }}
+      then {{ a client that does not follow logs still draws the ordinary collection. Ignore incompatible follow information on a read. Draw a note for a follow that names an operation of any other effect. A follow never starts or repeats an action, and ending the read never cancels the work }}
+    }
   }
 
   @display("Records")
@@ -488,7 +494,7 @@ rendering: section {
 
     reopen: rule(parts.renderer) {
       when {{ a stream that a view keeps running, its `open` call or the call of one of its elements, fails as `going_away` or `unavailable`, as the answer of a gateway for a hub that is away (`502`, `503` or `504`), or because its connection dropped }}
-      must {{ open it again with the same input, after a wait that doubles from half a second to sixteen seconds, and meanwhile draw what it drew and no error, draw the items of the new stream as those of one just opened, so that a display with no `key` drops what it drew, at the new stream's first item, and no entry shows twice, while a display with a `key` replaces each entry by the one of its key, and the rest of the view, as its scroll and what the person entered, stays as it is, and after the sixth wait without an item between them draw the failure as any failed call is drawn, with a way to try again; and not open again the stream of a `form` or `action` a person made, which would make its call again }}
+      must {{ open it again with the same input, except for the sequence of a [log](#views.rendering.collections) it follows, after a wait that doubles from half a second to sixteen seconds, and meanwhile draw what it drew and no error, draw the items of the new stream as those of one just opened, so that a display with no `key` drops what it drew, at the new stream's first item, and no entry shows twice, while a display with a `key` replaces each entry by the one of its key, and the rest of the view, as its scroll and what the person entered, stays as it is, and after the sixth wait without an item between them draw the failure as any failed call is drawn, with a way to try again; and not open again the stream of a `form` or `action` a person made, which would make its call again }}
       then {{ a hub that restarts, a session it sweeps and a network that comes back leave the view as it was }}
     }
   }

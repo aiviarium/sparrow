@@ -7,14 +7,16 @@ import type { Channel, ChannelSink } from "../../../../../go/cmd/sparrow/shell/c
 import { describe, openBody, patchView, renewing, reopening, viewsRoute, type Facet, type Method, type Model, type PatchJson, type ViewJson, type ViewUpdateJson } from "../../../../../go/cmd/sparrow/shell/view.js";
 import { discover, HubLogin, pickIssuer, signIn, type Secrets } from "./auth";
 import { Problem, Transport, type Fetch } from "./transport";
+import { Watches, type ShowLog } from "./watches";
 
 export type { Facet, Model };
 
 /** The calls a view makes, against the model they were resolved with. */
 export interface Calls {
   model: Model;
+  watches?: Watches;
   /** The result of a call, or for a method that answers a stream an iterator of its items. With `reopen`, for a call a view keeps running, that stream goes on across what passes (hub_stream_reopen); a person's form or action isn't made again. */
-  call(me: Method, input: unknown, signal: AbortSignal, reopen?: boolean): Promise<unknown>;
+  call(me: Method, input: unknown, signal: AbortSignal, reopen?: boolean | (() => unknown)): Promise<unknown>;
   /** A call of any shape, over a Sparrow session: the HTTP bridge, which `call` goes over, carries server streams alone. `facet` is the name the hub lists it under. */
   /** A call of any shape over a Sparrow session, by the method's name as the session's schema resolves it: a method HTTP can't carry, as a bidirectional byte stream, is there too. */
   stream?(facet: string, method: string, input: unknown, sink: ChannelSink, signal: AbortSignal): Promise<Channel> | Channel;
@@ -55,6 +57,7 @@ const loadTimeout = 15_000;
 export class Hub {
   readonly login: HubLogin;
   readonly transport: Transport;
+  private readonly watches: Watches;
   private loaded: Promise<Model> | undefined;
   private native: HubConnection | undefined;
 
@@ -64,14 +67,20 @@ export class Hub {
     private readonly f: Fetch = fetch,
     /** The waits before a stream is opened again; the tests shorten them. */
     private readonly waits?: number[],
+    showLog?: ShowLog,
   ) {
     this.login = new HubLogin(url, secrets, f);
     this.transport = new Transport(url, this.login, f);
+    this.watches = new Watches(url, showLog);
   }
 
   /** The hub's facets for the caller, read once until `reload`. A failure is kept as well, so a refresh asks again. */
   model(): Promise<Model> {
-    this.loaded ??= this.transport.openapi(AbortSignal.timeout(loadTimeout)).then(readModel);
+    if (!this.loaded) {
+      const request = this.transport.openapi(AbortSignal.timeout(loadTimeout)).then(readModel);
+      this.loaded = request;
+      void request.then((m) => { if (this.loaded === request) this.watches.clear(m); }, () => undefined);
+    }
     return this.loaded;
   }
 
@@ -105,6 +114,7 @@ export class Hub {
   }
 
   private async closeSession(): Promise<void> {
+    this.watches.clear();
     const c = this.native;
     this.native = undefined;
     await c?.stop();
@@ -141,8 +151,9 @@ export class Hub {
   callsOf(model: Model): Calls {
     return {
       model,
+      watches: this.watches,
       call: (me, input, signal, reopen) => {
-        const call = () => this.transport.call(model, me, input, signal);
+        const call = () => this.transport.call(model, me, typeof reopen === "function" ? reopen() : input, signal);
         return reopen && me.outStream ? Promise.resolve(this.keepOpen(call, signal)) : call();
       },
       stream: async (facet, method, input, sink, signal) => openChannel(await this.session(signal), facet, method, input, sink, signal),
@@ -238,12 +249,13 @@ export class Hubs {
     private readonly secrets: Secrets,
     private readonly f: Fetch = fetch,
     private readonly waits?: number[],
+    private readonly showLog?: ShowLog,
   ) {}
 
   /** The hub at an address. */
   at(url: string): Hub {
     let h = this.byUrl.get(url);
-    if (!h) this.byUrl.set(url, (h = new Hub(url, this.secrets, this.f, this.waits)));
+    if (!h) this.byUrl.set(url, (h = new Hub(url, this.secrets, this.f, this.waits, this.showLog)));
     return h;
   }
 

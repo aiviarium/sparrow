@@ -11,6 +11,7 @@ import type { HeronApi } from "../../src/extension";
 import type { TreeNode } from "../../src/hub/items";
 import type { PreviewState } from "../../src/preview";
 import { fakeHub, withViews, type FakeHub } from "../fakehub";
+import { doc as workDoc, path as eventsPath, row, work } from "../work";
 import { cold } from "./cold";
 import { navigationTests } from "./navigation";
 import { placesTests } from "./places";
@@ -414,6 +415,30 @@ it("one approved command routes to its chosen hub until the last registration en
     await setHubs([]);
     await a.close();
     await b.close();
+  }
+});
+
+it("an editor follows a job once and offers its bounded tail in Output", async () => {
+  const server = await fakeHub({ openapi: withViews(workDoc), call: (r) =>
+    r.path.endsWith("/sparrow.views/open") ? { lines: [{ view: work("build-8") }] }
+    : r.path === eventsPath ? { lines: [row(1), { done: 1, total: 2, note: "Packing" }, row(2)] } : undefined,
+  });
+  try {
+    await setHubs([server.url]);
+    await vscode.commands.executeCommand("sparrow.openView", server.url, "acme.work");
+    const log = await until("the two lines in the job editor", () => {
+      const b = api.hubs.views()[0]?.page.body[0];
+      return b?.t === "collection" && b.status.state === "ended" ? b : undefined;
+    });
+    ok(log.entries.map((e) => e.title).join() === "step 1,step 2", "the log entries in sequence");
+    await vscode.commands.executeCommand("sparrow.showJobOutput");
+    await until("the same lines in Output", () => vscode.workspace.textDocuments.find((d) =>
+      d.uri.scheme === "output" && d.getText().includes("step 1\nstep 2")));
+    ok(server.requests.filter((r) => r.path === eventsPath).length === 1, "showing Output made another call");
+  } finally {
+    await vscode.commands.executeCommand("workbench.action.closeAllEditors");
+    await setHubs([]);
+    await server.close();
   }
 });
 

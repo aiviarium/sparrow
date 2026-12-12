@@ -178,12 +178,25 @@ test('a project reader can follow just a linked collection, with the same input 
   assert.equal(got.collection.id, 'builds')
   assert.deepEqual(got.collection.input, { project: 'p7' })
   assert.equal(got.collection, got.page.body[2].panes[0].body[0])
+  // An existing project page can delegate to another facet without
+  // changing its address. Resolve its commands against the latter facet.
+  const other = { ...page, facet: project.facet, destination: 'job', open: {
+    view: page.open.view, facet: { value: { text: page.facet } }, input: { set: page.open.input.set },
+  } }
+  const queue = destination(m, other, held, v)
+  assert.equal(queue.collection.f.name, page.facet)
+  assert.equal(queue.collection.me, got.collection.me)
+  assert.deepEqual(queue.collection.input, got.collection.input)
+  assert.equal(destination(m, other, { schema: { type: 'boolean' }, value: true }, v), undefined)
   for (const change of [{ entries: 'absent' }, { destination: 'unknown' }, { destination: undefined }, { open: {} }]) {
     assert.equal(destination(m, { ...page, ...change }, held, v), undefined)
   }
   const denied = structuredClone(m)
   delete denied.facets[page.facet].methods[got.collection.me.id]
   assert.equal(destination(denied, page, held, v), undefined)
+  assert.equal(destination(denied, other, held, v), undefined)
+  delete denied.facets[page.facet]
+  assert.equal(destination(denied, other, held, v), undefined)
   list.collection.when = { holds: { state: { name: 'build' } } }
   assert.equal(destination(m, page, held, v), undefined)
   delete list.collection.when

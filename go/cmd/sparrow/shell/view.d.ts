@@ -128,7 +128,10 @@ export interface ViewLinkJson extends Common {
 export interface SectionJson extends Common { title?: string; summary?: string; icon?: string; collapsed?: boolean; actions?: ElementJson[]; emphasis?: Emphasis; body: ElementJson[] }
 export interface ItemJson { title?: Path; subtitle?: Path; summary?: Path; status?: Path; time?: Path; person?: Path; image?: Path; badges?: Path[] }
 export interface SortJson { path: Path; label?: string; descending?: boolean }
+export interface FollowJson { after: Path; done?: Path; total?: Path; note?: Path }
+export interface Progress { done?: number; total?: number; note?: string }
 export interface CollectionJson extends Common {
+  follow?: FollowJson
   call?: CallJson; path?: Path; key?: Path; remove?: Path; item?: ItemJson; columns?: Path[]; layout?: Layout; parent?: Path; group?: Path
   open?: ViewLinkJson; actions?: ElementJson[]; commands?: ElementJson[]; bulk?: ElementJson[]; group_actions?: ElementJson[]; add?: FormJson
   query?: Path; filters?: FormFieldJson[]; page?: { token: Path; next: Path }; empty?: string; select?: { state: string; many?: boolean }
@@ -306,6 +309,7 @@ export interface Column { path: Path; schema: Schema; title: string }
 export interface Source { me?: Method; input?: any; schema: Schema; value?: any }
 
 export interface CollectionNode extends Source {
+  follow?: FollowJson
   scopePath?: Path
   t: 'collection'
   f: Facet
@@ -649,10 +653,12 @@ export function thingsOf(m: Model, node: CollectionNode, value: any): any[]
 export function entryOf(m: Model, node: CollectionNode, value: any, index?: number): Entry
 /** The entries after a result or an item of a stream. */
 export function keep(m: Model, node: CollectionNode, entries: Entry[], x: any): Entry[]
+/** A progress report from a log stream, independent of its log entries. */
+export function progressOf(m: Model, node: CollectionNode, x: any): Progress | undefined
 /** The entries of a result, or of the node's own value. */
 export function entriesOf(m: Model, node: CollectionNode, value?: any): Entry[]
 /** The input of a collection's call for the text of its search box and the token of the page to get. */
-export function inputOf(m: Model, node: CollectionNode, ask?: { query?: string; token?: any; filters?: Record<string, any> }): any
+export function inputOf(m: Model, node: CollectionNode, ask?: { query?: string; token?: any; filters?: Record<string, any>; after?: number }): any
 /** The required filters that have no value yet; no call is made while there are any. */
 export function emptyFilters(node: CollectionNode, filters?: Record<string, any>): FormEntry[]
 /** The token of the next page a result holds, of whatever type. */

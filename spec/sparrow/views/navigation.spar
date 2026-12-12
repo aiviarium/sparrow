@@ -59,7 +59,8 @@ navigation: section {
       `project` is a keyed collection of scopes. Each thing's key supplies the item for
       its children as usual. For a page under it, `resource` lists related things,
       `channel` lists conversations and `job` lists work. Its `entries` names the
-      collection by element id in the view its `open` resolves to.
+      collection by element id in the view its `open` resolves to. When that view
+      belongs to another visible facet, use that facet's input type, methods and commands.
       A client may support any subset. Use only a visible, uniquely named, keyed
       collection whose read binds the page input from the project key. Use the same
       page, calls, selection and commands as the view, as filtered for this caller.

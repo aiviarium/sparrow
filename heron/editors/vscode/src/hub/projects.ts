@@ -77,7 +77,7 @@ export class Destination {
     const { nav, snapshot } = this.project;
     const to = nav.target(snapshot, this.here);
     const { signal } = this.abort;
-    if ("note" in to || !to.input || to.built || to.facet !== this.here.node.facet) return;
+    if ("note" in to || !to.input || to.built) return;
     let previous: ViewJson | undefined;
     let state: State | undefined;
     try {
@@ -87,7 +87,7 @@ export class Destination {
         const sets = previous && s.patch ? patchView(previous, s.patch).sets : [];
         previous = s.view;
         const d = !s.said && destination(s.calls.model, this.here.node, this.here.held, s.view, state, sets);
-        if (d) {
+        if (d && d.collection.f.name === to.facet) {
           const feed = new CollectionFeed(s.calls, d.collection, this.changed);
           state = d.page.state;
           this.binding = { feed, actions: d.page.actions, calls: s.calls, state };

@@ -785,6 +785,21 @@ Collection: type {
   search?: Bool
   /// How close together its entries are drawn.
   density?: Density
+  /// Follow this read-only stream of log entries by sequence.
+  follow?: Follow
+}
+
+/// How to resume a log and read progress from the same stream.
+Follow: type {
+  /// The optional part of the call's input for the last sequence received.
+  /// An entry's key is its sequence, increasing from one.
+  after: Path
+  /// Units of work completed, from an item of the stream.
+  done?: Path
+  /// Units in all, from the same item, when known.
+  total?: Path
+  /// What the work is doing now, from an item of the stream.
+  note?: Path
 }
 
 /// The value of the view's state a collection's choice writes.
@@ -1128,7 +1143,7 @@ OwnViews: error(412) {
   title = "The facet implements sparrow.views: open its views on it."
 }
 
-views_v3: sparrow.interface("sparrow.views", version = "3.1.0", case = camel) {
+views_v3: sparrow.interface("sparrow.views", version = "3.2.0", case = camel) {
   service(sparrow_views, id = 0, name = "Views") {
     open       = method<unwrap>(0)
     navigation = method<unwrap>(1)
@@ -1207,6 +1222,7 @@ views_v3: sparrow.interface("sparrow.views", version = "3.1.0", case = camel) {
   ThingKind      = struct(134)
   Badge          = struct(135)
   FileRoot       = struct(136)
+  Follow         = struct(137)
 }
 
 /// The shapes of the description annotations ([descriptions](#views.descriptions)).

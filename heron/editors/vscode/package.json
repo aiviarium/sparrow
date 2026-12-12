@@ -128,6 +128,12 @@
         "icon": "$(sign-out)"
       },
       {
+        "command": "sparrow.showJobOutput",
+        "title": "Show Job Output",
+        "category": "Sparrow",
+        "icon": "$(output)"
+      },
+      {
         "command": "sparrow.refresh",
         "title": "Refresh",
         "category": "Sparrow",
@@ -284,6 +290,11 @@
       ],
       "view/title": [
         {
+          "command": "sparrow.showJobOutput",
+          "when": "view == sparrow.jobs && sparrow.hasJobOutput",
+          "group": "navigation@0"
+        },
+        {
           "command": "sparrow.switchWorkspace",
           "when": "view == sparrow.hubs && sparrow.window",
           "group": "navigation@0"
@@ -407,6 +418,10 @@
         }
       ],
       "commandPalette": [
+        {
+          "command": "sparrow.showJobOutput",
+          "when": "!isWeb && sparrow.hasJobOutput"
+        },
         {
           "command": "sparrow.facetCommands",
           "when": "sparrow.facetCommands"

@@ -1328,22 +1328,43 @@ function parts(m, thing, p, value) {
     status: status && badge(m, status.schema, status.value), time: time && String(time.value), image: image && imageOf(m, image.schema, image.value), badges: badges.length ? badges : undefined })
 }
 
+// A follow can only resume the collection's own read, at a field nothing
+// else writes. Bad or newer hints leave the ordinary collection intact.
+function followOf(m, x, { me, schema }, thing, key) {
+  const h = x.follow
+  if (!h || x.layout !== 'log' || !me?.outStream || me.effect !== 'read' || me.upload !== undefined || me.download ||
+      x.query || x.filters?.length || x.page || x.remove || !Array.isArray(h.after) || h.after.length !== 1) return
+  const input = shape(m, me.input)
+  const field = typeAt(m, input, h.after)
+  const uint = (u) => u.type === 'integer' && u.minimum === 0
+  if (kind(input) !== 'struct' || !field || input.required?.includes(field.names[0]) || !uint(shape(m, field.schema)) ||
+      !key || !uint(shape(m, typeAt(m, thing, key)?.schema)) || x.call.set?.some((a) => !a.to?.length || a.to[0] === h.after[0])) return
+  for (const p of ['done', 'total', 'note']) {
+    if (h[p] === undefined) continue
+    if (!Array.isArray(h[p]) || kind(shape(m, typeAt(m, schema, h[p])?.schema)) !== (p === 'note' ? 'text' : 'number')) return
+  }
+  return h
+}
+
 function collection(m, f, x, at) {
   const s = source(m, f, x.call, at, 'a collection')
   if (s.error) return note(s.error)
+  if (x.follow && s.me && s.me.effect !== 'read') return note("a log to follow must name a read")
   const path = x.path ?? []
   const part = typeAt(m, s.schema, path)
   if (!part) return note(`the collection's path [${path}] leads nowhere`)
   const thing = thingType(m, s.schema, path)
   const tu = shape(m, thing)
   const item = itemPaths(m, thing, x.item)
-  const key = x.key ?? item.id
+  let key = x.key ?? item.id
+  // Older descriptions spelled a stream key from the event, including path.
+  if (x.key && s.me?.outStream && path.length && !typeAt(m, thing, key) && path.every((t, i) => key[i] === t)) key = key.slice(path.length)
   const ask = s.me && asker(m, f, s.me, at, true)
   const asked = askedFields(m, x.filters ?? [], at)
   const filters = asked.map((ff) => ask?.(ff.path ?? [], ff))
   const gone = filters.findIndex((e) => !e || e.options?.t === 'note')
   if (gone >= 0) return note(filters[gone]?.options?.text ?? `the collection's filter [${asked[gone].path ?? []}] leads nowhere from the input of its call`)
-  const wrong = badPath(m, thing, [...itemList(x.item), ...(x.columns ?? []), ...(x.sort ?? []).map((o) => o.path), x.key, x.parent, x.group].filter((p) => p !== undefined), 'path')
+  const wrong = badPath(m, thing, [...itemList(x.item), ...(x.columns ?? []), ...(x.sort ?? []).map((o) => o.path), key, x.parent, x.group].filter((p) => p !== undefined), 'path')
   if (wrong) return note(wrong)
   if (x.remove) {
     const r = typeAt(m, s.schema, x.remove)
@@ -1369,7 +1390,7 @@ function collection(m, f, x, at) {
   const hint = x.query && s.me ? hintOf(m, typeAt(m, s.me.input, x.query).schema) : undefined
   const add = x.add && element(m, f, { form: x.add }, at)
   return {
-    t: 'collection', f, at, ...s, stream: !!s.me?.outStream, path, thing, item, key, remove: x.remove,
+    t: 'collection', f, at, ...s, stream: !!s.me?.outStream, path, thing, item, key, remove: x.remove, follow: followOf(m, x, s, thing, key),
     scopePath: x.call?.set?.find((a) => a.from.input?.length === 0)?.to,
     columns: columns(m, tu, x.columns ?? (auto.length ? auto : undefined)), layout, parent: x.parent ?? item.parent, group,
     lanes: gs && kind(shape(m, gs)) === 'enum' ? shape(m, gs).enum.map((v) => ({ value: v, ...badge(m, gs, v) })) : undefined,
@@ -1432,22 +1453,37 @@ export function keep(m, node, entries, x) {
   const out = [...entries]
   for (const thing of thingsOf(m, node, x)) {
     const e = entryOf(m, node, thing, out.length)
+    if (node.follow) {
+      if (Number.isSafeInteger(e.id) && e.id > (out.at(-1)?.id ?? 0)) out.push(e)
+      continue
+    }
     const at = e.key === undefined ? -1 : out.findIndex((o) => o.key === e.key)
     if (at < 0) out.push(e)
     else out[at] = e
   }
-  return out
+  return node.follow ? out.slice(-500) : out
+}
+
+/** A progress report from a log stream, independent of its log entries. */
+export function progressOf(m, node, x) {
+  const read = (p) => p && valueAt(m, node.schema, x, p)
+  const { done, total, note } = node.follow ?? {}
+  const a = read(done), b = read(total), text = read(note)
+  if (Number.isFinite(a) || Number.isFinite(b) || typeof text === 'string') {
+    return compact({ done: Number.isFinite(a) ? a : undefined, total: Number.isFinite(b) ? b : undefined, note: typeof text === 'string' ? text : undefined })
+  }
 }
 
 /** The entries of a result: the things of a collection from its call, or from its item at hand. */
 export const entriesOf = (m, node, value = node.value) => keep(m, node, [], value)
 
 /** The input of a collection's call for what a person asked: the text of its search box, the values of its filters by entry name and the token of the page to get. */
-export function inputOf(m, node, { query, token, filters = {} } = {}) {
+export function inputOf(m, node, { query, token, filters = {}, after } = {}) {
   let input = node.input
   for (const e of node.filters) if (filters[e.name] !== undefined) input = setAt(m, node.me.input, input, e.path, filters[e.name])
   if (query && node.query) input = setAt(m, node.me.input, input, node.query, query)
   if (token !== undefined && node.page) input = setAt(m, node.me.input, input, node.page.token, token)
+  if (node.follow && Number.isSafeInteger(after) && after > 0) input = setAt(m, node.me.input, input, node.follow.after, after)
   return input
 }
 

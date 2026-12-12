@@ -1,7 +1,7 @@
 // The calls a view keeps running, the same for a tree and for a webview: a
 // result or the items of a stream read into what to show, with the state of
 // the call beside it.
-import { choicesOf, emptyFilters, entriesOf, inputOf, keep, lookupIn, nextToken, onReopen, type CollectionNode, type Entry, type Facet, type Lookup, type LookupTarget, type Method, type ViewJson } from "../../../../../go/cmd/sparrow/shell/view.js";
+import { choicesOf, emptyFilters, entriesOf, entryOf, inputOf, keep, lookupIn, nextToken, onReopen, type CollectionNode, type Entry, type Facet, type Lookup, type LookupTarget, type Method, type ViewJson } from "../../../../../go/cmd/sparrow/shell/view.js";
 import { problemV } from "./blocks";
 import type { Calls, Hub } from "./hub";
 import type { ChoiceV, Status } from "./protocol";
@@ -65,6 +65,7 @@ export class CollectionFeed {
   /** The token of the next page, of whatever type, where there is one. */
   next?: unknown;
   private readonly run: Run;
+  private release?: () => void;
 
   constructor(
     private readonly calls: Calls,
@@ -106,12 +107,15 @@ export class CollectionFeed {
   }
 
   stop() {
+    this.release?.();
+    this.release = undefined;
     this.run.stop();
   }
 
   private async read(token: unknown, fresh: boolean): Promise<void> {
     const { model } = this.calls;
     const node = this.node;
+    this.stop();
     if (!node.me) {
       this.entries = entriesOf(model, node);
       this.run.set({ state: "done" });
@@ -122,8 +126,16 @@ export class CollectionFeed {
       this.next = undefined;
     }
     if (this.missing.length) {
-      this.run.stop();
       return this.run.set({ state: "done" });
+    }
+    if (node.follow && this.calls.watches) {
+      this.release = this.calls.watches.listen(this.calls, node, (status, entries) => {
+        // Share values alone. Each reader has its own actions, state and links.
+        const kept = new Map(this.entries.map((e) => [e.id, e]));
+        this.entries = entries.map((e, i) => kept.get(e.id) ?? entryOf(model, this.node, e.thing.value, i));
+        this.run.set(status);
+      });
+      return;
     }
     await this.run.go(
       node.me,

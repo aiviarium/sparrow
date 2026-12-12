@@ -260,6 +260,10 @@ sparrow: feature {
       example {{ `display = {key = [changed, id], remove = [removed]}` over a stream of `Event { changed: Thing, removed: ThingId }` writes the tags of `changed` and its `id`, and of `removed` }}
     }
 
+    follow_log: rule(system.checker) {
+      must {{ check the key of a [collection](#sparrow.views.rendering.collections) on its entry, accepting a stream key written through the collection's path as well. Report a `follow` without a read-only log stream, an unsigned integer entry key and a free optional unsigned integer field at `after` on the input. Check `done` and `total` as numbers and `note` as text on the stream item. A log to follow has no query, filters, paging or removal }}
+    }
+
     view_assets: rule(system.checker) {
       while {{ a facet's `sparrow.facet` sets `view_assets = true` }}
       must {{ write its `view(name, value)` statements, each checked as for the annotation, as [view assets](#sparrow.views.serving.view_assets) in place of its `sparrow.views` annotation: each view's bytes one `sparrow.view` asset of at most 1 MiB, a manifest that lists them in ascending order of name, and the manifest's hash as the facet's `sparrow.assets` annotation, and report a facet that has no `view(…)` statement }}

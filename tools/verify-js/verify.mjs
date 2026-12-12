@@ -1353,10 +1353,10 @@ const HUB_FACETS = {
     types: [[0, 64, 'NodeStatus', [[0, 'offline', [0, 3], 0, {}]], 0, {}]],
     service: [0, 'Nodes', [[0, 'watch', 0, [3, 64], [], 0x10, {}]], {}],
   },
-  // sparrow.views 3.1 (spec/sparrow/views/contract.spar): 73 types, 64 View to 136 FileRoot. Scalars: 0 unit, 1 bool,
+  // sparrow.views 3.2 (spec/sparrow/views/contract.spar): 74 types, 64 View to 137 Follow. Scalars: 0 unit, 1 bool,
   // 2 int, 3 uint, 6 string, 7 bytes, 10 dynamic. The enums' values are the sigils 64 to 138, named Enum.value.
   'sparrow.views': {
-    version: '3.1.0',
+    version: '3.2.0',
     types: [
       [0, 64, 'View', [[0, 'title', 6, 1, {}], [1, 'summary', 6, 1, {}], [2, 'icon', 6, 1, {}], [3, 'input', 3, 1, {}], [4, 'state', [0, 65], 1, {}], [5, 'actions', [0, 66], 1, {}], [6, 'body', [0, 66], 0, {}], [7, 'width', 98, 1, {}], [8, 'fill', 1, 1, {}], [9, 'rest', 6, 1, {}]], 0, {}],
       [0, 65, 'State', [[0, 'name', 6, 0, {}], [1, 'type', 3, 0, {}], [2, 'many', 1, 1, {}], [3, 'initial', 75, 1, {}]], 0, {}],
@@ -1405,7 +1405,7 @@ const HUB_FACETS = {
       [0, 108, 'Icon', [[0, 'id', 6, 1, {}], [1, 'when', 67, 1, {}], [2, 'name', 6, 0, {}], [3, 'tone', 120, 1, {}], [4, 'label', 6, 1, {}]], 0, {}],
       [0, 109, 'Menu', [[0, 'id', 6, 1, {}], [1, 'when', 67, 1, {}], [2, 'label', 6, 0, {}], [3, 'icon', 6, 1, {}], [4, 'emphasis', 81, 1, {}], [5, 'items', [0, 66], 0, {}]], 0, {}],
       [1, 110, 'Layout', [116, 117, 118, 119, 120, 121, 122], {}],
-      [0, 111, 'Collection', [[0, 'id', 6, 1, {}], [1, 'when', 67, 1, {}], [2, 'call', 72, 1, {}], [3, 'path', 74, 1, {}], [4, 'key', 74, 1, {}], [5, 'remove', 74, 1, {}], [6, 'item', 114, 1, {}], [7, 'columns', [0, 74], 1, {}], [8, 'layout', 110, 1, {}], [9, 'parent', 74, 1, {}], [10, 'group', 74, 1, {}], [11, 'open', 89, 1, {}], [12, 'actions', [0, 66], 1, {}], [13, 'commands', [0, 66], 1, {}], [14, 'bulk', [0, 66], 1, {}], [15, 'groupActions', [0, 66], 1, {}], [16, 'add', 84, 1, {}], [17, 'query', 74, 1, {}], [18, 'filters', [0, 86], 1, {}], [19, 'page', 115, 1, {}], [20, 'empty', 6, 1, {}], [21, 'select', 112, 1, {}], [22, 'each', [0, 66], 1, {}], [23, 'sort', [0, 113], 1, {}], [24, 'search', 1, 1, {}], [25, 'density', 97, 1, {}]], 0, {}],
+      [0, 111, 'Collection', [[0, 'id', 6, 1, {}], [1, 'when', 67, 1, {}], [2, 'call', 72, 1, {}], [3, 'path', 74, 1, {}], [4, 'key', 74, 1, {}], [5, 'remove', 74, 1, {}], [6, 'item', 114, 1, {}], [7, 'columns', [0, 74], 1, {}], [8, 'layout', 110, 1, {}], [9, 'parent', 74, 1, {}], [10, 'group', 74, 1, {}], [11, 'open', 89, 1, {}], [12, 'actions', [0, 66], 1, {}], [13, 'commands', [0, 66], 1, {}], [14, 'bulk', [0, 66], 1, {}], [15, 'groupActions', [0, 66], 1, {}], [16, 'add', 84, 1, {}], [17, 'query', 74, 1, {}], [18, 'filters', [0, 86], 1, {}], [19, 'page', 115, 1, {}], [20, 'empty', 6, 1, {}], [21, 'select', 112, 1, {}], [22, 'each', [0, 66], 1, {}], [23, 'sort', [0, 113], 1, {}], [24, 'search', 1, 1, {}], [25, 'density', 97, 1, {}], [26, 'follow', 137, 1, {}]], 0, {}],
       [0, 112, 'Selection', [[0, 'state', 6, 0, {}], [1, 'many', 1, 1, {}]], 0, {}],
       [0, 113, 'Sort', [[0, 'path', 74, 0, {}], [1, 'label', 6, 1, {}], [2, 'descending', 1, 1, {}]], 0, {}],
       [0, 114, 'Item', [[0, 'title', 74, 1, {}], [1, 'subtitle', 74, 1, {}], [2, 'summary', 74, 1, {}], [3, 'status', 74, 1, {}], [4, 'time', 74, 1, {}], [5, 'person', 74, 1, {}], [6, 'image', 74, 1, {}], [7, 'badges', [0, 74], 1, {}]], 0, {}],
@@ -1431,6 +1431,7 @@ const HUB_FACETS = {
       [0, 134, 'ThingKind', [[0, 'kind', 6, 0, {}], [1, 'facet', 6, 1, {}]], 0, {}],
       [0, 135, 'Badge', [[0, 'call', 72, 0, {}], [1, 'path', 74, 1, {}]], 0, {}],
       [0, 136, 'FileRoot', [[0, 'facet', 75, 1, {}], [1, 'path', 75, 1, {}], [2, 'label', 6, 1, {}]], 0, {}],
+      [0, 137, 'Follow', [[0, 'after', 74, 0, {}], [1, 'done', 74, 1, {}], [2, 'total', 74, 1, {}], [3, 'note', 74, 1, {}]], 0, {}],
     ],
     sigils: [
       [64, 'CompareOp.equals', 0, {}], [65, 'CompareOp.less', 0, {}], [66, 'CompareOp.greater', 0, {}], [67, 'TextRole.heading', 0, {}], [68, 'TextRole.subheading', 0, {}], [69, 'TextRole.body', 0, {}],

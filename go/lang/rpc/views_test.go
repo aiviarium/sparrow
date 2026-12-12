@@ -28,6 +28,7 @@ items: service {
   delete_item(id: ItemId): call
   stats(): call(Stats)
   watch_items(): call(Stream(ItemEvent))
+  watch_log(id: ItemId, after?: u64): call(Stream(ItemEvent))
 }
 
 ItemId = String
@@ -68,6 +69,13 @@ ItemEvent: union {
   changed: Item
   removed: ItemId
   synced: Synced
+  line: Line
+  progress: Stats
+}
+
+Line: type {
+  seq: u64
+  text: String
 }
 
 acme_items: sparrow.facet("acme.items") {
@@ -78,6 +86,7 @@ acme_items: sparrow.facet("acme.items") {
     delete_item = method()
     stats = method<idempotent>()
     watch_items = method<idempotent>()
+    watch_log = method<idempotent>()
   }
 
   view("", {
@@ -155,6 +164,8 @@ acme_items: sparrow.facet("acme.items") {
         each = [{text = "an item"}],
         when = {not = {compare = {source = {state = {name = "zoom"}}, op = less, value = 1}}},
       }},
+      {collection = {id = "log", call = {method = watch_log, set = [{to = [id], from = "item_1"}]},
+        path = [line], key = [seq], layout = log, follow = {after = [after], done = [progress, count], total = [progress, limit], note = [line, text]}}},
       {collection = {id = "live", call = {method = watch_items}, path = [changed], key = [changed, id], remove = [removed], parent = [parent]}},
     ],
   })
@@ -757,6 +768,24 @@ func TestViewStateDiagnostics(t *testing.T) {
 	})
 }
 
+func TestFollowLog(t *testing.T) {
+	for _, tc := range []struct{ old, new, want string }{
+		{"layout = log, follow", "layout = list, follow", "follow needs a read-only stream"},
+		{"watch_log", "apply_log", "follow needs a read-only stream"},
+		{"key = [seq]", "key = [text]", "follow needs an unsigned integer entry key"},
+		{"after = [after]", "after = [id]", "after needs an optional unsigned integer"},
+		{"after?: u64", "after: u64", "after needs an optional unsigned integer"},
+		{`from = "item_1"}]},` + "\n        path = [line]", `from = "item_1"}, {to = [after], from = 1}]}, path = [line]`, "after names a field the call already sets"},
+		{"note = [line, text]", "note = [line, seq]", "a follow note is text"},
+		{"done = [progress, count]", "done = [line, text]", "a follow done is a number"},
+	} {
+		_, res := build(t, map[string]string{"index.spar": strings.ReplaceAll(itemsTree, tc.old, tc.new)})
+		if got := diags(res); !strings.Contains(got, tc.want) {
+			t.Errorf("%s: want %q, got %s", tc.new, tc.want, got)
+		}
+	}
+}
+
 // The paths of a collection, of its items and of what a view does with them
 // compile to the tags of the facet's types.
 func TestAuthoredCollection(t *testing.T) {
@@ -809,8 +838,11 @@ func TestAuthoredCollection(t *testing.T) {
 	// A stream is kept by a key, an entry's removal is the key of the entry
 	// to drop, and a thing stands under its parent.
 	live := viewsiface.El(viewsiface.Collection{Common: viewsiface.Common{ID: "live"}, Call: &viewsiface.Call{Method: sparrowMethod(t, m, "watch_items").ID},
-		Path: []uint64{0}, Key: []uint64{0, 0}, Remove: []uint64{1}, Parent: []uint64{6}})
+		Path: []uint64{0}, Key: []uint64{0}, Remove: []uint64{1}, Parent: []uint64{6}})
 	same(t, "live collection", byID(authored(t, m, ""), "live"), live)
+	log := byID(authored(t, m, ""), "log").Collection
+	same(t, "log key", log.Key, []uint64{0})
+	same(t, "follow", log.Follow, &viewsiface.Follow{After: []uint64{1}, Done: []uint64{4, 0}, Total: []uint64{4, 1}, Note: []uint64{3, 1}})
 	// A record shows one thing: its paths start at what its call gives.
 	rec := authored(t, m, "item").Body[0]
 	wantRec := viewsiface.El(viewsiface.Record{Common: viewsiface.Common{ID: "item"}, Call: &viewsiface.Call{Method: get, Set: []viewsiface.Assign{{To: []uint64{0}, From: input()}}},

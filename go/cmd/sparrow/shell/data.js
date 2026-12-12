@@ -139,9 +139,10 @@ function recordPart(n, cx, ctx) {
 /** The entries of a collection: from its call (a stream's as they come, to `each`) or from the item at hand; `more` is the token of the next page. `start` holds those of the pages before. */
 export async function entriesFrom(n, signal, { ask, start = [], each, until } = {}) {
   if (!n.me) return { entries: entriesOf(env.model, n) }
-  const out = await env.call(n.me, inputOf(env.model, n, ask), signal, true)
-  if (!n.me.outStream) return { entries: keep(env.model, n, start, out), more: nextToken(env.model, n, out) }
   let entries = start
+  const resume = () => inputOf(env.model, n, { ...ask, after: entries.at(-1)?.id })
+  const out = await env.call(n.me, inputOf(env.model, n, ask), signal, n.follow ? resume : true)
+  if (!n.me.outStream) return { entries: keep(env.model, n, start, out), more: nextToken(env.model, n, out) }
   onReopen(out, () => { if (!n.key) entries = start }) // a stream that opens again says what there is anew
   for await (const x of out) {
     entries = keep(env.model, n, entries, x)

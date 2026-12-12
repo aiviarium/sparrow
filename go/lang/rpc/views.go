@@ -729,7 +729,7 @@ func (v *viewCompiler) shown(e ast.Expr, mm map[string]ast.Expr, item atHand, wh
 }
 
 // collection compiles a Collection. Its paths start at the thing, except the
-// key and the remove of a stream, which start at each item
+// remove and progress of a stream, which start at each item
 // (sparrow.views.contract), and the query, the filters and the page, which
 // start at the call's input and result.
 func (v *viewCompiler) collection(e ast.Expr, item atHand) (viewsiface.Collection, atHand) {
@@ -747,13 +747,29 @@ func (v *viewCompiler) collection(e ast.Expr, item atHand) (viewsiface.Collectio
 	if value.set {
 		thing = at(elemOf(value.ref))
 	}
-	from := thing
-	if stream {
-		from = whole
-	}
 	var key, remove atHand
 	if x := mm["key"]; x != nil {
-		out.Key, key = v.path(x, from, "each item")
+		// Earlier versions took a stream's key from the whole event.
+		// Accept that spelling too, storing only the path within the entry.
+		legacy := false
+		if a, ok := x.(ast.ArrayExpr); ok && stream && len(out.Path) > 0 && len(a.Exprs()) > 0 {
+			if first, ok := a.Exprs()[0].(ast.PathExpr); ok {
+				t := through(thing.ref)
+				if t == nil || v.m.memberNamed(t, resolve.PathText(first.Path().N)) == nil {
+					legacy = true
+				}
+			}
+		}
+		if legacy {
+			out.Key, key = v.path(x, whole, "each item")
+			if len(out.Key) < len(out.Path) || !slices.Equal(out.Key[:len(out.Path)], out.Path) {
+				v.errorf(x, "the key must be part of the collection's entry")
+			} else {
+				out.Key = out.Key[len(out.Path):]
+			}
+		} else {
+			out.Key, key = v.path(x, thing, "each item")
+		}
 	} else {
 		key = v.keyOf(thing)
 	}
@@ -767,7 +783,7 @@ func (v *viewCompiler) collection(e ast.Expr, item atHand) (viewsiface.Collectio
 		v.errorf(mm["remove"], "remove reaches a %s, and key a %s: both are the key of an entry", plain(remove.ref), plain(key.ref))
 	}
 	v.apply(&out, mm, scope{item: item, from: thing},
-		"call", "path", "key", "remove", "open", "actions", "bulk", "group", "group_actions", "add", "query", "filters", "page", "select", "each")
+		"call", "path", "key", "remove", "open", "actions", "bulk", "group", "group_actions", "add", "query", "filters", "page", "select", "each", "follow")
 	var group atHand
 	if x := mm["group"]; x != nil {
 		out.Group, group = v.path(x, thing, "a thing")
@@ -818,7 +834,55 @@ func (v *viewCompiler) collection(e ast.Expr, item atHand) (viewsiface.Collectio
 		out.Select = &sel
 		v.selects(x, sel, key)
 	}
+	if x := mm["follow"]; x != nil {
+		if !stream || me == nil || out.Layout != viewsiface.LayoutLog || out.Page != nil || out.Remove != nil || out.Query != nil || len(out.Filters) != 0 ||
+			viewsiface.EffectOf(&schema.Method{Name: me.Name, Annotations: me.Annotations}) != viewsiface.EffectRead {
+			v.errorf(x, "follow needs a read-only stream of log entries without query, filters, paging or removal")
+		} else {
+			out.Follow = v.follow(x, &out, in, whole, key)
+		}
+	}
 	return out, thing
+}
+
+// The sequence belongs to an entry. Progress can arrive in a different
+// variant of the same stream (sparrow.views.rendering.collections.follow_log).
+func (v *viewCompiler) follow(e ast.Expr, c *viewsiface.Collection, in, event, key atHand) *viewsiface.Follow {
+	var out viewsiface.Follow
+	mm := v.members(e, &out)
+	if !key.known() || plain(key.ref).Builtin != schema.TypeUint {
+		v.errorf(e, "follow needs an unsigned integer entry key")
+	}
+	if x := mm["after"]; x != nil {
+		path, field := v.path(x, in, "the call's input")
+		t := through(in.ref)
+		if len(path) != 1 || t == nil || t.Kind != schema.KindStruct || !field.known() || plain(field.ref).Builtin != schema.TypeUint ||
+			!slices.ContainsFunc(t.Fields, func(f *SparrowField) bool { return f.Tag == path[0] && f.Optional }) {
+			v.errorf(x, "after needs an optional unsigned integer field of the call's input")
+		} else if slices.ContainsFunc(c.Call.Set, func(a viewsiface.Assign) bool { return len(a.To) == 0 || a.To[0] == path[0] }) {
+			v.errorf(x, "after names a field the call already sets")
+		}
+		out.After = path
+	}
+	for _, p := range []struct {
+		name string
+		dst  *[]uint64
+	}{{"done", &out.Done}, {"total", &out.Total}, {"note", &out.Note}} {
+		if x := mm[p.name]; x != nil {
+			path, field := v.path(x, event, "each item")
+			*p.dst = path
+			switch typ := plain(field.ref).Builtin; {
+			case !field.known():
+			case p.name == "note":
+				if typ != schema.TypeString {
+					v.errorf(x, "a follow note is text")
+				}
+			case typ != schema.TypeInt && typ != schema.TypeUint && typ != schema.TypeFloat32 && typ != schema.TypeFloat64:
+				v.errorf(x, "a follow %s is a number", p.name)
+			}
+		}
+	}
+	return &out
 }
 
 // selects checks that the state a collection chooses into holds what it

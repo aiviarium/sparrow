@@ -54,7 +54,7 @@ function group(d: Destination, host: Host, changed: (hub: string, facet: string)
   row.id = idOf(hub, here.steps);
   if (!binding) return row;
   const { feed, calls } = binding;
-  const facet = here.node.facet;
+  const facet = feed.node.f.name;
   const command = async (n: Node) => {
     if (!current()) return;
     const write = async (result?: unknown) => {
@@ -127,7 +127,7 @@ class Section extends Rows {
   }
 
   reload(hub: string, facet: string) {
-    for (const d of this.sources) if (d.project.hub === hub && d.here.node.facet === facet) void d.binding?.feed.load();
+    for (const d of this.sources) if (d.project.hub === hub && d.binding?.feed.node.f.name === facet) void d.binding.feed.load();
   }
 
   dispose() {

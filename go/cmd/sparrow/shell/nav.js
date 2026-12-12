@@ -353,9 +353,11 @@ export function destination(m, n, held, view, old, sets = []) {
   if (!['resource', 'channel', 'job'].includes(n.destination) || !n.entries || !n.for || n.kind !== 'page' || !n.open || !held || held.value == null) return
   const set = n.open.input?.set
   if (set?.length !== 1 || set[0].to.length || set[0].from.item?.length !== 0) return
-  const f = m.facets[n.facet]
-  const link = f && linked(m, f, n.open, held)
-  if (link?.t !== 'link' || link.facet || link.url || link.input?.value == null) return
+  const owner = m.facets[n.facet]
+  const link = owner && linked(m, owner, n.open, held)
+  if (link?.t !== 'link' || link.url || link.input?.value == null) return
+  const f = m.facets[link.facet ?? n.facet]
+  if (!f || !f.types[view.input] || kind(shape(m, f.types[view.input].ref)) !== kind(shape(m, held.schema))) return
   let page = planView(m, f, view, link.input)
   if (old || sets.length) {
     let state = carryState(m, old, page.state)

@@ -60,9 +60,12 @@ const item = (x) => {
 
 // A call: the result, for a stream an iterator of its items, and for a download its bytes and their type. The stream of a call that a view keeps running (`reopen`: its own, and those of its elements) opens again where it fails for a reason that passes (sparrow.views.rendering.calls.reopen); that of a person's form or action doesn't, for it would make the call again.
 async function call(me, input, signal, reopen = false) {
-  const q = request(model, me, input)
   let used // the token the call was made with, which a stream the hub ends for its expiry names to renew
-  const open = async () => ((used = token || undefined), post(q.path, q.body, signal, q.type))
+  const open = async () => {
+    const q = request(model, me, typeof reopen === 'function' ? reopen() : input)
+    used = token || undefined
+    return post(q.path, q.body, signal, q.type)
+  }
   if (me.outStream) {
     const again = renewing(() => used, async (was) => token !== was || (await renew())) // one renewal serves every call refused
     return reopen ? reopening(async () => lines(await open()), { signal, again }) : lines(await open())

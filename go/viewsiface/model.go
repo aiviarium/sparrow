@@ -589,6 +589,16 @@ type Collection struct {
 	Sort         []Sort      `sp:"23"`
 	Search       bool        `sp:"24"`
 	Density      Density     `sp:"25"`
+	Follow       *Follow     `sp:"26"`
+}
+
+// Follow resumes a read-only log from the last entry's key. After is
+// relative to the call input, the other paths to an item of the stream.
+type Follow struct {
+	After []uint64 `sp:"0,req"`
+	Done  []uint64 `sp:"1"`
+	Total []uint64 `sp:"2"`
+	Note  []uint64 `sp:"3"`
 }
 
 // Selection is the state a collection's chosen things are kept in.
