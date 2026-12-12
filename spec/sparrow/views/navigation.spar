@@ -64,6 +64,8 @@ navigation: section {
       A client may support any subset. Use only a visible, uniquely named, keyed
       collection whose read binds the page input from the project key. Use the same
       page, calls, selection and commands as the view, as filtered for this caller.
+      A channel with a single selection opens the page with the chosen key in that
+      state. Listing channels or reading a badge makes no selection or state change.
       Drop results and stop subscriptions when their scope or binding goes away.
       A missing or unknown use, or a reference that no longer resolves, leaves the
       ordinary place available. Never infer a call, grant or code approval from a use.

@@ -126,8 +126,17 @@ test("signing in: the hub's discovery, PKCE with S256 and a loopback redirect, t
     assert.equal(kept.access, hub.access);
     assert.equal(Object.keys(await h.model().then((m) => m.facets)).join(), "acme.parcels", "calls carry the token");
     assert.equal(hub.requests.at(-1)?.headers.authorization, "Bearer " + hub.access);
+    // An old command must not be sent on the next login.
+    const model = await h.model();
+    const old = h.callsOf(model);
+    const method = Object.values(model.facets["acme.parcels"].methods)[0];
+    const account = await h.login.partition();
     // Signing out revokes the refresh token and forgets both.
     await h.signOut();
+    assert.notEqual(await h.login.partition(), account);
+    const count = hub.requests.length;
+    await assert.rejects(old.call(method, {}, new AbortController().signal), { name: "AbortError" });
+    assert.equal(hub.requests.length, count);
     assert.deepEqual(hub.idp.revoke.map((f) => [f.get("token"), f.get("token_type_hint")]), [[kept.refresh, "refresh_token"]]);
     assert.equal(store.m.size, 0);
     await assert.rejects(h.model(), (e: unknown) => e instanceof Problem && e.problem.code === "unauthenticated");

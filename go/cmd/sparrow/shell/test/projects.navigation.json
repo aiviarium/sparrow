@@ -265,6 +265,35 @@
       },
       "opens": "split",
       "purpose": "browse"
+    },
+    {
+      "destination": "channel",
+      "entries": "titles",
+      "facet": "field.bulletins",
+      "for": {
+        "facet": "acme.projects",
+        "kind": "project"
+      },
+      "icon": "mail",
+      "id": "letters",
+      "kind": "page",
+      "open": {
+        "input": {
+          "set": [
+            {
+              "from": {
+                "item": []
+              },
+              "to": []
+            }
+          ],
+          "type": 64
+        },
+        "view": "editions"
+      },
+      "opens": "keep",
+      "purpose": "browse",
+      "title": "Newsletters"
     }
   ]
 }

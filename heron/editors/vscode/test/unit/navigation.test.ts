@@ -1,9 +1,13 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { rootsOf } from "../../src/hub/navigator";
+import { catalog, Destination, placesOf, projectId } from "../../src/hub/projects";
 import { editorTitle } from "../../src/hub/target";
 import { child, treeOf } from "../navtree";
-import { projectsHub } from "../projects";
+import { projectsDoc, projectsHub, projectsStore, projectViews } from "../projects";
+import { fakeCalls, fakeHost, modelOf, settle } from "../harness";
+import { Session } from "../../src/hub/session";
+import { Problem } from "../../src/hub/transport";
 
 test("home editors distinguish areas even when the view keeps its initial title", () => {
   assert.equal(editorTitle("East", "Overview"), "East · Overview");
@@ -28,7 +32,7 @@ test("a workspace scopes the sidebar, passes its key to other facets and opens f
   await nav.open(alpha.here, undefined, "keep");
   assert.equal(tree.opened.pop()?.opens, "keep");
   const scoped = await tree.roots({ hub: hub.url, at, title: "Alpha" });
-  assert.deepEqual(scoped.map((n) => tree.item(n).label), ["Board", "Operate", "Settings"]);
+  assert.deepEqual(scoped.map((n) => tree.item(n).label), ["Board", "Newsletters", "Operate", "Settings"]);
   await nav.openAt(at + "/acme.builds:pipeline");
   assert.equal(tree.opened[0].facet, "acme.builds");
   assert.equal(tree.opened[0].input?.value, "p_alpha");
@@ -44,8 +48,6 @@ test("a workspace scopes the sidebar, passes its key to other facets and opens f
   assert.deepEqual(rootsOf(s.m, { ...h, node, thing }), [{ facet: "acme.projects", path: "/alpha" }]);
   assert.equal(rootsOf(s.m, { ...h, node, thing: undefined }), undefined);
 });
-
-import { catalog, Destination, placesOf, projectId } from "../../src/hub/projects";
 
 test("the project key separates hubs, accounts, kinds and wire values", () => {
   const id = (url = "a", account = "one", kind = "p", key: unknown = 1) => projectId(url, account, "demo", kind, key);
@@ -85,4 +87,100 @@ test("in-place projects share the filtered pipeline page and its scoped paging, 
   assert.equal(alpha.binding, undefined);
   assert.deepEqual(beacon.binding?.feed.entries, []);
   assert.deepEqual(tree.opened, []);
+});
+
+test("links to a newsletter retain both the project and the selected issue without marking it read", async (t) => {
+  const hub = await projectsHub();
+  const tree = treeOf([hub.url]);
+  const nav = tree.navs.of(hub.url);
+  const release = nav.attach();
+  t.after(async () => { release(); tree.dispose(); await hub.close(); });
+  await nav.openAt("/acme.projects:projects@%22p_alpha%22/field.bulletins:letters?state.letter=%22birds%20%26%20bees%22");
+  const [to] = tree.opened;
+  assert.equal(to.facet, "field.bulletins");
+  assert.equal(to.view, "editions");
+  assert.equal(to.input?.value, "p_alpha");
+  assert.deepEqual(to.state, { letter: "birds & bees" });
+  assert.ok(!hub.requests.some((r) => r.path.endsWith("/acknowledge")));
+});
+
+test("the most recent channel wins while opening, and a late issue cannot replace a new selection", async () => {
+  const calls = fakeCalls(modelOf(projectsDoc()), projectsStore().calls);
+  let deliver!: (x: unknown) => void;
+  const waiting = new Promise((ok) => { deliver = ok; });
+  const call = calls.call;
+  calls.call = async (me, input, signal) => {
+    const value = await call(me, input, signal);
+    return me.name === "latest" && (input as { letter: string }).letter === "fruit" ? waiting : value;
+  };
+  const s = new Session({
+    host: fakeHost().host, delay: 0, hub: "https://news.example", facet: "field.bulletins", state: { letter: "first" },
+  }, () => {}, "Newsletters", { value: "p_alpha" });
+  try {
+    s.root.set("letter", "fruit");
+    s.update({ calls, view: projectViews["field.bulletins"].editions });
+    await s.receive({ t: "ready" });
+    await settle();
+    s.root.set("letter", "birds & bees");
+    await settle();
+    deliver({ number: 8, headline: "Apples", body: "Wrong channel" });
+    await settle();
+    assert.deepEqual(s.root.values(), { letter: "birds & bees" });
+    assert.match(JSON.stringify(s.page), /Summer nests/);
+    assert.doesNotMatch(JSON.stringify(s.page), /Wrong channel/);
+    assert.deepEqual(calls.log, [
+      { method: "subscriptions", input: { site: "p_alpha" } },
+      { method: "latest", input: { letter: "fruit" } },
+      { method: "latest", input: { letter: "birds & bees" } },
+    ]);
+  } finally {
+    s.dispose();
+  }
+});
+
+test("revoked reads retire their results and commands, and a withdrawn page stops all of its reads", async () => {
+  const store = projectsStore();
+  const answers = { ...store.calls };
+  const calls = fakeCalls(modelOf(projectsDoc()), answers);
+  const s = new Session({
+    host: fakeHost().host, delay: 0, hub: "https://news.example", facet: "field.bulletins", state: { letter: "birds & bees" },
+  }, () => {}, "Newsletters", { value: "p_alpha" });
+  try {
+    const served = { calls, view: projectViews["field.bulletins"].editions };
+    s.update(served);
+    await s.receive({ t: "ready" });
+    await settle();
+    const text = () => JSON.stringify(s.page);
+    assert.match(text(), /Mark read/);
+    const mark = [...s.cmds.keys()].find((k) => k.endsWith("action#read"))!;
+    assert.ok(mark);
+    answers.latest = () => { throw new Problem({ status: 503, code: "unavailable" }); };
+    s.reload();
+    await settle();
+    assert.match(text(), /Summer nests/);
+    answers.latest = () => { throw new Problem({ status: 403, code: "permission_denied" }); };
+    s.reload();
+    await settle();
+    assert.doesNotMatch(text(), /Summer nests|Mark read/);
+    assert.match(text(), /Field reports/);
+    await s.run(mark);
+    assert.ok(!calls.log.some((x) => x.method === "acknowledge"));
+    answers.subscriptions = () => { throw new Problem({ status: 404, code: "not_found" }); };
+    s.reload();
+    await settle();
+    assert.doesNotMatch(text(), /Field reports/);
+    Object.assign(answers, store.calls);
+    s.reload();
+    await settle();
+    assert.match(text(), /Mark read/);
+    s.end("Access changed", { code: "unauthenticated", title: "Sign in", detail: "" });
+    assert.equal(s.parts.size, 0);
+    assert.equal(s.cmds.size, 0);
+    assert.doesNotMatch(text(), /Summer nests|Mark read|Field reports/);
+    s.update(served);
+    await settle(15);
+    assert.match(text(), /Summer nests/);
+  } finally {
+    s.dispose();
+  }
 });

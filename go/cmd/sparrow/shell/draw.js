@@ -4,7 +4,7 @@
 // A part is {el, update(node), dispose(), keep()}: `update` is told the node of the next plan where its `slot` and `sig` are the same (a state
 // change reaches it so), `keep` gives what a part of the same slot starts from where it is drawn again (what was entered, folded or scrolled).
 import {
-  applyWrites, carryState, checkForm, formInput, initialState, navigationRoute, onReopen, openBody, patchView, planView, problem, reopening, startValues, thenLink, viewsRoute, writeState,
+  applyWrites, carryState, checkForm, formInput, initialState, lostAccess, navigationRoute, onReopen, openBody, patchView, planView, problem, reopening, startValues, thenLink, viewsRoute, writeState,
 } from './view.js'
 import { confirm, el, env, failed, focusFirst, icon, menu, modal, note, put, sheet, skeleton, toast } from './dom.js'
 import { entry, row } from './forms.js'
@@ -95,15 +95,16 @@ export function commandBar(parent, nodes, cx, ctx, compact = false) {
 }
 
 // A command as a menu item.
-const itemOf = (n, cx) => ({
+const itemOf = (n, cx, ctx) => ({
   label: n.label ?? n.title ?? 'Command', icon: n.icon, danger: n.emphasis === 'danger', disabled: n.enabled === false,
-  run: () => runCommand(n, cx),
+  run: () => runCommand(n, cx, ctx.life.signal),
 })
 
-export function runCommand(n, cx) {
+export function runCommand(n, cx, signal = cx.signal) {
+  if (signal.aborted) return
   switch (n.t) {
-    case 'action': return doAction(n, cx)
-    case 'form': return presentForm(n, cx)
+    case 'action': return doAction(n, cx, signal)
+    case 'form': return presentForm(n, cx, signal)
     case 'link': return openLink(n, cx)
   }
 }
@@ -116,15 +117,15 @@ function button(n, cx, ctx, label, on) {
   return b
 }
 
-function morePart(n, cx) {
+function morePart(n, cx, ctx) {
   const b = el('button', { type: 'button', class: 'btn emph-quiet icon-only', 'aria-label': 'More commands', title: 'More' }, icon('ellipsis'))
-  const m = menu(b, n.items.map((x) => itemOf(x, cx)))
+  const m = menu(b, n.items.map((x) => itemOf(x, cx, ctx)))
   return { el: b, dispose: () => m.dispose() }
 }
 
 function menuPart(n, cx, ctx) {
   const b = el('button', { type: 'button', class: `btn emph-${n.emphasis}` }, icon(n.icon), el('span', {}, n.label), icon('chevron-down'))
-  const m = menu(b, n.items.map((x) => itemOf(x, cx)), { align: ctx.command ? 'end' : 'start' })
+  const m = menu(b, n.items.map((x) => itemOf(x, cx, ctx)), { align: ctx.command ? 'end' : 'start' })
   return { el: b, dispose: () => m.dispose() }
 }
 
@@ -145,19 +146,26 @@ function succeeded(n, cx, result, { say = true } = {}) {
   if (done?.t === 'link') openLink(done, cx)
   else if (done) toast(done.text, { tone: 'caution' })
   const undos = (n.each ?? [n]).map((x) => x.undo).filter(Boolean)
-  const undo = undos.length ? async () => { for (const u of undos) await env.call(u.me, u.input); cx.reload() } : undefined
+  const caller = env.signal
+  const undo = undos.length ? async () => {
+    if (caller.aborted) return
+    for (const u of undos) await env.call(u.me, u.input, caller)
+    cx.afterCall()
+  } : undefined
   if (say && !done) toast(DONE[n.me?.effect] ?? 'Done', { tone: 'positive', undo })
-  cx.reload()
+  cx.afterCall()
 }
 
-async function doAction(n, cx) {
+async function doAction(n, cx, signal) {
   if (n.confirm && !(await confirm(n.confirm, n.label, n.emphasis === 'danger'))) return
+  if (signal.aborted) return
   try {
     if (!n.me) return cx.apply(n.write, n.at) // a button that only switches what's shown makes no call
     let result
     for (const x of n.each ?? [n]) { // a bulk command calls once for each thing chosen, in the order they stand, as one press
-      result = await env.call(x.me, formInput(env.model, x, {}), cx.signal)
+      result = await env.call(x.me, formInput(env.model, x, {}), signal)
       if (x.me.outStream) for await (const y of result) void y
+      if (signal.aborted) return
     }
     if (n.me.download && result.bytes) save({ type: result.type, bytes: true, data: result.bytes }, n.label)
     succeeded(n, cx, n.me.download ? undefined : result)
@@ -167,7 +175,7 @@ async function doAction(n, cx) {
 }
 
 function actionPart(n, cx, ctx) {
-  const b = button(n, cx, ctx, n.label, () => doAction(n, cx))
+  const b = button(n, cx, ctx, n.label, () => doAction(n, cx, ctx.life.signal))
   return { el: b, update: (x) => { b.disabled = x.enabled === false; n = x } }
 }
 
@@ -181,7 +189,9 @@ const entriesOf = (n, step) => (n.steps ? n.steps[step].entries : n.entries)
  * for the values it starts from, its output while the call runs and its error beside the entries where it fails. `done` is told once
  * the call succeeds.
  */
-function formView(n, cx, { life, memo, done, cancel, mode }) {
+function formView(n, cx, { life, memo, done, cancel, mode, key }) {
+  const resultParts = { key: (key ?? 'form') + '/result', kids: new Set() }
+  life.signal.addEventListener('abort', () => release(resultParts.kids, cx))
   let step = memo?.step ?? 0
   const rows = new Map()
   const kept = memo?.values ?? {}
@@ -250,6 +260,7 @@ function formView(n, cx, { life, memo, done, cancel, mode }) {
 
   box.addEventListener('submit', async (ev) => {
     ev.preventDefault()
+    release(resultParts.kids, cx)
     out.replaceChildren()
     let entered
     try {
@@ -262,19 +273,23 @@ function formView(n, cx, { life, memo, done, cancel, mode }) {
     if (n.steps && step < n.steps.length - 1) return go(step + 1)
     const all = { ...kept, ...entered }
     if (n.confirm && !(await confirm(n.confirm, n.label, n.emphasis === 'danger'))) return
+    if (life.signal.aborted) return
     lock(true)
     try {
       let result
-      for (const x of n.each ?? [n]) result = await env.call(x.me, formInput(env.model, x, all), cx.signal)
+      for (const x of n.each ?? [n]) {
+        result = await env.call(x.me, formInput(env.model, x, all), life.signal)
+        if (life.signal.aborted) return
+      }
       if (n.me.outStream) {
         const list = el('div', { class: 'stream' })
         out.append(list)
-        await blocksFor.stream(list, result, n, n.me.output, n.result, cx)
+        await blocksFor.stream(list, result, n, n.me.output, n.result, cx, resultParts)
       } else if (n.me.download) {
         save({ type: result.type, bytes: true, data: result.bytes }, n.label)
-        if (result.rest !== undefined) blocksFor.value(out, n, n.me.output, result.rest, cx)
+        if (result.rest !== undefined) blocksFor.value(out, n, n.me.output, result.rest, cx, resultParts)
       } else if (n.result && !n.then) {
-        blocksFor.value(out, n, n.me.output, result, cx)
+        blocksFor.value(out, n, n.me.output, result, cx, resultParts)
       }
       lock(false)
       succeeded(n, cx, n.me.download ? result.rest : result, { say: !n.result || !!n.then })
@@ -305,21 +320,23 @@ function formView(n, cx, { life, memo, done, cancel, mode }) {
 // A form where it stands, or the button that opens it where it is presented.
 function formPart(n, cx, ctx) {
   if (ctx.command || n.present !== 'inline') {
-    const b = button(n, cx, ctx, n.label, () => presentForm(n, cx))
+    const b = button(n, cx, ctx, n.label, () => presentForm(n, cx, ctx.life.signal))
     return { el: b, update: (x) => { b.disabled = x.enabled === false; n = x } }
   }
   const f = formView(n, cx, { ...ctx, mode: 'inline' })
   return { ...f, el: el('section', { class: 'form-card' }, n.label && n.entries.length > 0 && el('h2', {}, icon(n.icon), n.label), f.el) }
 }
 
-function presentForm(n, cx) {
-  if (n.enabled === false) return
+function presentForm(n, cx, signal) {
+  if (n.enabled === false || signal.aborted) return
   const life = new AbortController()
   const inside = (close) => {
-    const f = formView(n, cx, { life, done: close, cancel: close, mode: n.present === 'page' ? 'page' : 'dialog' })
-    return el('div', { class: 'presented' }, el('header', {}, el('h2', {}, icon(n.icon), n.label), el('button', { type: 'button', class: 'btn emph-quiet icon-only', 'aria-label': 'Close', onclick: close }, icon('x'))), f.el)
+    const done = () => { life.abort(); close() }
+    signal.addEventListener('abort', done, { signal: life.signal })
+    const f = formView(n, cx, { life, done, cancel: done, mode: n.present === 'page' ? 'page' : 'dialog' })
+    return el('div', { class: 'presented' }, el('header', {}, el('h2', {}, icon(n.icon), n.label), el('button', { type: 'button', class: 'btn emph-quiet icon-only', 'aria-label': 'Close', onclick: done }, icon('x'))), f.el)
   }
-  if (n.present === 'page') return cx.takeover(n.label, (close) => inside(close))
+  if (n.present === 'page') return cx.takeover(inside, life)
   const m = (n.present === 'sheet' ? sheet : modal)(el('div'), { label: n.label })
   m.panel.replaceChildren(inside(() => m.close('done')))
   focusFirst(m.panel)
@@ -333,7 +350,7 @@ export function openLink(n, cx, from) {
   if (n.url) return window.open(n.url, '_blank', 'noopener,noreferrer')
   if (n.present === 'dialog' || n.present === 'sheet') {
     const facet = n.facet ?? cx.facet
-    const page = new Page({ facet, embedded: true })
+    const page = new Page({ facet, parent: cx })
     const m = (n.present === 'sheet' ? sheet : modal)(page.el, { label: n.label, wide: true })
     page.open({ facet, view: n.view, input: n.input, label: n.label })
     m.closed.then(() => page.dispose())
@@ -345,7 +362,7 @@ export function openLink(n, cx, from) {
 function linkPart(n, cx, ctx) {
   const inline = n.present === 'inline' && !ctx.command
   if (inline) {
-    const p = new Page({ facet: n.facet ?? cx.facet, embedded: true })
+    const p = new Page({ facet: n.facet ?? cx.facet, parent: cx })
     // Inline links contribute their body and commands without another page heading (link_presented).
     p.head.replaceChildren(p.cmds)
     p.open({ facet: n.facet ?? cx.facet, view: n.view, input: n.input })
@@ -555,7 +572,9 @@ const PARTS = {
  * again, `takeover` shows something in place of the view.
  */
 export class Page {
-  constructor({ facet, embedded = false, onhead, onstate } = {}) {
+  constructor({ facet, parent, onhead, onstate } = {}) {
+    const embedded = !!parent
+    this.parent = parent
     this.facet = facet
     this.embedded = embedded
     this.onhead = onhead
@@ -614,7 +633,8 @@ export class Page {
         return
       } catch (e) {
         if (this.signal.aborted || e.name === 'AbortError') return
-        if (route.fallback && ['permission_denied', 'not_found', 'unimplemented'].includes(e.problem?.code)) {
+        if (lostAccess(e.problem)) this.retire()
+        if (first && route.fallback && ['permission_denied', 'not_found', 'unimplemented'].includes(e.problem?.code)) {
           route = route.fallback
           said = "The facet's own views aren't available; this is the hub's view of it."
           continue
@@ -686,6 +706,19 @@ export class Page {
     if (this.onstate && this.state) this.onstate(Object.fromEntries(Object.entries(this.state).filter(([, s]) => s.value !== undefined).map(([k, s]) => [k, s.value])))
   }
 
+  /** A withdrawn view leaves no running calls or usable commands. */
+  retire() {
+    this.taken?.remove()
+    this.taken = this.plan = this.view = undefined
+    this.head.hidden = this.body.hidden = false
+    release(this.live, this)
+    this.body._parts = []
+    this.cmds._parts = []
+    this.memo.clear()
+    this.heading({ title: this.f?.title ?? '', actions: [] })
+    put(this.body)
+  }
+
   fail(e, retry) {
     this.fatal = true
     put(this.body, failure(this.f, e, retry))
@@ -710,12 +743,23 @@ export class Page {
 
   /** The calls of the view made again, where what they answer may have changed. */
   reload(include = () => true) {
-    for (const [run, node] of [...this.reloaders]) if (include(node)) run()
+    const calls = [...this.reloaders].filter(([, node]) => include(node))
+    const displays = calls.filter(([, node]) => node.n.t === 'show').map(([, node]) => node.box)
+    for (const [run, { box }] of calls) if (!displays.some((p) => p !== box && p.contains(box))) run()
+  }
+
+  /** After changing a thing, refresh the list or record that opened it too. */
+  afterCall() {
+    if (this.signal.aborted) return
+    this.reload()
+    this.parent?.afterCall()
   }
 
   /** Content in place of the view, with a way back, for a form presented as a page. */
-  takeover(title, content) {
+  takeover(content, life) {
     const close = () => {
+      life.abort()
+      if (!this.taken || this.signal.aborted) return
       this.taken?.remove()
       this.taken = undefined
       this.head.hidden = this.body.hidden = false

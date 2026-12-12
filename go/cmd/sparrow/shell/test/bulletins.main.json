@@ -1,0 +1,59 @@
+{
+  "actions": [
+    {
+      "form": {
+        "call": {
+          "method": 1
+        },
+        "id": "latest",
+        "present": "sheet"
+      }
+    }
+  ],
+  "body": [
+    {
+      "link": {
+        "id": "view-editions",
+        "view": "editions"
+      }
+    },
+    {
+      "collection": {
+        "actions": [
+          {
+            "form": {
+              "call": {
+                "method": 2,
+                "set": [
+                  {
+                    "from": {
+                      "item": [
+                        0
+                      ]
+                    },
+                    "to": [
+                      0
+                    ]
+                  }
+                ]
+              },
+              "id": "acknowledge"
+            }
+          }
+        ],
+        "call": {
+          "method": 0
+        },
+        "filters": [
+          {
+            "path": [
+              0
+            ]
+          }
+        ],
+        "id": "subscriptions",
+        "search": true
+      }
+    }
+  ]
+}

@@ -352,7 +352,7 @@ export function projects(m, nav) {
 export function destination(m, n, held, view, old, sets = []) {
   if (!['resource', 'channel', 'job'].includes(n.destination) || !n.entries || !n.for || n.kind !== 'page' || !n.open || !held || held.value == null) return
   const set = n.open.input?.set
-  if (set?.length !== 1 || set[0].to.length || set[0].from.item?.length !== 0) return
+  if (!Array.isArray(set) || set.length !== 1 || set[0]?.to?.length !== 0 || set[0].from?.item?.length !== 0) return
   const owner = m.facets[n.facet]
   const link = owner && linked(m, owner, n.open, held)
   if (link?.t !== 'link' || link.url || link.input?.value == null) return

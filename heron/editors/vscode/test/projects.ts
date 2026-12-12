@@ -1,7 +1,5 @@
-// The projects example of sparrow.views 3.0 as a hub the tests run against: acme.projects and acme.builds, whose views
-// and navigation are the shell's fixtures (go/cmd/sparrow/shell/test/projects.*.json, builds.*.json), the hub's views
-// facet that serves them, and a store of made-up projects, tasks and builds that answers their calls. The unit tests
-// call `answer` directly; the end-to-end suite serves it from a fake hub (`projectsHub`).
+// The shell's compiled fixtures served by a test hub. The independent
+// publisher contributes its own page to the existing projects.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fakeHub, type FakeHub, type FakeHubOptions } from "./fakehub";
@@ -34,12 +32,13 @@ const merge = (...docs: any[]) => ({
   components: { schemas: Object.assign({}, ...docs.map((d) => d.components?.schemas ?? {})) },
 });
 
-/** The OpenAPI document of the hub: both facets and the views facet. */
-export const projectsDoc = (): any => merge(read("projects.openapi.json"), read("builds.openapi.json"), viewsFacet);
+/** The OpenAPI document of the hub: the example facets and the views facet. */
+export const projectsDoc = (): any => merge(read("projects.openapi.json"), read("builds.openapi.json"), read("bulletins.openapi.json"), viewsFacet);
 
 /** The views each facet serves, by facet and name ("" for the main view). */
 export const projectViews: Record<string, Record<string, any>> = {
   "acme.projects": { "": read("projects.main.json"), overview: read("projects.overview.json"), board: read("projects.board.json"), settings: read("projects.settings.json"), workspace: read("projects.workspace.json"), project: read("projects.project.json"), task: read("projects.task.json") },
+  "field.bulletins": { "": read("bulletins.main.json"), editions: read("bulletins.editions.json") },
   "acme.builds": { "": read("builds.main.json"), pipeline: read("builds.pipeline.json"), build: read("builds.build.json") },
 };
 
@@ -48,7 +47,7 @@ export const projectsNavigation = (): any => read("projects.navigation.json");
 
 const day = (d: number, h = 9) => new Date(Date.UTC(2026, 11, d, h, 0, 0)).toISOString();
 
-/** A store of made-up projects, tasks, activity and builds, with the calls of both facets. */
+/** A store of made-up projects, tasks, activity and builds, with the calls of their facets. */
 export function projectsStore() {
   const projects = [
     { id: "p_alpha", name: "Alpha", summary: "The garden planner, from seed to harvest.", state: "active", readme: "# Alpha\n\nPlans a garden **season by season**.\n\n- Beds\n- Seeds\n- Harvests", openTasks: 4, doneTasks: 6, members: 5, updatedAt: day(10) },
@@ -71,6 +70,11 @@ export function projectsStore() {
     { id: "b_13", project: "p_alpha", ref: "feature/beds", state: "failed", startedAt: day(10, 14), duration: 98, testsPassed: 190, testsFailed: 3 },
     { id: "b_14", project: "p_alpha", ref: "main", state: "running", startedAt: day(11, 7), duration: 40, testsPassed: 0, testsFailed: 0 },
   ];
+  const letters = [
+    { site: "p_alpha", id: "birds & bees", name: "Field reports", unread: 2 },
+    { site: "p_alpha", id: "fruit", name: "Orchards", unread: 1 },
+    { site: "p_beacon", id: "outages", name: "Interruptions", unread: 0 },
+  ];
   const removed = new Map<string, unknown>();
   let n = 100;
   const need = <T>(x: T | undefined, what: string): T => {
@@ -80,6 +84,9 @@ export function projectsStore() {
   const project = (id: string) => need(projects.find((p) => p.id === id), `project ${id}`);
   const mentions = (q: string | undefined, ...texts: (string | undefined)[]) => !q || texts.some((t) => t?.toLowerCase().includes(q.toLowerCase()));
   const calls: Record<string, (input: any) => unknown> = {
+    subscriptions: (i) => letters.filter((l) => l.site === i.site).map(({ id, name, unread }) => ({ id, name, unread })),
+    latest: (i) => ({ number: 7, headline: i.letter === "birds & bees" ? "Summer nests" : "Harvest time", body: "In the oak." }),
+    acknowledge: (i) => void (need(letters.find((l) => l.id === i.letter), "newsletter").unread = 0),
     listProjects: (i) => projects.filter((p) => mentions(i?.query, p.name, p.summary)),
     getProject: (i) => project(i.id),
     createProject: (i) => {
@@ -161,7 +168,7 @@ export function projectsAnswer(store: ProjectsStore, nav = projectsNavigation) {
 }
 
 /** A fake hub serving the projects example. */
-export async function projectsHub(store = projectsStore()): Promise<FakeHub & { store: ProjectsStore }> {
-  const hub = await fakeHub({ openapi: projectsDoc(), call: projectsAnswer(store) });
+export async function projectsHub(store = projectsStore(), openapi = projectsDoc()): Promise<FakeHub & { store: ProjectsStore }> {
+  const hub = await fakeHub({ openapi, call: projectsAnswer(store) });
   return Object.assign(hub, { store });
 }

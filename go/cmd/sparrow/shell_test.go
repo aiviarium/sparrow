@@ -22,7 +22,7 @@ import (
 // document of each, which carries the ids a view names, the view `track` the
 // parcels example authors, the views the hub derives for the notes example,
 // its main view and the view of a note, and for the projects example, whose
-// two facets use every element, state and place of sparrow.views, the views
+// facets use every element, state and place of sparrow.views, the views
 // they author, the views the hub derives for them and the navigation it
 // merges of both, all in their JSON form. Regenerate them with
 // UPDATE_SHELL_FIXTURES=1.
@@ -93,10 +93,21 @@ func TestShellFixtures(t *testing.T) {
 
 	// The projects example: each facet's OpenAPI document, the views it
 	// authors and the views the hub derives, by name, and the navigation.
+	// Compile the publisher separately. Only the hub sees both at once.
 	dir := generate(projectsDir(t))
+	source, err := os.ReadFile(filepath.Join("..", "..", "..", "heron", "examples", "bulletins", "index.spar"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	publisher := generate(langTree(t, map[string]string{"index.spar": string(source)}))
 	var nav []viewsiface.NavFacet
-	for _, name := range []string{"projects", "builds"} {
-		openapi, f := facet(dir, "acme."+name)
+	for _, example := range []struct{ dir, facet, name string }{
+		{dir, "acme.projects", "projects"},
+		{dir, "acme.builds", "builds"},
+		{publisher, "field.bulletins", "bulletins"},
+	} {
+		name := example.name
+		openapi, f := facet(example.dir, example.facet)
 		fixtures[name+".openapi.json"] = openapi
 		authored := viewsiface.Authored(f.Annotations)
 		inputs := map[string]uint64{}

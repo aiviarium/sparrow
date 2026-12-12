@@ -198,7 +198,7 @@ export class Outline {
 
   /** The item of a node, with the badge as it is read now. */
   item(n: TreeNode) {
-    if (n.kind === "place") n.badge = this.navs.of(n.hub).badgeValue(n.id) ?? n.badge;
+    if (n.kind === "place") n.badge = this.navs.of(n.hub).badgeValue(n.id);
     return n;
   }
 
@@ -207,7 +207,10 @@ export class Outline {
     const nav = this.navs.of(p.hub);
     const calls = nav.current?.calls;
     const facet = p.here.node.facet;
-    return calls && { hub: p.hub, facet, calls, host, changed: () => changed(p.hub, facet), main: (f) => mainView(this.hubs.at(p.hub), f) };
+    if (p.here.thing && !nav.thingsOf(p.here)?.feed.entries.includes(p.here.thing)) return;
+    // Undo still belongs to this caller when a successful command removed the row.
+    const current = () => nav.current?.calls === calls && nav.current?.nav.byKey.get(p.here.node.key) === p.here.node;
+    return calls && current() ? { hub: p.hub, facet, calls, host, current, changed: () => changed(p.hub, facet), main: (f) => mainView(this.hubs.at(p.hub), f) } : undefined;
   }
 
   /** `Show more…`: 25 more of the things already read. `Load more…`: the hub's next page. */

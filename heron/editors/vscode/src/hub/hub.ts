@@ -4,7 +4,7 @@
 import { createHubConnection, HttpError, openChannel, type Channel as SessionChannel, type ChannelSink as SessionSink, type HubConnection, type HubConnectionOptions } from "@aiviarium/sparrow-client";
 import WebSocket from "ws";
 import type { Channel, ChannelSink } from "../../../../../go/cmd/sparrow/shell/code.js";
-import { describe, openBody, patchView, renewing, reopening, viewsRoute, type Facet, type Method, type Model, type PatchJson, type ViewJson, type ViewUpdateJson } from "../../../../../go/cmd/sparrow/shell/view.js";
+import { describe, lostAccess, openBody, patchView, renewing, reopening, viewsRoute, type Facet, type Method, type Model, type PatchJson, type ViewJson, type ViewUpdateJson } from "../../../../../go/cmd/sparrow/shell/view.js";
 import { discover, HubLogin, pickIssuer, signIn, type Secrets } from "./auth";
 import { Problem, Transport, type Fetch } from "./transport";
 import { Watches, type ShowLog } from "./watches";
@@ -60,6 +60,7 @@ export class Hub {
   private readonly watches: Watches;
   private loaded: Promise<Model> | undefined;
   private native: HubConnection | undefined;
+  private caller = new AbortController();
 
   constructor(
     readonly url: string,
@@ -79,7 +80,11 @@ export class Hub {
     if (!this.loaded) {
       const request = this.transport.openapi(AbortSignal.timeout(loadTimeout)).then(readModel);
       this.loaded = request;
-      void request.then((m) => { if (this.loaded === request) this.watches.clear(m); }, () => undefined);
+      void request.then((m) => {
+        if (this.loaded === request) this.watches.clear(m);
+      }, (e) => {
+        if (this.loaded === request && e instanceof Problem && lostAccess(e.problem)) this.watches.clear();
+      });
     }
     return this.loaded;
   }
@@ -114,6 +119,8 @@ export class Hub {
   }
 
   private async closeSession(): Promise<void> {
+    this.caller.abort();
+    this.caller = new AbortController();
     this.watches.clear();
     const c = this.native;
     this.native = undefined;
@@ -149,14 +156,22 @@ export class Hub {
   }
 
   callsOf(model: Model): Calls {
+    // A delayed confirmation or reconnect must not use a later login.
+    const caller = this.caller.signal;
     return {
       model,
       watches: this.watches,
-      call: (me, input, signal, reopen) => {
+      call: async (me, input, signal, reopen) => {
+        signal = AbortSignal.any([signal, caller]);
+        signal.throwIfAborted();
         const call = () => this.transport.call(model, me, typeof reopen === "function" ? reopen() : input, signal);
         return reopen && me.outStream ? Promise.resolve(this.keepOpen(call, signal)) : call();
       },
-      stream: async (facet, method, input, sink, signal) => openChannel(await this.session(signal), facet, method, input, sink, signal),
+      stream: async (facet, method, input, sink, signal) => {
+        signal = AbortSignal.any([signal, caller]);
+        signal.throwIfAborted();
+        return openChannel(await this.session(signal), facet, method, input, sink, signal);
+      },
     };
   }
 
@@ -168,7 +183,10 @@ export class Hub {
    * again (hub_stream_reopen), and a view it says again isn't served twice.
    */
   async *views(listed: string, name: string, input: { type?: number; value: unknown } | undefined, signal: AbortSignal): AsyncGenerator<Served> {
+    signal = AbortSignal.any([signal, this.caller.signal]);
     let model = await this.model();
+    signal.throwIfAborted();
+    if (!model.facets[listed]) throw new Problem({ status: 404, code: "not_found", detail: "The facet is no longer available." });
     let route = viewsRoute(model, listed);
     let said: string | undefined;
     let shown: string | undefined;
@@ -200,7 +218,7 @@ export class Hub {
         }
         return;
       } catch (e) {
-        if (route.fallback && e instanceof Problem && standIn.includes(e.problem.code ?? "")) {
+        if (!shown && route.fallback && e instanceof Problem && standIn.includes(e.problem.code ?? "")) {
           route = route.fallback;
           said = "The facet's own views aren't available; this is the hub's view of it.";
           shown = undefined;

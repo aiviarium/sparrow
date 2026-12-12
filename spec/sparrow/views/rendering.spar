@@ -164,6 +164,8 @@ rendering: section {
       person, image and badges, each the part its `item` path reaches, or, for a part `item`
       leaves out, the field of the thing's role of that name, the time being of role
       `updated`, else `created`, else `time`, and the badges of role `tag`.
+      A number as a badge has its field's title before it. For a count such as
+      `{message}`, the title and number suffice, as in "Unread 2".
     }}
 
     collection_things: rule(parts.renderer) {
@@ -384,6 +386,7 @@ rendering: section {
 
     reload_shows: rule(parts.renderer) {
       must {{ make the calls of a view's `show`, `collection`, `record`, `content` and `metric` elements whose output isn't a stream again after a call of a `form` or `action` of the view succeeds, and when the view is redrawn from a new `View` }}
+      then {{ a change in a view shown inline, in a sheet or in a dialog refreshes the view that opened it too, so a list beside a selected item shows what changed }}
     }
 
     form_fields: rule(parts.renderer) {
@@ -480,6 +483,11 @@ rendering: section {
     retry: rule(parts.renderer) {
       must {{ show the error of a failed call of a `show`, `collection`, `record`, `content`, `metric`, a form's `load`, a field's `options` or a node's things in that element's place, by its status and message, with a way to make the call again, made only when a person asks, and the rest of the view drawn and usable }}
       then {{ one failing call breaks one part of a page, which a person retries, and never the page }}
+    }
+
+    lost_access: rule(parts.renderer) {
+      must {{ remove the previous values and commands of a read that now says the caller is unauthenticated, permission is denied or the thing is missing. Where this happens to the view itself, stop its reads too. Ignore replies from a read that no longer belongs to the view }}
+      then {{ a display that drops or replaces an item also stops the reads of its `each` elements. When refreshing the display, wait for the item before making those calls again }}
     }
 
     undo: rule(parts.renderer) {

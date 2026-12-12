@@ -715,12 +715,13 @@ export function keyed(m: Model, s: Schema, x: any, display: DisplayJson): { key:
 /** Draws the items of a stream into a box as they arrive, one entry for each key with the display's `key`. */
 export function follow<B extends { append(...n: any[]): void; replaceChildren(...n: any[]): void }, E extends { remove(): void; replaceWith(n: E): void }>(
   box: B, items: AsyncIterable<any>, display: DisplayJson | undefined, decide: (x: any) => ReturnType<typeof keyed>,
-  make: () => E, draw: (into: any, x: any) => void, none?: () => E,
+  make: () => E, draw: (into: any, x: any, key?: string) => void, none?: () => E, retire?: (entry: B | E) => void,
 ): Promise<void>
 
 /** The request of a call: a POST to the method's route with its input as JSON, or an upload's bytes with the rest of its input in the query. */
 export function request(m: Model, me: Method, input?: any): { path: string; body: string | Uint8Array; type: string }
 /** What a failed call says: its title, status, code and message, and its details drawn by their type. */
+export function lostAccess(p?: { code?: string; status?: number }): boolean
 export function problem(m: Model, f: Facet | undefined, p: { code?: string; status?: number; detail?: string; details?: { type: number; value: any } }): {
   title: string; status?: number; code?: string; detail: string; details?: { title: string; tree: Tree }
 }

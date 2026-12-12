@@ -8,10 +8,10 @@ import { badgeCall, children, formatLocation, index, isWorkspace, kindOfNode, op
 import { describe, entriesOf, initialState, planView, startValues } from '../view.js'
 
 const read = (name) => JSON.parse(readFileSync(new URL(name, import.meta.url), 'utf8'))
-const docs = ['projects', 'builds'].map((n) => read(`./${n}.openapi.json`))
+const docs = ['projects', 'builds', 'bulletins'].map((n) => read(`./${n}.openapi.json`))
 const m = describe({ openapi: '3.1.0', tags: docs.flatMap((d) => d.tags), paths: Object.assign({}, ...docs.map((d) => d.paths)), components: { schemas: Object.assign({}, ...docs.map((d) => d.components.schemas)) } })
 const nav = index(read('./projects.navigation.json').nodes)
-const views = { 'acme.projects': ['main', 'board', 'overview', 'project', 'task', 'settings', 'workspace'], 'acme.builds': ['main', 'build', 'pipeline'] }
+const views = { 'acme.projects': ['main', 'board', 'overview', 'project', 'task', 'settings', 'workspace'], 'acme.builds': ['main', 'build', 'pipeline'], 'field.bulletins': ['main', 'editions'] }
 
 /** The notes a plan holds, wherever they are: a note says what couldn't be drawn. */
 const notes = (nodes, out = []) => {
@@ -42,7 +42,7 @@ test('the places stand as the hub merges them: a workspace for each project, its
   const projects = nav.byKey.get('acme.projects:projects')
   assert.equal(kindOfNode(m, projects), 'project')
   assert.equal(isWorkspace(m, nav, projects, true), true)
-  assert.deepEqual(children(m, nav, projects, true).map((n) => n.key), ['acme.builds:project-builds', 'acme.builds:pipeline', 'acme.projects:board', 'acme.projects:settings'])
+  assert.deepEqual(children(m, nav, projects, true).map((n) => n.key), ['acme.builds:project-builds', 'acme.builds:pipeline', 'acme.projects:board', 'field.bulletins:letters', 'acme.projects:settings'])
   const chain = walk(m, nav, parseLocation('/acme.projects:projects@%22p_1%22/acme.builds:pipeline').places)
   assert.deepEqual(chain.map((c) => [c.node.key, c.thing]), [['acme.projects:projects', true], ['acme.builds:pipeline', false]])
   assert.deepEqual(scope(m, nav, chain).nodes.map((n) => n.key), children(m, nav, projects, true).map((n) => n.key))
@@ -84,7 +84,7 @@ test('every icon the fixtures name is one the shell draws', () => {
       }
     }
   }
-  for (const f of readdirSync(new URL('.', import.meta.url)).filter((f) => /^(projects|builds)\./.test(f) && !f.includes('openapi'))) walkIcons(read(`./${f}`))
+  for (const f of readdirSync(new URL('.', import.meta.url)).filter((f) => /^(projects|builds|bulletins)\./.test(f) && !f.includes('openapi'))) walkIcons(read(`./${f}`))
   for (const d of docs) JSON.stringify(d, (k, v) => (k === 'x-sparrow-icon' && names.add(v), v))
   assert.ok(names.size > 10)
   assert.deepEqual([...names].filter((n) => !iconFor(n)), [])

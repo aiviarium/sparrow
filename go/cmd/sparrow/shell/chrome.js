@@ -1,7 +1,7 @@
 // The shell around a view: the sidebar of the hub's navigation, the trail of where a person is, the page of the hub's facets and the command
 // palette (sparrow.views.navigation). The places and what they open come from nav.js; this draws them.
 import { badgeCall, badgeOf, children, formatLocation, grouped, heldUnder, kindOfNode, nodeKey, place, rank, scope, titleOf } from './nav.js'
-import { listed } from './view.js'
+import { listed, lostAccess } from './view.js'
 import { $, chip, count, el, env, icon, menu, modal, mod, note, put, tile } from './dom.js'
 import { runCommand } from './draw.js'
 
@@ -37,7 +37,13 @@ export function fillBadge(box, node, held) {
   const signal = env.signal
   env.call(call.me, call.input, signal).then((r) => {
     if (!signal.aborted && box.isConnected) { badges.set(k, r); draw(r) }
-  }, () => {})
+  }, (e) => {
+    if (!signal.aborted && box.isConnected && lostAccess(e.problem)) {
+      badges.delete(k)
+      put(box)
+      box.classList.remove('has')
+    }
+  })
 }
 
 // -- The sidebar.

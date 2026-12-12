@@ -29,7 +29,7 @@ export function projectId(hub: string, account: string, facet: string, kind: str
 export async function catalog(nav: Navigator): Promise<Catalog> {
   const out: Catalog = { signIn: false, choices: [], more: [], collections: [] };
   try {
-    const [snapshot, login, signIn] = await Promise.all([nav.snapshot(), nav.hub.login.current(), nav.hub.offersSignIn()]);
+    const [snapshot, account, signIn] = await Promise.all([nav.snapshot(), nav.hub.login.partition(), nav.hub.offersSignIn()]);
     out.signIn = signIn;
     const { m } = snapshot;
     for (const path of projects(m, snapshot.nav)) {
@@ -40,6 +40,7 @@ export async function catalog(nav: Navigator): Promise<Catalog> {
       if ("note" in t) continue;
       out.collections.push(idOf(nav.url, parent.steps));
       await t.open();
+      if (nav.current !== snapshot) continue;
       if (t.feed.status.state === "error") {
         out.signIn ||= !!t.feed.status.error?.signIn;
         continue;
@@ -48,7 +49,7 @@ export async function catalog(nav: Navigator): Promise<Catalog> {
       for (const e of t.feed.entries) {
         if (e.id == null) continue;
         const here = thingHere(parent, e);
-        const id = projectId(nav.url, login ? login.account ?? "legacy" : "anonymous", node.facet, kindOfNode(m, node)!, e.id);
+        const id = projectId(nav.url, account, node.facet, kindOfNode(m, node)!, e.id);
         if (!out.choices.some((p) => p.id === id)) out.choices.push({ ...nav.placeOf(snapshot, here, []), id, here, nav, snapshot });
       }
       if (t.feed.next !== undefined) out.more.push(t);

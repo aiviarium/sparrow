@@ -28,7 +28,7 @@ class Rows implements vscode.TreeDataProvider<Row> {
   readonly onDidChangeTreeData = this.event.event;
   readonly view: vscode.TreeView<Row>;
   roots: Row[] = [];
-  constructor(id: string) {
+  constructor(readonly id: string) {
     this.view = vscode.window.createTreeView("sparrow." + id, { treeDataProvider: this });
   }
   getTreeItem(row: Row) { return row; }
@@ -51,8 +51,8 @@ function group(d: Destination, host: Host, changed: (hub: string, facet: string)
   const current = () => !!binding && d.binding === binding && binding.feed.status.state !== "error" && d.available;
   const page = (state?: Record<string, unknown>) => d.available && nav.open(here, state, "keep");
   const row = new Row(title, codicon(here.node.icon), () => page(), d.error);
-  row.id = idOf(hub, here.steps);
   if (!binding) return row;
+  row.id = idOf(hub, here.steps);
   const { feed, calls } = binding;
   const facet = feed.node.f.name;
   const command = async (n: Node) => {
@@ -77,7 +77,7 @@ function group(d: Destination, host: Host, changed: (hub: string, facet: string)
         if (select) return page({ [select.state]: choose(feed.node, feed.entries, [e]) });
         if (e.open?.t === "link") return command(e.open);
         return page();
-      }, [e.status?.text, e.subtitle, ...e.badges?.map((b) => b.text) ?? []].filter(Boolean).join(" · "));
+      }, [e.status?.text, ...e.badges?.map((b) => b.text) ?? [], e.subtitle].filter(Boolean).join(" · "));
       item.tooltip = e.summary;
       const actions: EntryAction[] = [];
       for (const n of e.actions) {
@@ -97,7 +97,7 @@ function group(d: Destination, host: Host, changed: (hub: string, facet: string)
     if (feed.next !== undefined) rows.push(new Row("Load more…", "ellipsis", () => current() && feed.more()));
     if (!rows.length) rows.push(new Row(feed.status.state === "loading" ? "Loading…" : feed.node.empty || "No entries", "info"));
   }
-  for (const n of binding.actions) {
+  if (feed.status.state !== "error") for (const n of binding.actions) {
     if (n.t === "link" || ((n.t === "form" || n.t === "action") && n.enabled)) rows.push(new Row(n.label, codicon(n.icon), () => command(n)));
   }
   row.children = rows;
@@ -258,6 +258,10 @@ export function projectViews(ctx: vscode.ExtensionContext, navs: Navigators, url
   void refresh();
   return {
     reset,
+    items(id: string) {
+      const rows = [list, ...sections].find((s) => s.id === id)?.roots ?? [];
+      return rows.flatMap((r) => [r, ...(r.children ?? [])]);
+    },
     redraw() { if (!disposed) for (const section of sections) section.draw(); },
     reload(hub: string, facet: string) { for (const section of sections) section.reload(hub, facet); },
   };

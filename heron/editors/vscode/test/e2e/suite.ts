@@ -443,7 +443,7 @@ it("an editor follows a job once and offers its bounded tail in Output", async (
 });
 
 placesTests(it, () => api);
-navigationTests(it, () => api);
+navigationTests(it, () => api, until);
 
 export async function run(): Promise<void> {
   // A window of its own, opened onto a facet's files by the runner, runs the cold start's tests alone.

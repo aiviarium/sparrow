@@ -2,7 +2,7 @@
 // address's fragment as the location's text (sparrow.views.navigation.location_text), so a link, a reload and back and forward all work. It talks to the hub
 // through the hosted HTTP bridge, and over the person's own Sparrow session for the calls of code a view brings that the bridge can't carry.
 import { authorize, codeGrant, endSession, endpoints, refreshGrant, returned } from './signin.js'
-import { describe, downloaded, explorer, listed, navigationRoute, openBody, renewing, reopening, request, viewsRoute } from './view.js'
+import { describe, downloaded, explorer, listed, lostAccess, navigationRoute, openBody, renewing, reopening, request, viewsRoute } from './view.js'
 import { collectionOf, formatLocation, index, isThingLink, opens, parseLocation, viewKey, walk } from './nav.js'
 import { $, closeOverlays, el, env, failed, icon, mod, note, put } from './dom.js'
 import { Page } from './draw.js'
@@ -29,7 +29,10 @@ class Problem extends Error {
 
 async function post(path, body, signal, type = 'application/json') {
   const res = await authorized(() => fetch(path, { method: 'POST', headers: { Authorization: 'Bearer ' + token, 'Content-Type': type }, body, signal }))
-  if (!res.ok) throw new Problem(await res.json().catch(() => ({ code: res.status === 401 ? 'unauthenticated' : 'error', detail: res.statusText })))
+  if (!res.ok) {
+    const problem = await res.json().catch(() => ({ code: res.status === 401 ? 'unauthenticated' : 'error', detail: res.statusText }))
+    throw new Problem({ ...problem, status: res.status })
+  }
   return res
 }
 
@@ -78,7 +81,7 @@ async function call(me, input, signal, reopen = false) {
 
 async function load(signal) {
   const res = await authorized(() => fetch('/sparrow/openapi.json', { signal, headers: { Authorization: 'Bearer ' + token } }))
-  if (!res.ok) throw new Problem({ code: res.status === 401 ? 'unauthenticated' : 'error', detail: res.statusText })
+  if (!res.ok) throw new Problem({ status: res.status, code: res.status === 401 ? 'unauthenticated' : 'error', detail: res.statusText })
   const doc = await res.json()
   signal?.throwIfAborted()
   env.model = model = describe(doc)
@@ -306,7 +309,17 @@ function startNav() {
   const ac = (navAbort = new AbortController())
   let ready
   navReady = new Promise((r) => (ready = r))
+  let previous
   const set = (nodes) => {
+    const sig = JSON.stringify([nodes, model])
+    if (previous === sig) return
+    if (previous) {
+      things.clear()
+      clearNavigation()
+      kept('opened:' + location.origin, null)
+      shown = ''
+    }
+    previous = sig
     nav = env.nav = index(nodes.filter((n) => model?.facets[n.facet])) // a node whose facet isn't here doesn't resolve
     nameNodes(nav.all)
     ready()
@@ -322,7 +335,10 @@ function startNav() {
         set(u.nodes ?? [])
       }
     } catch (e) {
-      if (!ac.signal.aborted) console.warn('Navigation unavailable', e.message)
+      if (!ac.signal.aborted) {
+        if (lostAccess(e.problem)) set([])
+        console.warn('Navigation unavailable', e.message)
+      }
     } finally {
       // Even an empty stream must let the first page open.
       if (!ac.signal.aborted && !nav) set(listed(model).map((f) => ({ id: 'main', facet: f.name, kind: 'page', title: f.title, icon: f.icon, open: {} })))
@@ -386,6 +402,7 @@ const siblings = (c) => {
 
 // A thing of a collection node, whole: as it was seen in its list, else from the list.
 async function thingFor(c, signal = env.signal) {
+  const source = nav
   const col = collectionOf(model, c.node, c.held)
   if (col?.t !== 'collection') throw new Error(col?.text ?? "the node's collection doesn't resolve")
   const want = JSON.stringify(c.key)
@@ -398,6 +415,7 @@ async function thingFor(c, signal = env.signal) {
   do {
     const r = await entriesFrom(col, signal, { ask: { token }, start: entries, until: (es) => es.some((e) => e.key === want) })
     signal.throwIfAborted()
+    if (source !== nav) throw new DOMException('The place changed.', 'AbortError')
     entries = r.entries
     things.set(key, entries)
     const found = entries.find((e) => e.key === want)
@@ -419,13 +437,14 @@ const remember = (c, e) => {
 }
 
 let routing = 0
+const routeKey = (loc) => JSON.stringify([loc.places, env.chain.length, loc.view, loc.state, loc.api, loc.bad])
 
 async function route() {
   if (!model) return
   const loc = (env.loc = parseLocation(location.hash.replace(/^#/, '') || '/'))
   env.chain = nav ? walk(model, nav, loc.places) : []
   closeOverlays()
-  const key = JSON.stringify([loc.places, env.chain.length, loc.view, loc.api, loc.bad])
+  const key = routeKey(loc)
   refresh()
   if (key === shown) return drawCrumbs(page?.plan?.title)
   const mine = ++routing
@@ -477,6 +496,8 @@ async function route() {
 
 // The values of the view's state in the address, kept as the person changes them (state_address).
 function keep(state) {
+  env.loc.state = state
+  shown = routeKey(env.loc)
   const text = '#' + formatLocation({ places: env.chain.map(placeOf), view: env.loc.view, state, api: env.loc.api })
   if (text !== location.hash) history.replaceState(null, '', location.pathname + location.search + text)
 }

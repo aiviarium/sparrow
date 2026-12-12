@@ -5,10 +5,11 @@
 // module changes or the hub is removed.
 import { pathToFileURL } from "node:url";
 import { moduleBridge, modulesFor, type ModuleBridge } from "../../../../../go/cmd/sparrow/shell/code.js";
-import type { CodeEntry, Facet } from "../../../../../go/cmd/sparrow/shell/view.js";
+import { lostAccess, type CodeEntry, type Facet } from "../../../../../go/cmd/sparrow/shell/view.js";
 import { codeHost, type Code } from "./code";
 import type { Host } from "./commands";
-import { unauthenticated, type Hub } from "./hub";
+import type { Hub } from "./hub";
+import { Problem } from "./transport";
 import type { ModuleCommands } from "./modulecommands";
 import { problemV } from "./blocks";
 import type { ThemeV } from "./protocol";
@@ -60,7 +61,7 @@ export class Modules {
     try {
       facets = Object.values((await hub.model()).facets);
     } catch (e) {
-      if (!unauthenticated(e)) return void hub.reload(); // not listed now: what runs goes on, and the next listing asks again
+      if (!(e instanceof Problem && lostAccess(e.problem))) return void hub.reload(); // A transient failure leaves the modules running.
     }
     if (generation !== this.generation) return;
     const want = new Map<string, { f: Facet; e: CodeEntry }>();
@@ -121,6 +122,12 @@ export class Modules {
         }
       },
     };
+  }
+
+  /** A module that belongs to a previous login must let go of its commands and sessions. */
+  async forget(hub: string) {
+    this.generation++;
+    await Promise.all([...this.running].filter(([, r]) => r.hub === hub).map(([k, r]) => this.end(k, r)));
   }
 
   /** Tells the modules that run how VS Code looks now. */

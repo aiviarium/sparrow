@@ -87,6 +87,27 @@ test("a call that fails is a problem in its element's place, and the elements be
   v.session.dispose();
 });
 
+test("refreshing a display waits for the item before starting its reads again", async () => {
+  const answers: Record<string, Answer> = {
+    getService: () => ({ name: "web", lastJob: "j_1" }), getStats: () => ({ load: 0.25 }),
+  };
+  const v = await open({ body: [{ show: { call: { method: 0 }, display: { each: [{ show: { call: { method: 6 } } }] } } }] }, answers);
+  try {
+    const reads = () => v.calls.log.splice(0).map((c) => c.method);
+    assert.deepEqual(reads(), ["getService", "getStats"]);
+    v.session.reload();
+    await settle();
+    assert.deepEqual(reads(), ["getService", "getStats"]);
+    delete answers.getService;
+    v.session.reload();
+    await settle();
+    assert.deepEqual(reads(), ["getService"]);
+    assert.doesNotMatch(JSON.stringify(v.session.page), /25%/);
+  } finally {
+    v.session.dispose();
+  }
+});
+
 test("a reference is drawn as a way to the facet that keeps the thing, which opens its view there with the key", async () => {
   const v = await open({ body: [{ show: { call: { method: 0 } } }] }, { getService: () => ({ name: "web", lastJob: "j_1" }) });
   const tree = (v.page.body[0] as Extract<Block, { t: "show" }>).items[0].tree!;

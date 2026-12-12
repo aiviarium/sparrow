@@ -1333,7 +1333,8 @@ function parts(m, thing, p, value) {
     if (Array.isArray(x.value)) return x.value.map((v) => badge(m, shape(m, x.schema).items, v))
     const b = badge(m, x.schema, x.value)
     if (kind(shape(m, x.schema)) !== 'number') return [b]
-    return [{ ...b, text: `${fieldTitle(m, thing, path)} ${b.text}` }] // a number alone says nothing: the field's title goes before it (thing_entry)
+    const number = unitOf(m, x.schema)?.startsWith('{') ? x.value : b.text
+    return [{ ...b, text: `${fieldTitle(m, thing, path)} ${number}` }] // thing_entry
   })
   const own = kind(shape(m, thing)) === 'struct' ? {} : { title: format(m, thing, value) }
   const [title, subtitle, summary] = [p.title, p.subtitle, p.summary].map(text)
@@ -2083,24 +2084,28 @@ export function keyed(m, s, x, display) {
  * makes the note that a keyed display holds no entry, which stands in the box from an item
  * that leaves it with none until an entry comes.
  */
-export async function follow(box, items, display, decide, make, draw, none) {
+export async function follow(box, items, display, decide, make, draw, none, retire) {
   const entries = new Map()
-  if (!display?.key) onReopen(items, () => box.replaceChildren()) // a stream that opens again says what there is anew
+  const clear = () => {
+    retire?.(box)
+    box.replaceChildren()
+    entries.clear()
+  }
+  if (!display?.key) onReopen(items, clear) // a stream that opens again says what there is anew
   const empty = display?.key && none?.()
   for await (const x of items) {
     const k = display?.key ? decide(x) : {}
     if (k?.remove !== undefined) {
-      entries.get(k.remove)?.remove()
+      const old = entries.get(k.remove)
+      if (old) { retire?.(old); old.remove() }
       entries.delete(k.remove)
     } else if (k) {
-      if (display?.latest) {
-        box.replaceChildren()
-        entries.clear()
-      }
+      if (display?.latest) clear()
       const into = k.key === undefined ? box : make()
-      draw(into, x)
+      const old = entries.get(k.key)
+      if (old) retire?.(old)
+      draw(into, x, k.key)
       if (k.key !== undefined) {
-        const old = entries.get(k.key)
         old ? old.replaceWith(into) : box.append(into)
         entries.set(k.key, into)
       }
@@ -2124,6 +2129,12 @@ export function request(m, me, input) {
   }
   const wrap = input ?? (kind(shape(m, me.input)) === 'struct' ? {} : null)
   return { path: me.path, body: JSON.stringify(wrap), type: 'application/json' }
+}
+
+/** A refused read or a thing that has gone retires the values and commands
+ * it supplied. A passing network failure leaves them in place. */
+export function lostAccess(p) {
+  return ['unauthenticated', 'permission_denied', 'not_found'].includes(p?.code) || [401, 403, 404].includes(p?.status)
 }
 
 /** What a failed call says (sparrow.views.rendering.calls.call_errors): its title, status, code and message, and its details drawn by their type. */

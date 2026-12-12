@@ -221,7 +221,7 @@ test("the calls a view keeps running are made to go on across what passes, which
   const asked: (boolean | undefined)[] = [];
   const calls = { model: nm, call: async (_me: Method, _input: unknown, _signal: AbortSignal, reopen?: boolean) => (asked.push(reopen), (async function* () {})()) };
   const me = Object.values(nm.facets["acme.notes"].methods)[0];
-  await new Run(calls, undefined, () => undefined).go({ ...me, outStream: true }, {}, () => undefined);
+  await new Run(calls, undefined, () => undefined, () => undefined).go({ ...me, outStream: true }, {}, () => undefined);
   assert.deepEqual(asked, [true]);
 });
 

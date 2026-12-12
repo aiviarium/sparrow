@@ -1,0 +1,139 @@
+{
+  "body": [
+    {
+      "split": {
+        "id": "reader",
+        "panes": [
+          {
+            "body": [
+              {
+                "collection": {
+                  "call": {
+                    "method": 0,
+                    "set": [
+                      {
+                        "from": {
+                          "input": []
+                        },
+                        "to": [
+                          0
+                        ]
+                      }
+                    ]
+                  },
+                  "id": "titles",
+                  "item": {
+                    "badges": [
+                      [
+                        2
+                      ]
+                    ],
+                    "title": [
+                      1
+                    ]
+                  },
+                  "key": [
+                    0
+                  ],
+                  "select": {
+                    "state": "letter"
+                  }
+                }
+              }
+            ],
+            "id": "index",
+            "width": "narrow"
+          },
+          {
+            "body": [
+              {
+                "record": {
+                  "actions": [
+                    {
+                      "action": {
+                        "call": {
+                          "method": 2,
+                          "set": [
+                            {
+                              "from": {
+                                "state": {
+                                  "name": "letter"
+                                }
+                              },
+                              "to": [
+                                0
+                              ]
+                            },
+                            {
+                              "from": {
+                                "item": [
+                                  0
+                                ]
+                              },
+                              "to": [
+                                1
+                              ]
+                            }
+                          ]
+                        },
+                        "id": "read",
+                        "label": "Mark read"
+                      }
+                    }
+                  ],
+                  "call": {
+                    "method": 1,
+                    "set": [
+                      {
+                        "from": {
+                          "state": {
+                            "name": "letter"
+                          }
+                        },
+                        "to": [
+                          0
+                        ]
+                      }
+                    ]
+                  },
+                  "groups": [
+                    {
+                      "fields": [
+                        [
+                          2
+                        ]
+                      ]
+                    }
+                  ],
+                  "id": "latest",
+                  "item": {
+                    "title": [
+                      1
+                    ]
+                  },
+                  "when": {
+                    "holds": {
+                      "state": {
+                        "name": "letter"
+                      }
+                    }
+                  }
+                }
+              }
+            ],
+            "id": "article"
+          }
+        ]
+      }
+    }
+  ],
+  "icon": "mail",
+  "input": 64,
+  "state": [
+    {
+      "name": "letter",
+      "type": 65
+    }
+  ],
+  "title": "Newsletters"
+}

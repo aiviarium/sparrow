@@ -6,11 +6,12 @@ import {
   badgeCall, badgeOf, children, collectionOf, formatLocation, heldUnder, index, isWorkspace, opens, parseLocation, scope, titleOf, viewKey, walk,
   type ChainEntry, type NavNode, type NavNodeJson, type Navigation as Index,
 } from "../../../../../go/cmd/sparrow/shell/nav.js";
-import { listed, namedFacet, navigationRoute, valueAt, type Entry, type Model, type SourceJson, type Typed, type ViewJson } from "../../../../../go/cmd/sparrow/shell/view.js";
+import { listed, lostAccess, namedFacet, navigationRoute, valueAt, type Entry, type Model, type SourceJson, type Typed, type ViewJson } from "../../../../../go/cmd/sparrow/shell/view.js";
 import { CollectionFeed, Run } from "./feed";
 import { FILES } from "./files";
 import type { Calls, Hub, Hubs } from "./hub";
 import { codicon } from "./icons";
+import { Problem } from "./transport";
 import { LocationError, type Step } from "./links";
 import type { Place, Places, Root } from "./places";
 import type { Crumb, OpenTarget, Trails } from "./target";
@@ -128,6 +129,7 @@ export class Things {
 export interface NavigatorDeps {
   /** What changed: a place's id, or everything of the hub. */
   changed(id?: string): void;
+  recheck?(hub: string): void;
   /** Opens a view in an editor. */
   open(to: OpenTarget): Promise<unknown>;
   /** A place the person opened. */
@@ -194,6 +196,12 @@ export class Navigator {
     } catch (e) {
       if (!signal.aborted) {
         this.error = e;
+        if (e instanceof Problem && lostAccess(e.problem)) {
+          this.forget();
+          this.snap = this.sig = undefined;
+          this.hub.reload();
+          this.d.recheck?.(this.url);
+        }
         if (got) this.d.changed();
       }
     }
@@ -211,7 +219,10 @@ export class Navigator {
     this.forget();
     const snap = (this.snap = { m, nav: index(nodes.filter((n) => m.facets[n.facet])), calls: this.hub.callsOf(m) });
     this.name(snap);
-    if (had) this.d.changed();
+    if (had) {
+      this.d.changed();
+      this.d.recheck?.(this.url);
+    }
   }
 
   /** A node that names no title is titled by the view it opens (node_titles): read once, and drawn again where it gives one. */
@@ -358,7 +369,10 @@ export class Navigator {
       this.badges.set(id, entry);
       const call = badgeCall(s.m, here.node, here.held);
       if (call && "me" in call) {
-        entry.run = new Run(s.calls, s.m.facets[here.node.facet], () => undefined);
+        entry.run = new Run(s.calls, s.m.facets[here.node.facet], () => undefined, () => {
+          entry.value = undefined;
+          this.d.changed(id);
+        });
         void entry.run.go(call.me, call.input, (x) => {
           entry.value = badgeOf(s.m, call, x);
           this.d.changed(id);
@@ -398,7 +412,9 @@ export class Navigator {
 
   /** Opens a place in an editor. */
   async open(h: Here, state?: OpenTarget["state"], mode?: OpenTarget["opens"]): Promise<void> {
-    const t = this.target(await this.snapshot(), h);
+    const s = await this.snapshot();
+    if (s.nav.byKey.get(h.node.key) !== h.node) return;
+    const t = this.target(s, h);
     if ("note" in t) throw new Error(t.note);
     if (mode) t.opens = mode;
     await this.d.open(state ? { ...t, state } : t);
@@ -424,7 +440,21 @@ export class Navigator {
       await this.d.open({ hub: this.url, facet, view: name, ...(input !== undefined ? { input: { value: input } } : {}), places, ...(state ? { state } : {}) });
       return void this.d.opened?.(this.url, at);
     }
-    if (!chain.length || chain.length < loc.places.length) throw new Error(`the hub's navigation has no place ${at || "/"}`);
+    await this.open(await this.resolve(s, chain, loc.places.length), state);
+  }
+
+  /** A built page must get its node and its thing from the new navigation. */
+  async rebuilt(at: string): Promise<OpenTarget> {
+    const s = await this.snapshot();
+    const { places } = parseLocation(at);
+    const h = await this.resolve(s, walk(s.m, s.nav, places), places.length);
+    const to = this.target(s, h);
+    if ("note" in to) throw new Error(to.note);
+    return to;
+  }
+
+  private async resolve(s: Snapshot, chain: ChainEntry[], length: number): Promise<Here> {
+    if (!chain.length || chain.length < length) throw new Error("the hub's navigation no longer has this place");
     const i = chain.length - 1;
     const c = chain[i];
     let thing: Entry | undefined;
@@ -432,7 +462,8 @@ export class Navigator {
       thing = await this.thing(s, hereOf(chain, i), c.key);
       if (!thing) throw new Error(`the hub has no thing ${JSON.stringify(c.key)} in ${titleOf(s.m, c.node)}`);
     }
-    await this.open(hereOf(chain, i, thing), state);
+    if (this.snap !== s) throw new Error("the hub's navigation changed");
+    return hereOf(chain, i, thing);
   }
 
   // -- Where a person is.
@@ -517,6 +548,7 @@ export class Navigators implements Places, Trails {
     private readonly d: {
       hubs: Hubs;
       urls(): string[];
+      recheck?(hub: string): void;
       open(to: OpenTarget): Promise<unknown>;
       opened?(hub: string, at: string): void;
     },
@@ -530,6 +562,7 @@ export class Navigators implements Places, Trails {
         changed: (id) => this.listeners.forEach((f) => f(url, id)),
         open: this.d.open,
         opened: this.d.opened,
+        recheck: this.d.recheck,
       });
       this.all.set(url, n);
     }

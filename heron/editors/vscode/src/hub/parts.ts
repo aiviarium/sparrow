@@ -4,7 +4,7 @@
 // what it holds is handed to `update`.
 import { bridge, type Bridge } from "../../../../../go/cmd/sparrow/shell/code.js";
 import {
-  along, bulkOf, checkForm, choose, contentOf, eachOf, entryOf, groupCommands, groupEntries, isChosen, keyed, lanes, metricOf, nest, present, recordOf,
+  along, bulkOf, checkForm, choose, contentOf, eachOf, entryOf, groupCommands, groupEntries, isChosen, keyed, lanes, lostAccess, metricOf, nest, present, recordOf,
   progressRead, reloadable, searchEntries, sortEntries, sortWay, startValues,
   type At, type Body, type CollectionNode, type ContentNode, type DisplayJson, type EmbedNode, type Entry, type Facet, type FormEntry, type FormNode, type InputNode,
   type LinkNode, type MetricNode, type Model, type Node, type RecordNode, type RecordView, type Schema, type ShowNode,
@@ -228,7 +228,7 @@ export class RecordPart extends Part<RecordNode> {
   rec?: RecordView;
   constructor(id: string, n: RecordNode, scope: Scope) {
     super(id, n, scope);
-    this.run = new Run(scope.calls, n.f, this.changed);
+    this.run = new Run(scope.calls, n.f, this.changed, () => { this.rec = undefined; });
   }
   private read = (v?: unknown) => {
     this.rec = this.n.me ? recordOf(this.model, this.n, v) : recordOf(this.model, this.n);
@@ -290,7 +290,7 @@ export class ContentPart extends Part<ContentNode> {
   private body?: Body & { actions: Node[] };
   constructor(id: string, n: ContentNode, scope: Scope) {
     super(id, n, scope);
-    this.run = new Run(scope.calls, n.f, this.changed);
+    this.run = new Run(scope.calls, n.f, this.changed, () => { this.body = undefined; });
   }
   private take(v: unknown, more: boolean) {
     const b = contentOf(this.model, this.n, v);
@@ -330,7 +330,7 @@ export class MetricPart extends Part<MetricNode> {
   private value?: ReturnType<typeof metricOf>;
   constructor(id: string, n: MetricNode, scope: Scope) {
     super(id, n, scope);
-    this.run = new Run(scope.calls, n.f, this.changed);
+    this.run = new Run(scope.calls, n.f, this.changed, () => { this.value = undefined; });
   }
   private take = (v: unknown) => (this.value = metricOf(this.model, this.n, v) ?? this.value);
   start() {
@@ -407,7 +407,7 @@ export class ShowPart extends Part<ShowNode> {
   private state: ShowState;
   constructor(id: string, n: ShowNode, scope: Scope) {
     super(id, n, scope);
-    this.run = new Run(scope.calls, n.f, this.changed);
+    this.run = new Run(scope.calls, n.f, this.changed, () => { this.state.clear(); });
     this.state = new ShowState(() => this.model, n.f, n.schema, n.display, n.at);
   }
   private take = (v: unknown) => {
@@ -711,6 +711,7 @@ export class SubviewPart extends Part<LinkNode> {
     } catch (e) {
       if (signal.aborted) return;
       this.status = { state: "error", error: problemV(this.model, child.f, e) };
+      if (lostAccess(this.status.error)) child.withdraw();
     }
     this.changed();
   }

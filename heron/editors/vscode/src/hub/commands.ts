@@ -153,6 +153,7 @@ function said(env: CommandEnv, node: FormNode) {
 /** Presses a command as a person did, in a tree, a menu or the palette: with no view to draw a form over, a form of up to four simple entries asks in steps of VS Code's own, and any other opens in an editor. */
 export async function runCommand(env: CommandEnv, node: Node): Promise<void> {
   const { host } = env;
+  if (env.current && !env.current()) return;
   if (node.t === "link") return node.url ? host.external(node.url) : host.open(targetOf(env, node));
   if (node.t !== "form" && node.t !== "action") return;
   if (!node.enabled) return;
@@ -162,7 +163,7 @@ export async function runCommand(env: CommandEnv, node: Node): Promise<void> {
     if (node.t === "form" && node.steps) return host.form(env, node);
     if (node.t === "form" && node.entries.length) {
       const got = await askNative(env, node, 4);
-      if (got === "dismissed") return;
+      if (got === "dismissed" || (env.current && !env.current())) return;
       if (!got) return host.form(env, node);
       entered = got;
       const bad = checkForm(env.calls.model, node, entered);

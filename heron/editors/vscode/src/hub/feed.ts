@@ -1,7 +1,7 @@
 // The calls a view keeps running, the same for a tree and for a webview: a
 // result or the items of a stream read into what to show, with the state of
 // the call beside it.
-import { choicesOf, emptyFilters, entriesOf, entryOf, inputOf, keep, lookupIn, nextToken, onReopen, progressUpdates, type CollectionNode, type Entry, type Facet, type Lookup, type LookupTarget, type Method, type ViewJson } from "../../../../../go/cmd/sparrow/shell/view.js";
+import { choicesOf, emptyFilters, entriesOf, entryOf, inputOf, keep, lookupIn, lostAccess, nextToken, onReopen, progressUpdates, type CollectionNode, type Entry, type Facet, type Lookup, type LookupTarget, type Method, type ViewJson } from "../../../../../go/cmd/sparrow/shell/view.js";
 import { problemV } from "./blocks";
 import type { Calls, Hub } from "./hub";
 import type { ChoiceV, Status } from "./protocol";
@@ -15,10 +15,12 @@ export class Run {
     private readonly calls: Calls,
     private readonly f: Facet | undefined,
     private readonly changed: () => void,
+    private readonly withdraw: () => void,
   ) {}
 
   set(status: Status) {
     this.status = status;
+    if (lostAccess(status.error)) this.withdraw();
     this.changed();
   }
 
@@ -33,6 +35,7 @@ export class Run {
     if (!quiet) this.set({ state: "loading" });
     try {
       const out = await this.calls.call(me, input, ac.signal, true);
+      if (ac.signal.aborted) return;
       if (me.outStream) {
         if (reopened) onReopen(out, reopened);
         this.set({ state: "live" });
@@ -75,7 +78,10 @@ export class CollectionFeed {
     public filters: Record<string, unknown> = {},
     private readonly refreshRecord?: () => void,
   ) {
-    this.run = new Run(calls, node.f, changed);
+    this.run = new Run(calls, node.f, changed, () => {
+      this.entries = [];
+      this.next = undefined;
+    });
   }
 
   /** The required filters that have no value: while there are any, no call is made. */

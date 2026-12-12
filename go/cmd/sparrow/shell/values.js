@@ -106,20 +106,20 @@ function clean(html) {
 }
 
 /** A table: a row of cells (trees) for each item, and where an item has actions (nodes) a last column for them. */
-export function table(head, rows, cx) {
+export function table(head, rows, cx, ctx) {
   const acts = rows.some((r) => r.each?.length)
   return el('div', { class: 'table-wrap' }, el('table', { class: 'data' },
     el('thead', {}, el('tr', {}, head.map((h) => el('th', { scope: 'col' }, h)), acts && el('th', { scope: 'col' }, 'Actions'))),
-    el('tbody', {}, rows.map((r) => el('tr', {}, r.cells.map((x) => el('td', {}, tree(x))), acts && el('td', { class: 'acts' }, mount(el('div', { class: 'acts' }), r.each ?? [], cx, 'cell')))))))
+    el('tbody', {}, rows.map((r, i) => el('tr', {}, r.cells.map((x) => el('td', {}, tree(x))), acts && el('td', { class: 'acts' }, mount(el('div', { class: 'acts' }), r.each ?? [], cx, ctx.key + '/cell/' + i, { into: ctx.kids })))))))
 }
 
 /** What a display makes of a value, drawn into a box. */
-export function blocks(box, p, cx) {
+export function blocks(box, p, cx, ctx) {
   if (!p.blocks.length) return box.append(note(p.list ? 'No items.' : 'Nothing to show.'))
-  if (p.head) return box.append(table(p.head, p.blocks, cx))
-  for (const b of p.blocks) {
+  if (p.head) return box.append(table(p.head, p.blocks, cx, ctx))
+  for (const [i, b] of p.blocks.entries()) {
     const it = el('div', { class: 'item' }, tree(b.tree))
-    if (b.each.length) it.append(mount(el('div', { class: 'each' }), b.each, cx, 'item')) // a mount holds only its parts
+    if (b.each.length) it.append(mount(el('div', { class: 'each' }), b.each, cx, ctx.key + '/item/' + i, { into: ctx.kids }))
     box.append(it)
   }
 }

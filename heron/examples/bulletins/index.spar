@@ -1,0 +1,70 @@
+// A publisher installed independently of the projects it serves. The
+// hub joins the places by kind and passes the project's key as the site.
+import(
+  "std/apis@3",
+  "std/sparrow@3",
+)
+
+/// Newsletters for people working on a site.
+@display("Bulletins")
+bulletins: service {
+  /// The newsletters published at one site.
+  @effect(read)
+  subscriptions(site: Site): call(List(Newsletter))
+  /// The latest issue of one newsletter.
+  @effect(read)
+  latest(letter: LetterId): call(Issue)
+  /// Marks that issue as read.
+  acknowledge(letter: LetterId, number: Int): call
+}
+
+Site = String
+LetterId = String
+
+Newsletter: type {
+  id: LetterId
+  name: String
+  @unit("{issue}")
+  unread: Int
+}
+
+Issue: type {
+  number: Int
+  headline: String
+  body: String
+}
+
+@display("Bulletins")
+field_bulletins: sparrow.facet("field.bulletins", version = "1.0.0", case = camel) {
+  service(bulletins) {
+    subscriptions = method<idempotent>()
+    latest = method<idempotent>()
+    acknowledge = method()
+  }
+
+  view("editions", {
+    title = "Newsletters",
+    icon = "mail",
+    input = Site,
+    state = [{name = "letter", type = LetterId}],
+    body = [{split = {id = "reader", panes = [
+      {id = "index", width = narrow, body = [{collection = {
+        id = "titles", call = {method = subscriptions, set = [{to = [site], from = {input = []}}]}, key = [id],
+        select = {state = "letter"}, item = {title = [name], badges = [[unread]]},
+      }}]},
+      {id = "article", body = [{record = {
+        id = "latest", when = {holds = {state = {name = "letter"}}},
+        call = {method = latest, set = [{to = [letter], from = {state = {name = "letter"}}}]},
+        item = {title = [headline]}, groups = [{fields = [[body]]}],
+        actions = [{action = {
+          id = "read", label = "Mark read",
+          call = {method = acknowledge, set = [{to = [letter], from = {state = {name = "letter"}}}, {to = [number], from = {item = [number]}}]},
+        }}],
+      }}]},
+    ]}}],
+  })
+
+  nav("letters", {kind = page, for = {facet = "acme.projects", kind = "project"}, destination = "channel", entries = "titles",
+    title = "Newsletters", icon = "mail", purpose = browse, opens = keep,
+    open = {view = "editions", input = {type = Site, set = [{to = [], from = {item = []}}]}}})
+}

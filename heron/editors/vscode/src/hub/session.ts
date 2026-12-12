@@ -3,7 +3,7 @@
 // again and sends the page as blocks; the webview keeps what it drew for every block of the same id, so what a person
 // entered, chose and scrolled stays (hub_patches). Nothing here touches VS Code, so the tests compare the messages.
 import {
-  applyWrites, carryState, checkForm, fileName, formInput, initialState, kind, markdown, patchView, planView, shape, thenLink, writeState,
+  applyWrites, carryState, checkForm, fileName, formInput, initialState, kind, lostAccess, markdown, patchView, planView, reloadable, shape, thenLink, writeState,
   type CodeEntry, type Download, type Facet, type FormNode, type LinkNode, type Node, type PatchJson, type State, type Typed, type ViewJson, type ViewNode, type WriteJson, type At,
 } from "../../../../../go/cmd/sparrow/shell/view.js";
 import { downloadTarget } from "./download";
@@ -112,6 +112,14 @@ export class Scope {
     this.replan();
   }
 
+  /** The hub no longer serves this view to the caller. Keep the selection for a retry. */
+  withdraw() {
+    this.plan = this.view = this.item = this.headId = this.fills = undefined;
+    this.error = undefined;
+    for (const [id, r] of this.s.cmds) if (r.scope === this) this.s.cmds.delete(id);
+    for (const p of [...this.s.parts.values()]) if (p.scope === this) this.s.retire(p);
+  }
+
   /** A view given whole, with nothing to read from the hub: a form or a result in an editor of its own. */
   fixed(calls: Calls, plan: ViewNode) {
     this.calls = calls;
@@ -154,7 +162,13 @@ export class Scope {
 
   /** The state with one value written, and the view planned again for what reads it. */
   set(name: string, value: unknown) {
-    if (!this.state?.[name]) return;
+    // A second link can arrive before the first view. Use the latest
+    // selection when the view declares the state's name and type.
+    if (!this.state) {
+      this.start = { ...this.start, [name]: value };
+      return;
+    }
+    if (!this.state[name]) return;
     this.state = writeState(this.state, name, value);
     this.replan();
   }
@@ -356,8 +370,23 @@ export class Session {
 
   /** The view ended, or couldn't be had. */
   end(text: string, failed?: ProblemV) {
+    if (lostAccess(failed)) this.withdraw();
     this.ended = text;
     this.failed = failed;
+    this.touch(true);
+  }
+
+  /** Retire the last view immediately. Preserve the input and state for the next one. */
+  withdraw() {
+    this.root.withdraw();
+    for (const o of this.overlays.splice(0)) o.part.dispose();
+    for (const p of [...this.parts.values()]) this.retire(p);
+    this.cmds.clear();
+    this.tabs.clear();
+    this.crumbs = this.found = this.said = undefined;
+    this.title = this.root.f?.title ?? this.env.facet;
+    this.env.retitle?.(this.title);
+    this.ended = this.failed = undefined;
     this.touch(true);
   }
 
@@ -383,7 +412,10 @@ export class Session {
 
   /** Reads again what may have changed. */
   reload() {
-    for (const p of this.parts.values()) p.reload();
+    // A display's next result will start its own children. The previous
+    // result might be gone or inaccessible by then.
+    const displays = [...this.parts.values()].filter((p) => p.n.t === "show" && reloadable(p.n)).map((p) => p.id + "/");
+    for (const p of this.parts.values()) if (!displays.some((prefix) => p.id.startsWith(prefix))) p.reload();
   }
 
   /** The title of the editor: the thing's where the view is a thing's, else the view's. */
@@ -566,6 +598,7 @@ export class Session {
     const { host, hub } = this.env;
     if (!n.enabled || this.running.has(id)) return;
     if (n.confirm && !(await host.confirm(n.confirm, n.label, n.emphasis === "danger"))) return;
+    if (this.lifetime.signal.aborted || !scope.plan || !this.cmds.has(id)) return;
     if (!n.me) return void scope.apply(n.write, n.at); // a button that only switches what's shown makes no call
     this.running.add(id);
     this.touch();
@@ -592,7 +625,7 @@ export class Session {
     const kindOf = n.present === "sheet" ? "sheet" : n.present === "page" ? "page" : "dialog";
     if (kindOf === "dialog" && !n.steps) {
       const asked = await askNative(this.commandEnv(scope), n, 1);
-      if (asked === "dismissed") return;
+      if (asked === "dismissed" || this.lifetime.signal.aborted || !scope.plan) return;
       if (asked) {
         const bad = checkForm(scope.calls.model, n, asked);
         if (!bad.length) return this.submitNow(n, scope, asked);
@@ -621,6 +654,7 @@ export class Session {
   commandEnv(scope: Scope = this.root) {
     return {
       hub: this.env.hub, facet: scope.facet, calls: scope.calls, host: this.env.host,
+      current: () => !this.lifetime.signal.aborted && !!scope.plan,
       changed: () => {
         this.reload();
         this.env.changed?.();

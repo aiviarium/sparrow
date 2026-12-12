@@ -145,6 +145,11 @@ views, so the two draw one view each in their own way and make the same calls.
 
 <rule id="hub_destinations" refs="system.editor_extension">
 <must>offer the chosen project's [destinations](#sparrow.views.navigation) in movable Resources, Messages and Jobs views. Follow changes to the caller's navigation and views, preserve scoped paging and row commands, open a channel with its selection and leave unread state alone while listing. Keep the ordinary pages available</must>
+<then>choosing another channel changes the selection of that project's page, even while it opens. The link to the page keeps the selected key. Changing projects leaves the open conversation with its project</then>
+</rule>
+
+<rule id="hub_access" refs="system.editor_extension">
+<must>on a change of login retire the previous caller's reads and commands, including those in open views. A refresh checks access again with the current caller, preserving the inputs of open views. Neither replays an action or discards unsaved files</must>
 </rule>
 
 <rule id="hub_workspace_files" refs="system.editor_extension">

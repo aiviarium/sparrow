@@ -252,6 +252,16 @@ test('a watch with a key draws an entry for each thing: a change replaces it, a 
   }
 })
 
+test('a replaced or removed display item retires just the reads it owned', async () => {
+  const [m, t] = things()
+  const display = { key: [0, 0], remove: [1] }
+  const [n] = plan(m, t, [{ show: { call: { method: 0 }, display } }])
+  const retired = []
+  await follow(new Node(), from(events), n.display, (x) => keyed(m, n.schema, x, n.display),
+    () => new Node(), (into, x) => into.append(new Node(x)), undefined, (old) => retired.push(old.kids[0].item))
+  assert.deepEqual(retired, [events[0], events[1]])
+})
+
 test('a watch with a key that holds no entry says so from the first item on, until an entry comes', async () => {
   const [m, t] = things()
   const none = () => new Node('nothing')

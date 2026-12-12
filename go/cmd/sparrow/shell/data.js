@@ -1,7 +1,7 @@
 // The elements that show what a call answers: a value, a number, a body, a record and a collection of things, each loading in its own
 // shape, empty in words and failing in its place with a way to try again (sparrow.views.rendering.collections, rendering.calls).
 import {
-  along, bulkOf, choose, contentOf, eachOf, emptyFilters, entriesOf, follow, groupCommands, groupEntries, inputOf, isChosen, keep, keyed, lanes, metricOf, nest, nextToken, onReopen, present,
+  along, bulkOf, choose, contentOf, eachOf, emptyFilters, entriesOf, follow, groupCommands, groupEntries, inputOf, isChosen, keep, keyed, lanes, lostAccess, metricOf, nest, nextToken, onReopen, present,
   progressOf, progressRead, progressUpdates, recordOf, reloadable, searchEntries, sortEntries, sortWay, thingsOf,
 } from './view.js'
 import { add, chip, count, el, env, icon, note, put, skeleton, stamp, tile } from './dom.js'
@@ -21,7 +21,8 @@ function sourced(n, cx, ctx, cls, shape, one, many = async (box, items) => { for
     if (!box.hasChildNodes()) status.replaceChildren(skeleton(shape))
     try {
       const out = n.me ? await env.call(n.me, n.input, ctx.life.signal, true) : n.value
-      if (mine !== gen) return
+      if (mine !== gen || ctx.life.signal.aborted) return
+      release(ctx.kids, cx)
       if (!n.me?.outStream) {
         const next = el('div')
         one(next, out)
@@ -33,7 +34,12 @@ function sourced(n, cx, ctx, cls, shape, one, many = async (box, items) => { for
       await many(box, out)
       if (mine === gen) status.replaceChildren(note('The stream ended.'))
     } catch (e) {
-      if (mine === gen && e.name !== 'AbortError') status.replaceChildren(failure(n.f, e, run))
+      if (mine !== gen || ctx.life.signal.aborted || e.name === 'AbortError') return
+      if (lostAccess(e.problem)) {
+        release(ctx.kids, cx)
+        put(box)
+      }
+      status.replaceChildren(failure(n.f, e, run))
     }
   }
   if (reloadable(n)) {
@@ -46,14 +52,15 @@ function sourced(n, cx, ctx, cls, shape, one, many = async (box, items) => { for
 
 /** What a display makes of one result, or of the items of a stream, drawn into a box. */
 export const blocksFor = {
-  value: (box, n, schema, out, cx) => blocks(box, present(env.model, n.f, schema, out, n.result, n.at), cx),
-  stream: (box, items, n, schema, display, cx) =>
+  value: (box, n, schema, out, cx, ctx) => blocks(box, present(env.model, n.f, schema, out, n.result, n.at), cx, ctx),
+  stream: (box, items, n, schema, display, cx, ctx) =>
     follow(box, items, display, (x) => keyed(env.model, schema, x, display), () => el('div'),
-      (into, x) => blocks(into, present(env.model, n.f, schema, x, display, n.at), cx), () => note('Nothing to show.')),
+      (into, x, key) => blocks(into, present(env.model, n.f, schema, x, display, n.at), cx, { kids: ctx.kids, key: ctx.key + '/' + (key ?? into.childElementCount) }),
+      () => note('Nothing to show.'), (old) => release([...ctx.kids].filter((p) => old.contains(p.part.el)), cx)),
 }
 
 const showPart = (n, cx, ctx) =>
-  sourced(n, cx, ctx, 'show', 'lines', (box, out) => blocks(box, present(env.model, n.f, n.schema, out, n.display, n.at), cx), (box, items) => blocksFor.stream(box, items, n, n.schema, n.display, cx))
+  sourced(n, cx, ctx, 'show', 'lines', (box, out) => blocks(box, present(env.model, n.f, n.schema, out, n.display, n.at), cx, ctx), (box, items) => blocksFor.stream(box, items, n, n.schema, n.display, cx, ctx))
 
 const metricPart = (n, cx, ctx) =>
   sourced(n, cx, ctx, 'metric', 'metric', (box, out) => {
@@ -64,6 +71,7 @@ const metricPart = (n, cx, ctx) =>
 
 function contentPart(n, cx, ctx) {
   const draw = (box, b) => {
+    release(ctx.kids, cx)
     if (!b) return box.append(note('Nothing to show.'))
     const bar = el('div', { class: 'acts' })
     box.append(body(b), bar)
@@ -113,7 +121,6 @@ function recordPart(n, cx, ctx) {
     return out
   }
   return sourced(n, cx, ctx, 'record', 'lines', (box, out) => {
-    release(ctx.kids, cx)
     const r = recordOf(env.model, n, out)
     if (!r) return box.append(note('Nothing to show.'))
     const h = r.heading
@@ -404,7 +411,7 @@ function collectionPart(n, cx, ctx) {
           es = x
           env.seen(n, es)
           loaded = true
-          if (!frame) requestAnimationFrame(() => { frame = false; draw() }) // a stream draws once for the items that come together
+          if (!frame) requestAnimationFrame(() => { frame = false; if (!ctx.life.signal.aborted) draw() }) // a stream draws once for the items that come together
           frame = true
         },
       })
@@ -416,7 +423,16 @@ function collectionPart(n, cx, ctx) {
       draw()
       put(status, n.stream && note('The stream ended.'))
     } catch (e) {
-      if (mine === gen && e.name !== 'AbortError') status.replaceChildren(failure(n.f, e, () => run(next)))
+      if (mine !== gen || signal.aborted || e.name === 'AbortError') return
+      if (lostAccess(e.problem)) {
+        es = []
+        chosen.clear()
+        next = token = undefined
+        loaded = false
+        env.seen(n, es)
+        draw()
+      }
+      status.replaceChildren(failure(n.f, e, () => run(next)))
     } finally {
       if (progress && !signal.aborted) progress.finish()
       if (mine === gen) more.disabled = false

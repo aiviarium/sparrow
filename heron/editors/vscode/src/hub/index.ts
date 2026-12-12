@@ -32,6 +32,7 @@ export interface HubApi {
   hubs(): string[];
   hub(url: string): Hub;
   tree: HubTree;
+  destinationItems(id: string): vscode.TreeItem[];
   views(): OpenView[];
   onDidOpenView: vscode.Event<OpenView>;
   /** Which hub and place the window belongs to, the windows of places, and the places `Go to…` and links reach. */
@@ -51,7 +52,10 @@ export function activateHubs(ctx: vscode.ExtensionContext): HubApi {
     projects.reload(hub, facet);
     panels.reloadLists(hub, facet);
   }));
-  const navigators = new Navigators({ hubs, urls: configured, open: (to) => panels.open(to), opened: (hub, at) => rememberPlace(ctx, hub, at) });
+  const navigators: Navigators = new Navigators({
+    hubs, urls: configured, open: (to) => panels.open(to), opened: (hub, at) => rememberPlace(ctx, hub, at),
+    recheck: (url) => { panels.recheck(url); listed(); },
+  });
   const log = vscode.window.createOutputChannel("Sparrow");
   // The files of a facet are a file system of the scheme `sparrow` from the start, so a window opened onto them works before a tree is shown.
   const mounted = (): MountedHub[] =>
@@ -106,6 +110,7 @@ export function activateHubs(ctx: vscode.ExtensionContext): HubApi {
     host: () => host,
     changed: (hub, facet) => { tree.outline.reload(hub, facet); projects.reload(hub, facet); },
     signIn: async (hub) => void (await vscode.commands.executeCommand("sparrow.signIn", hub)),
+    rebuilt: (hub, at) => navigators.of(hub).rebuilt(at),
     memo: ctx.workspaceState,
     trails: () => trails,
   });
@@ -158,6 +163,11 @@ export function activateHubs(ctx: vscode.ExtensionContext): HubApi {
 
   const projects = projectViews(ctx, navigators, configured, navigation.window, host, changed, commands);
   const refresh = () => { tree.refresh(); projects.reset(); };
+  let known = configured();
+  const forget = async (url: string) => {
+    panels.forget(url);
+    await modules.forget(url);
+  };
 
   /** Presses a command of a thing: the one with the intent asked for, or one a person picks. */
   async function entryCommand(arg: unknown, title: string, only?: (n: Node) => boolean) {
@@ -209,6 +219,7 @@ export function activateHubs(ctx: vscode.ExtensionContext): HubApi {
             const abort = new AbortController();
             cancel.onCancellationRequested(() => abort.abort());
             await hub.signIn((url) => vscode.env.openExternal(vscode.Uri.parse(url)), abort.signal);
+            await forget(hub.url);
           },
         );
       } catch (e) {
@@ -221,6 +232,7 @@ export function activateHubs(ctx: vscode.ExtensionContext): HubApi {
     vscode.commands.registerCommand("sparrow.signOut", async (arg?: unknown) => {
       const hub = await pick(arg, "Sign out of which hub?");
       if (!hub) return;
+      await forget(hub.url);
       await hub.signOut();
       refresh();
       listed();
@@ -228,6 +240,7 @@ export function activateHubs(ctx: vscode.ExtensionContext): HubApi {
     vscode.commands.registerCommand("sparrow.refresh", () => {
       for (const h of configured()) hubs.at(h).reload();
       refresh();
+      for (const h of configured()) panels.recheck(h);
       listed();
     }),
     vscode.commands.registerCommand("sparrow.openView", openView),
@@ -256,7 +269,14 @@ export function activateHubs(ctx: vscode.ExtensionContext): HubApi {
     }),
     view.onDidCollapseElement((e) => tree.outline.collapsed(e.element)),
     vscode.workspace.onDidChangeConfiguration((e) => {
-      if (e.affectsConfiguration("sparrow.hubs")) (refresh(), files.retry());
+      if (e.affectsConfiguration("sparrow.hubs")) {
+        const urls = configured();
+        for (const url of known) if (!urls.includes(url)) void forget(url);
+        known = urls;
+        navigators.sync(urls);
+        refresh();
+        files.retry();
+      }
       if (e.affectsConfiguration("sparrow.hubs") || e.affectsConfiguration("sparrow.code.approve")) listed();
     }),
     vscode.window.onDidChangeActiveColorTheme(() => modules.theme()),
@@ -266,5 +286,5 @@ export function activateHubs(ctx: vscode.ExtensionContext): HubApi {
   ctx.subscriptions.push(navigation.window.onDidChange(refresh));
   listed();
   const trails: Trails = { trail: (hub, places) => navigators.trail(hub, places), go: navigation.go };
-  return { hubs: configured, hub: (url) => hubs.at(url), tree, views: () => panels.list(), onDidOpenView: panels.onDidOpen.event, navigation, trails };
+  return { hubs: configured, hub: (url) => hubs.at(url), tree, destinationItems: projects.items, views: () => panels.list(), onDidOpenView: panels.onDidOpen.event, navigation, trails };
 }

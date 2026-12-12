@@ -114,9 +114,8 @@ async function post(f: Fetch, url: string, form: Record<string, string>, signal?
   return body;
 }
 
-/** The login the token endpoint's answer makes, keeping the refresh token it doesn't repeat. */
+/** A local partition for history. Authorization comes from the hub. */
 function account(i: Issuer, token: unknown): string {
-  // A local history partition only. Authorization always comes from the hub.
   if (typeof token === "string") {
     try {
       const { sub, iss } = JSON.parse(Buffer.from(token.split(".")[1], "base64url").toString());
@@ -126,6 +125,7 @@ function account(i: Issuer, token: unknown): string {
   return randomBytes(16).toString("hex");
 }
 
+/** The login the token endpoint's answer makes, keeping the refresh token it doesn't repeat. */
 function loginOf(i: Issuer, t: Record<string, unknown>, was?: Login, now = Date.now()): Login {
   if (typeof t.access_token !== "string" || !t.access_token) throw new TokenError("error", "the token endpoint answered no access token");
   const seconds = typeof t.expires_in === "number" && t.expires_in > 0 ? t.expires_in : 3600;
@@ -243,6 +243,13 @@ export class HubLogin implements Credentials {
     } catch {
       return undefined;
     }
+  }
+
+  /** A login saved by an older editor has no account id. Keep its history local to this instance. */
+  private readonly legacy = randomBytes(16).toString("hex");
+  async partition(): Promise<string> {
+    const l = await this.current();
+    return l ? l.account ?? this.legacy : "anonymous";
   }
 
   async keep(l: Login): Promise<void> {

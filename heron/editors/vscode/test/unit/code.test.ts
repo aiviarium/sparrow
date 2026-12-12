@@ -15,6 +15,7 @@ import { Code, type CodeEnv } from "../../src/hub/code";
 import { FrameServer } from "../../src/hub/frameserver";
 import { Hub, type Calls } from "../../src/hub/hub";
 import { Modules } from "../../src/hub/modules";
+import { Problem } from "../../src/hub/transport";
 import { fromWebview, type Block, type ToWebview } from "../../src/hub/protocol";
 import type { SessionEnv } from "../../src/hub/session";
 import { themeOf } from "../../src/webview/theme";
@@ -388,6 +389,14 @@ test("a module runs once its hub lists its facet and it is approved, once for a 
     c.mine.setting = "never";
     await modules.sync([h]);
     assert.deepEqual(api.log.slice(6), ["activate 2", "dispose 2"], "never ends what runs");
+    c.mine.setting = "always";
+    await modules.sync([h]);
+    h.model = async () => { throw new Problem({ status: 503, code: "unavailable" }); };
+    await modules.sync([h]);
+    assert.deepEqual(api.log.slice(8), ["activate 2"], "a network outage leaves the module running");
+    h.model = async () => { throw new Problem({ status: 403, code: "permission_denied" }); };
+    await modules.sync([h]);
+    assert.deepEqual(api.log.slice(8), ["activate 2", "dispose 2"], "a refused listing retires the module");
     modules.dispose();
   } finally {
     await hub.close();
