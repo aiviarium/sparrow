@@ -320,6 +320,16 @@
           "group": "navigation@1"
         },
         {
+          "command": "sparrow.project.pin",
+          "when": "view == sparrow.projects && sparrow.projectActive",
+          "group": "1_project@1"
+        },
+        {
+          "command": "sparrow.project.workspace",
+          "when": "view == sparrow.projects && sparrow.projectActive",
+          "group": "1_project@2"
+        },
+        {
           "command": "sparrow.refresh",
           "when": "view == sparrow.projects || view == sparrow.resources || view == sparrow.messages || view == sparrow.jobs",
           "group": "navigation@2"
@@ -649,7 +659,7 @@
           "id": "sparrow.hubs",
           "name": "Hubs",
           "when": "!isWeb",
-          "visibility": "collapsed"
+          "visibility": "hidden"
         }
       ],
       "sparrow-resources": [

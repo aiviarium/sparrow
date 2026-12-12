@@ -6,11 +6,19 @@ import { applyWrites, choose, type Node } from "../../../../../go/cmd/sparrow/sh
 import { runCommand, targetOf, type Host } from "./commands";
 import { codicon } from "./icons";
 import type { EntryAction, ModuleCommands } from "./modulecommands";
-import { idOf, type Navigators, type Snapshot } from "./navigator";
+import { idOf, type Here, type Navigators, type Snapshot } from "./navigator";
 import { catalog, Destination, placesOf, type Project } from "./projects";
 import type { WindowScope } from "./navigate";
 
 const execute = vscode.commands.executeCommand;
+interface ProjectAction {
+  label: string;
+  icon: string;
+  hub: string;
+  more?: boolean;
+  run(): Thenable<unknown>;
+}
+
 class Row extends vscode.TreeItem {
   children?: Row[];
   project?: Project;
@@ -21,15 +29,6 @@ class Row extends vscode.TreeItem {
     this.description = description;
     if (open) this.command = { command: "sparrow.destination.open", title: "Open", arguments: [this] };
   }
-}
-
-function switcher(p: Project): Row {
-  const row = new Row(p.title, "arrow-swap", undefined, "Switch…");
-  row.id = p.id + "-active";
-  row.command = { command: "sparrow.switchProject", title: "Switch Project…" };
-  row.accessibilityInformation = { label: `${p.title}, active project, switch project` };
-  row.tooltip = `Switch Project…\n${p.here.thing?.subtitle ?? p.hub}`;
-  return row;
 }
 
 class Rows implements vscode.TreeDataProvider<Row> {
@@ -119,10 +118,7 @@ class Section extends Rows {
   private project?: Project;
   constructor(id: string, readonly role: string, host: Host, changed: (hub: string, facet: string) => void, modules: ModuleCommands) {
     super(id);
-    this.draw = () => {
-      const live = this.sources.filter((d) => d.available);
-      this.set(live.length ? [switcher(live[0].project), ...live.map((d) => group(d, host, changed, modules))] : []);
-    };
+    this.draw = () => this.set(this.sources.filter((d) => d.available).map((d) => group(d, host, changed, modules)));
     this.view.onDidChangeVisibility(() => this.bind(this.project));
   }
   readonly draw: () => void;
@@ -151,6 +147,10 @@ class Section extends Rows {
 
 export function projectViews(ctx: vscode.ExtensionContext, navs: Navigators, urls: () => string[], window: WindowScope, host: Host, changed: (hub: string, facet: string) => void, modules: ModuleCommands) {
   const list = new Rows("projects");
+  // Keep the switcher beside the window controls, ahead of diagnostics and progress.
+  const status = vscode.window.createStatusBarItem("sparrow.project", vscode.StatusBarAlignment.Left, 10001);
+  status.name = "Sparrow Project";
+  status.command = "sparrow.switchProject";
   const sections = [new Section("resources", "resource", host, changed, modules), new Section("messages", "channel", host, changed, modules), new Section("jobs", "job", host, changed, modules)];
   const snapshots = new Map<string, Snapshot | undefined>();
   const collections = new Set<string>();
@@ -160,7 +160,7 @@ export function projectViews(ctx: vscode.ExtensionContext, navs: Navigators, url
   let recent = saved("recent");
   let active = ctx.workspaceState.get<string>("sparrow.project");
   let choices: Project[] = [];
-  let extras: Row[] = [];
+  let extras: ProjectAction[] = [];
   let epoch = 0;
   let disposed = false;
   const order = (p: Project) => [active, ...pins, ...recent].indexOf(p.id) >>> 0;
@@ -169,6 +169,18 @@ export function projectViews(ctx: vscode.ExtensionContext, navs: Navigators, url
     if (active) return choices.find((p) => p.id === active);
     const w = window.current();
     return choices.find((p) => p.hub === w?.hub && p.at === w.at);
+  }
+
+  function showProject(p?: Project) {
+    void execute("setContext", "sparrow.projectActive", !!p);
+    if (!p) return status.hide();
+    const name = p.title.replace(/\s+/g, " ").trim();
+    const chars = Array.from(name);
+    const short = chars.length > 32 ? chars.slice(0, 31).join("") + "…" : name;
+    status.text = "$(arrow-swap) " + short.replaceAll("$(", "\\$(");
+    status.tooltip = `Switch Project…\n${name}\n${p.hub}`;
+    status.accessibilityInformation = { label: `Switch project from ${name}`, role: "button" };
+    status.show();
   }
 
   function select(p: Project) {
@@ -180,38 +192,54 @@ export function projectViews(ctx: vscode.ExtensionContext, navs: Navigators, url
     draw();
   }
 
-  async function pick() {
+  function description(p: Project, selected?: Project) {
+    const tag = pins.has(p.id) ? "Pinned" : p !== selected && recent.includes(p.id) ? "Recent" : "";
+    return [p === selected ? "Current" : "", tag, releases.size > 1 ? p.hub : ""].filter(Boolean).join(" · ");
+  }
+
+  async function pick(): Promise<void> {
     const selected = current();
-    const several = urls().length > 1;
-    const one = await vscode.window.showQuickPick(choices.map((p) => ({
-      label: p.title,
-      description: [p === selected ? "Current" : "", several ? p.hub : ""].filter(Boolean).join(" · "),
-      detail: p.here.thing?.subtitle, p,
-    })), { title: "Switch Project", placeHolder: "Choose a project in this window" });
-    if (one) select(one.p);
+    const items: (vscode.QuickPickItem & { project?: Project; action?: ProjectAction })[] = choices.map((p) => ({
+      label: p.title, description: description(p, selected), detail: p.here.thing?.subtitle, project: p,
+    }));
+    if (extras.length) items.push({ label: "", kind: vscode.QuickPickItemKind.Separator });
+    for (const action of extras) items.push({ label: action.label, description: action.hub, action });
+    const one = await vscode.window.showQuickPick(items, { title: "Switch Project", placeHolder: "Choose a project in this window" });
+    if (one?.project) return select(one.project);
+    const action = one?.action;
+    if (!action || !extras.includes(action)) return;
+    await action.run();
+    if (action.more && !disposed) {
+      await refresh();
+      if (!disposed && current()?.id === selected?.id) await pick();
+    }
+  }
+
+  function projectRow(p: Project) {
+    const pinned = pins.has(p.id);
+    const row = new Row(p.title, pinned ? "pinned" : "project", () => select(p), description(p));
+    row.project = p;
+    row.id = p.id;
+    row.tooltip = p.here.thing?.subtitle ?? p.hub;
+    row.contextValue = pinned ? "pinnedProject" : "project";
+    return row;
   }
 
   function draw() {
     const selected = current();
-    const several = urls().length > 1;
     choices.sort((a, b) => order(a) - order(b));
-    const rows = choices.map((p) => {
-      const pinned = pins.has(p.id);
-      const row = selected === p ? switcher(p) : new Row(p.title, pinned ? "pinned" : "project", () => select(p),
-        pinned ? "Pinned" : recent.includes(p.id) ? "Recent" : "");
-      if (several) row.description = [row.description, p.hub].filter(Boolean).join(" · ");
-      row.project = p;
-      row.id ??= p.id;
-      row.tooltip ??= p.here.thing?.subtitle ?? p.hub;
-      row.contextValue = pinned ? "pinnedProject" : "project";
-      if (selected === p) {
-        row.collapsibleState = vscode.TreeItemCollapsibleState.Expanded;
-        row.children = placesOf(p).map((h) => new Row(titleOf(p.snapshot.m, h.node), codicon(h.node.icon),
-          () => choices.includes(p) && p.nav.current === p.snapshot && p.nav.open(h, undefined, "keep")));
-      }
-      return row;
-    });
-    list.set([...extras, ...rows]);
+    showProject(selected);
+    if (selected) {
+      const { nav, snapshot } = selected;
+      const places = placesOf(selected);
+      const open = (h: Here) => selected === current() && nav.current === snapshot && nav.open(h, undefined, "keep");
+      list.set(places.length
+        ? places.map((h) => new Row(titleOf(snapshot.m, h.node), codicon(h.node.icon), () => open(h)))
+        : [new Row("Overview", "home", () => open(selected.here))]);
+    } else {
+      const actions = extras.map((a) => new Row(a.label, a.icon, () => extras.includes(a) && a.run(), a.hub));
+      list.set([...actions, ...choices.map(projectRow)]);
+    }
     for (const section of sections) section.bind(selected, true);
   }
 
@@ -225,7 +253,7 @@ export function projectViews(ctx: vscode.ExtensionContext, navs: Navigators, url
     }
     const ids = new Set<string>();
     const next: Project[] = [];
-    const other: Row[] = [];
+    const other: ProjectAction[] = [];
     await Promise.all(all.map(async (url) => {
       const nav = navs.of(url);
       if (!releases.has(url)) releases.set(url, nav.attach());
@@ -234,11 +262,11 @@ export function projectViews(ctx: vscode.ExtensionContext, navs: Navigators, url
         if (generation !== epoch) return;
         snapshots.set(url, nav.current);
         for (const id of c.collections) ids.add(id);
-        if (c.signIn) other.push(new Row("Sign In", "sign-in", () => execute("sparrow.signIn", url), url));
+        if (c.signIn) other.push({ label: "Sign In", icon: "sign-in", hub: url, run: () => execute("sparrow.signIn", url) });
         next.push(...c.choices);
-        for (const t of c.more) other.push(new Row("Load more…", "ellipsis", () => t.feed.more(), url));
+        for (const t of c.more) other.push({ label: "Load more…", icon: "ellipsis", hub: url, more: true, run: () => t.feed.more() });
       } catch {
-        other.push(new Row("Retry", "warning", () => execute("sparrow.refresh"), url));
+        other.push({ label: "Retry", icon: "warning", hub: url, run: () => execute("sparrow.refresh") });
       }
     }));
     if (disposed || generation !== epoch) return;
@@ -252,6 +280,7 @@ export function projectViews(ctx: vscode.ExtensionContext, navs: Navigators, url
   function reset() {
     choices = [];
     extras = [];
+    showProject();
     list.set([]);
     for (const section of sections) section.bind();
     void refresh();
@@ -264,15 +293,22 @@ export function projectViews(ctx: vscode.ExtensionContext, navs: Navigators, url
     } else if (collections.has(id)) void refresh();
   });
   const register = vscode.commands.registerCommand;
+  const projectOf = (r?: Row) => {
+    const p = r instanceof Row ? r.project : current();
+    return p && choices.includes(p) && p.nav.current === p.snapshot ? p : undefined;
+  };
   ctx.subscriptions.push(
     { dispose() { disposed = true; off(); for (const release of releases.values()) release(); } },
-    list, ...sections,
+    list, status, ...sections,
     register("sparrow.switchProject", pick),
     register("sparrow.destination.open", (r) => r instanceof Row && r.open?.()),
     register("sparrow.destination.actions", (r) => r instanceof Row && r.actions?.()),
-    register("sparrow.project.workspace", (r: Row) => r.project && choices.includes(r.project) && execute("sparrow.openAsWorkspace", r.project)),
-    register("sparrow.project.pin", (r: Row) => {
-      const id = r.project?.id;
+    register("sparrow.project.workspace", (r?: Row) => {
+      const p = projectOf(r);
+      if (p) return execute("sparrow.openAsWorkspace", p);
+    }),
+    register("sparrow.project.pin", (r?: Row) => {
+      const id = projectOf(r)?.id;
       if (!id) return;
       if (!pins.delete(id)) pins.add(id);
       void ctx.globalState.update("sparrow.projects.pins", [...pins]);
@@ -282,6 +318,7 @@ export function projectViews(ctx: vscode.ExtensionContext, navs: Navigators, url
   void refresh();
   return {
     reset,
+    projectStatus: () => current() ? status : undefined,
     selectAt(hub: string, at: string) {
       const p = choices.find((p) => p.hub === hub && p.at === at);
       if (p) select(p);

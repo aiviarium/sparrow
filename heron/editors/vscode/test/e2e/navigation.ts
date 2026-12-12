@@ -2,9 +2,28 @@ import * as vscode from "vscode";
 import { strict as assert } from "node:assert";
 import type { HeronApi } from "../../src/extension";
 import type { TreeNode } from "../../src/hub/items";
-import { projectsDoc, projectsHub } from "../projects";
+import { fakeHub } from "../fakehub";
+import { projectsAnswer, projectsDoc, projectsHub, projectsNavigation, projectsStore } from "../projects";
 
 export function navigationTests(it: (name: string, f: () => Promise<void>) => void, getApi: () => HeronApi, until: <T>(what: string, f: () => T | undefined) => Promise<T>) {
+  const activeProject = async (name: string) => {
+    const api = getApi().hubs;
+    const status = await until(name + " in the status bar", () => {
+      const item = api.projectStatus();
+      return item?.text.includes(name) ? item : undefined;
+    });
+    assert.equal(status.alignment, vscode.StatusBarAlignment.Left);
+    assert.equal(status.command, "sparrow.switchProject");
+    const label = status.accessibilityInformation?.label ?? "";
+    assert.ok(label.includes(name));
+    assert.match(label, /switch/i);
+    for (const id of ["projects", "resources", "messages", "jobs"]) {
+      const rows = api.destinationItems(id);
+      assert.ok(!rows.some((r) => r.command?.command === "sparrow.switchProject" || ["Alpha", "Beacon", "Cedar"].includes(String(r.label))), id);
+    }
+    return status;
+  };
+
   it("a board's trail switches projects and keeps the original board with its key", async () => {
     const hub = await projectsHub();
     const settings = vscode.workspace.getConfiguration("sparrow");
@@ -38,15 +57,54 @@ export function navigationTests(it: (name: string, f: () => Promise<void>) => vo
       await view.receive({ t: "place", at: other.at + "?state.hidden=true" });
       assert.ok(!api.views().some((v) => v.key?.input?.value === "p_beacon"));
       await view.receive({ t: "place", at: other.at });
-      await until("Beacon selected", () => api.destinationItems("projects").find((r) => r.label === "Beacon" && r.command?.command === "sparrow.switchProject"));
+      await activeProject("Beacon");
       await until("Beacon open", () => api.views().find((v) => v.key?.input?.value === "p_beacon"));
       assert.ok(api.views().includes(view));
       assert.equal(view.key?.input?.value, "p_alpha");
       assert.equal(view.page.crumbs?.find((c) => c.project)?.title, "Alpha");
       await view.receive({ t: "place", at: project.at });
-      await until("Alpha selected again", () => api.destinationItems("projects").find((r) => r.label === "Alpha" && r.command?.command === "sparrow.switchProject"));
+      await activeProject("Alpha");
     } finally {
       await vscode.commands.executeCommand("workbench.action.closeAllEditors");
+      await settings.update("hubs", previous, vscode.ConfigurationTarget.Global);
+      await hub.close();
+    }
+  });
+
+  it("a paged project picker offers the next page without another visit to the tree", async () => {
+    // Use the example's paged collection as an independent project source.
+    const store = projectsStore();
+    store.builds[0].ref = "June release";
+    const nav = projectsNavigation();
+    const builds = nav.nodes.find((n: { id: string }) => n.id === "project-builds");
+    delete builds.for;
+    builds.destination = "project";
+    builds.collection.call.set = [{ to: [0], from: { value: { text: "p_alpha" } } }];
+    const hub = await fakeHub({ openapi: projectsDoc(), call: projectsAnswer(store, () => nav) });
+    const settings = vscode.workspace.getConfiguration("sparrow");
+    const previous = settings.inspect<string[]>("hubs")?.globalValue;
+    const api = getApi().hubs;
+    const w = vscode.window as unknown as { showQuickPick(items: vscode.QuickPickItem[]): Promise<vscode.QuickPickItem | undefined> };
+    const was = w.showQuickPick;
+    try {
+      await settings.update("hubs", [hub.url], vscode.ConfigurationTarget.Global);
+      const start = await until("Alpha", () => api.destinationItems("projects").find((r) => r.label === "Alpha")?.command);
+      await vscode.commands.executeCommand(start.command, ...(start.arguments ?? []));
+      await activeProject("Alpha");
+      const responses = ["Load more…", "June release"];
+      w.showQuickPick = async (items) => {
+        const label = responses.shift();
+        if (label === "Load more…") assert.ok(!items.some((i) => i.label === "June release"));
+        const choice = items.find((i) => i.label === label);
+        assert.ok(choice, `missing ${label} among ${items.map((i) => i.label)}`);
+        return choice;
+      };
+      await vscode.commands.executeCommand("sparrow.switchProject");
+      assert.deepEqual(responses, []);
+      await activeProject("June release");
+      assert.deepEqual(api.destinationItems("projects").map((r) => r.label), ["Overview"]);
+    } finally {
+      w.showQuickPick = was;
       await settings.update("hubs", previous, vscode.ConfigurationTarget.Global);
       await hub.close();
     }
@@ -67,31 +125,38 @@ export function navigationTests(it: (name: string, f: () => Promise<void>) => vo
       assert.ok(command);
       await vscode.commands.executeCommand(command.command, ...(command.arguments ?? []));
     };
-    const switchByName = async (view: string, current: string, next: string) => {
-      const active = await row(view, current);
-      assert.equal(active.command?.command, "sparrow.switchProject");
-      assert.match(String(active.description), /Switch/);
-      assert.match(active.accessibilityInformation?.label ?? "", /switch project/i);
-      if (view !== "projects") assert.equal(api.destinationItems(view)[0], active);
+    const switchByName = async (current: string, next: string, marker?: RegExp) => {
+      const active = await activeProject(current);
+      assert.ok(typeof active.command === "string");
       const w = vscode.window as unknown as { showQuickPick(items: vscode.QuickPickItem[], options: vscode.QuickPickOptions): Promise<vscode.QuickPickItem | undefined> };
       const was = w.showQuickPick;
       w.showQuickPick = async (items, options) => {
         assert.equal(options.title, "Switch Project");
-        assert.deepEqual(items.filter((i) => i.description === "Current").map((i) => i.label), [current]);
-        return items.find((item) => item.label === next);
+        assert.deepEqual(items.filter((i) => /\bCurrent\b/.test(i.description ?? "")).map((i) => i.label), [current]);
+        const choice = items.find((item) => item.label === next);
+        assert.ok(choice);
+        if (marker) assert.match(choice.description ?? "", marker);
+        return choice;
       };
       try {
-        await press(active);
+        await vscode.commands.executeCommand(active.command);
       } finally {
         w.showQuickPick = was;
       }
-      await until("active " + next, () => api.destinationItems(view).find((r) => r.label === next && r.command?.command === "sparrow.switchProject"));
+      await activeProject(next);
     };
     const calls = (suffix: string) => hub.requests.filter((r) => r.path.endsWith("/" + suffix)).map((r) => JSON.parse(r.body));
     try {
       await settings.update("hubs", [hub.url], vscode.ConfigurationTarget.Global);
       await vscode.commands.executeCommand("sparrow.projects.focus");
-      await press(await row("projects", "Alpha"));
+      const alpha = await row("projects", "Alpha");
+      assert.equal(api.projectStatus(), undefined);
+      await press(alpha);
+      await activeProject("Alpha");
+      const places = api.destinationItems("projects");
+      for (const name of ["Board", "Newsletters", "Settings"]) assert.ok(places.some((r) => r.label === name && r.command), name);
+      assert.ok(places.every((r) => !r.collapsibleState));
+      await vscode.commands.executeCommand("sparrow.project.pin");
       await vscode.commands.executeCommand("sparrow.messages.focus");
       const reports = await row("messages", "Field reports");
       const fruit = await row("messages", "Orchards");
@@ -106,15 +171,16 @@ export function navigationTests(it: (name: string, f: () => Promise<void>) => vo
       await until("the other article", () => JSON.stringify(edition.page).includes("Harvest time"));
       await api.trails.go(hub.url, "/acme.projects:projects@%22p_alpha%22/field.bulletins:letters?state.letter=%22birds%20%26%20bees%22");
       await until("the original article", () => JSON.stringify(edition.page).includes("Summer nests"));
-      await switchByName("messages", "Alpha", "Beacon");
+      await switchByName("Alpha", "Beacon");
       await row("messages", "Interruptions");
       assert.equal(calls("subscriptions").at(-1)?.site, "p_beacon");
       await vscode.commands.executeCommand("sparrow.resources.focus");
       await until("the hidden Messages view to release its entries", () => !api.destinationItems("messages").length);
-      await switchByName("resources", "Beacon", "Alpha");
+      await switchByName("Beacon", "Alpha", /Pinned/);
       await until("the selected project's builds", () => calls("listBuilds").find((i) => i.project === "p_alpha"));
       await vscode.commands.executeCommand("sparrow.projects.focus");
-      await switchByName("projects", "Alpha", "Beacon");
+      await vscode.commands.executeCommand("sparrow.project.pin");
+      await switchByName("Alpha", "Beacon", /Recent/);
       await vscode.commands.executeCommand("sparrow.messages.focus");
       await row("messages", "Interruptions");
       await press(fruit); // The old project's row has been retired.
@@ -154,6 +220,7 @@ export function navigationTests(it: (name: string, f: () => Promise<void>) => vo
       await vscode.commands.executeCommand("workbench.action.closeAllEditors");
       await settings.update("hubs", previous, vscode.ConfigurationTarget.Global);
       await hub.close();
+      if (!previous?.length) await until("the project status to clear", () => !api.projectStatus());
     }
   });
 }

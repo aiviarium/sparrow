@@ -45,6 +45,9 @@ test("the manifest: distinct project tools, Jobs in the panel, hub commands and 
   assert.deepEqual(panel.map((c: any) => c.id), ["sparrow-work"]);
   const views = manifest.contributes.views;
   assert.deepEqual(views.sparrow.map((v: any) => v.id), ["sparrow.projects", "sparrow.hubs"]);
+  assert.equal(views.sparrow[1].visibility, "hidden", "the default sidebar has a single Projects view");
+  const projectActions = manifest.contributes.menus["view/title"].filter((m: any) => m.when === "view == sparrow.projects && sparrow.projectActive");
+  assert.deepEqual(projectActions.map((m: any) => m.command), ["sparrow.project.pin", "sparrow.project.workspace"]);
   assert.deepEqual(views["sparrow-resources"], [{ id: "sparrow.resources", name: "Resources", when: "!isWeb && sparrow.resource" }]);
   assert.deepEqual(views["sparrow-messages"], [{ id: "sparrow.messages", name: "Messages", when: "!isWeb && sparrow.channel" }]);
   assert.equal(views["sparrow-work"][0].id, "sparrow.jobs");

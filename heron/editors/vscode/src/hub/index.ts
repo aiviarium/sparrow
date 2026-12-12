@@ -33,6 +33,7 @@ export interface HubApi {
   hub(url: string): Hub;
   tree: HubTree;
   destinationItems(id: string): vscode.TreeItem[];
+  projectStatus(): Readonly<vscode.StatusBarItem> | undefined;
   views(): OpenView[];
   onDidOpenView: vscode.Event<OpenView>;
   /** Which hub and place the window belongs to, the windows of places, and the places `Go to…` and links reach. */
@@ -292,5 +293,5 @@ export function activateHubs(ctx: vscode.ExtensionContext): HubApi {
       return navigation.go(hub, at);
     },
   };
-  return { hubs: configured, hub: (url) => hubs.at(url), tree, destinationItems: projects.items, views: () => panels.list(), onDidOpenView: panels.onDidOpen.event, navigation, trails };
+  return { hubs: configured, hub: (url) => hubs.at(url), tree, destinationItems: projects.items, projectStatus: projects.projectStatus, views: () => panels.list(), onDidOpenView: panels.onDidOpen.event, navigation, trails };
 }

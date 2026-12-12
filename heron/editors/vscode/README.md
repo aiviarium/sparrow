@@ -67,11 +67,11 @@ extension says so with a button that opens the setting, and stays stopped until 
   **Heron: Generate…** (pick the targets; none runs them all) run `heron` as a task in the
   terminal. **Heron: Restart Language Server** restarts the server.
 - **Projects.** Open **Projects** in the Activity Bar and use **Sparrow: Add Hub…**.
-  Sign in if the hub asks. Select a project even with no folder open. Click its name
-  in **Projects**, **Resources**, **Messages** or **Jobs** to switch, or run
-  **Sparrow: Switch Project…**. In an open view, click the project name above the
-  title to open its overview or switch to a sibling project.
-  Pin a project from its context menu to keep it near the top.
+  Sign in if the hub asks. Select a project even with no folder open. Its places
+  appear directly in **Projects**. Click the project name at the lower left of the
+  status bar to switch, or run **Sparrow: Switch Project…**. In an open view, click
+  the name above the title to open its overview or switch to a sibling project.
+  The **Projects** menu lets you pin the current project or open it as a workspace.
   Switching leaves workspace folders, terminals and unsaved editors in place. Open
   views stay with their original project.
 - **Resources and Messages.** When a project offers them, each has its own Activity
@@ -80,7 +80,7 @@ extension says so with a button that opens the setting, and stays stopped until 
 - **Jobs.** Open **Jobs** in the panel to see the project's queue. Open a job to
   follow its progress. For jobs with a live log, **Show Job Output** follows the
   same log in **Output**. Closing a view leaves the job running.
-- **Hubs.** Expand **Hubs** under **Projects** to browse the full navigation and
+- **Hubs.** Choose **Projects → … → Views → Hubs** to browse the full navigation and
   collections. **Facets** lists the services you can open,
   grouped by interface. The entries under an expanded collection update as its data changes.
   Use an entry's inline buttons or **Actions…** to act on it. Open a place to see its views
