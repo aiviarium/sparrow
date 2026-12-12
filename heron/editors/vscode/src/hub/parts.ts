@@ -483,6 +483,7 @@ export class InputPart extends Part<InputNode> {
 /** A form's entries and its buttons: where it stands, or in a dialog, a sheet or a page, with its steps one at a time and its `load` for the values it starts from. */
 export class FormPart extends Part<FormNode> {
   private status: Status;
+  private created = 0;
   private start0: Record<string, unknown>;
   private options: Record<string, ChoiceV[]> = {};
   private step = 0;
@@ -536,6 +537,8 @@ export class FormPart extends Part<FormNode> {
     const out: Outcome | undefined = this.result ? { kind: "result", block: this.result.state.block(this.id + "/out", this.result.status, r, this.scope) } : this.out;
     return {
       t: "form", id: this.id, label: n.label, ...(n.icon ? { icon: codicon(n.icon) } : {}), ...(n.summary ? { summary: n.summary } : {}),
+      ...(n.prompt && !this.o.presented ? { prompt: true } : {}),
+      ...(this.created ? { created: this.created } : {}),
       submit: n.submit ?? n.label, emphasis: n.emphasis,
       entries: this.status.state === "done" ? entryFields(this.model, n.f, this.entries, this.start0, this.options) : [],
       ...(n.steps ? { steps: n.steps.map((s, i) => ({ title: s.title ?? `Step ${i + 1}`, ...(s.summary ? { summary: s.summary } : {}) })) } : {}),
@@ -576,6 +579,7 @@ export class FormPart extends Part<FormNode> {
       return this.changed();
     }
     if (n.confirm && !(await s.env.host.confirm(n.confirm, n.label, n.emphasis === "danger"))) return;
+    if (this.ac.signal.aborted || this.busy || !this.n.enabled || this.n.confirm !== n.confirm) return;
     this.busy = true;
     this.out = { kind: "running" };
     this.changed();
@@ -594,7 +598,8 @@ export class FormPart extends Part<FormNode> {
         (this.result = { state: new ShowState(() => this.model, n.f, n.me!.output, n.result, n.at), status: done }).state.add(got.show);
       }
       const shows = !!this.result;
-      if (!this.o.presented && !shows) this.out = { kind: "done", text: s.doneText(n) };
+      if (!this.o.presented && n.clearOnCreate) this.created++;
+      else if (!this.o.presented && !shows) this.out = { kind: "done", text: s.doneText(n) };
       this.busy = false;
       s.succeeded(n, this.scope, got.kind === "done" ? got.result : undefined, { say: !shows || !!n.then, close: this.o.presented && !shows ? this.id : undefined });
     } catch (e) {

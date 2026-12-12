@@ -36,12 +36,17 @@ test("the hubs setting: web addresses, each once, as sparrow login names them", 
   assert.deepEqual(withoutHub(withHub([], "https://a.example"), "https://a.example"), []);
 });
 
-test("the manifest: the Sparrow container and tree, the hub commands and setting, none of them on the web", () => {
+test("the manifest: distinct project tools, Jobs in the panel, hub commands and settings on desktop", () => {
   assert.equal(manifest.name, "heron");
   assert.equal(manifest.displayName, "Sparrow and Heron");
-  assert.deepEqual(manifest.contributes.viewsContainers.activitybar.map((c: any) => c.id), ["sparrow"]);
+  const { activitybar, panel } = manifest.contributes.viewsContainers;
+  assert.deepEqual(activitybar.map((c: any) => c.id), ["sparrow", "sparrow-resources", "sparrow-messages"]);
+  assert.equal(new Set(activitybar.map((c: any) => c.icon)).size, 3);
+  assert.deepEqual(panel.map((c: any) => c.id), ["sparrow-work"]);
   const views = manifest.contributes.views;
-  assert.deepEqual(views.sparrow.map((v: any) => v.id), ["sparrow.projects", "sparrow.resources", "sparrow.messages", "sparrow.hubs"]);
+  assert.deepEqual(views.sparrow.map((v: any) => v.id), ["sparrow.projects", "sparrow.hubs"]);
+  assert.deepEqual(views["sparrow-resources"], [{ id: "sparrow.resources", name: "Resources", when: "!isWeb && sparrow.resource" }]);
+  assert.deepEqual(views["sparrow-messages"], [{ id: "sparrow.messages", name: "Messages", when: "!isWeb && sparrow.channel" }]);
   assert.equal(views["sparrow-work"][0].id, "sparrow.jobs");
   for (const v of [...views.sparrow, ...views["sparrow-work"]]) assert.match(v.when, /!isWeb/);
   const hubs = manifest.contributes.configuration.flatMap((c: any) => Object.entries(c.properties)).find(([k]: [string]) => k === "sparrow.hubs");

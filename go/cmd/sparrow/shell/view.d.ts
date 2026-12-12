@@ -262,6 +262,12 @@ export interface FormEntry {
 /** A form or an action: a button that makes `me`'s call, where it has one. */
 export interface FormNode extends Planned {
   t: 'form' | 'action'
+  /** One bound command per selected item for a bulk operation. */
+  each?: FormNode[]
+  /** One multiline entry with a prompt that can stand without a heading. */
+  prompt?: boolean
+  /** After creating, clear just the unchanged text that was submitted. */
+  clearOnCreate?: boolean
   me?: Method
   f: Facet
   at: At
@@ -434,6 +440,8 @@ export interface Badge { text: string; tone: Tone; icon?: string }
 /** The entry of a thing in a collection. */
 export interface Entry {
   title: string
+  /** The content of a timeline entry whose title has role body. */
+  body?: Body
   subtitle?: string
   summary?: string
   status?: Badge

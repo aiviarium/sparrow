@@ -378,6 +378,11 @@ export function badge(m, s, v) {
   const u = shape(m, s)
   const k = kind(u)
   const tone = toneOf(m, s, v) ?? 'neutral'
+  if (k === 'struct') {
+    const path = rolesOf(m, u).title?.[0]
+    const text = path && valueAt(m, u, v, path)
+    if (text) return { text, tone }
+  }
   if (k === 'enum') return compact({ text: valueTitle(u, v), tone, icon: u['x-sparrow-icons']?.[v] })
   if (k === 'union') {
     const [name] = Object.keys(v)
@@ -1225,6 +1230,12 @@ function form(t, m, f, x, at) {
     out.entries = [entry([])]
   }
   out.whole = out.entries.some((e) => !e.path.length)
+  // Keep the heading if it adds information beyond the prompt or submit button.
+  const single = out.entries.length === 1 ? out.entries[0] : undefined
+  if (out.present === 'inline' && !out.steps && single?.required && single.control === 'multiline') {
+    if (emphasis !== 'danger' && !out.summary && single.placeholder && (label === single.placeholder || label === out.submit)) out.prompt = true
+    if (me.effect === 'create' && !x.load && !x.initial && single.state === undefined) out.clearOnCreate = true
+  }
   if (x.load) {
     const l = resolveCall(m, f, x.load, at)
     if (l.error) return note(l.error)
@@ -1303,21 +1314,23 @@ export function thenLink(m, node, result) {
 // -- Collections (sparrow.views.rendering.collections).
 
 // Where the parts of a thing's entry are, by the item given or the roles of its fields (thing_entry).
-function itemPaths(m, thing, item = {}) {
+function itemPaths(m, thing, item = {}, explicit = false) {
   const roles = rolesOf(m, thing)
   const first = (r) => roles[r]?.[0]
+  const keys = { title: item.title ?? first('title'), id: first('id'), parent: first('parent'), body: first('body') }
+  if (explicit) return { ...keys, subtitle: item.subtitle, summary: item.summary, status: item.status,
+    person: item.person, image: item.image, time: item.time, badges: item.badges ?? [] }
   return {
-    title: item.title ?? first('title'), subtitle: item.subtitle ?? first('subtitle'), summary: item.summary ?? first('summary'),
+    ...keys, subtitle: item.subtitle ?? first('subtitle'), summary: item.summary ?? first('summary'),
     status: item.status ?? first('status'), person: item.person ?? first('person'), image: item.image ?? first('image'),
     time: item.time ?? first('updated') ?? first('created') ?? first('time'), badges: item.badges ?? roles.tag ?? [],
-    id: first('id'), parent: first('parent'), body: first('body'),
   }
 }
 
 const fieldTitle = (m, thing, path) => { const t = typeAt(m, thing, path); return title(t.schema, t.names.at(-1) ?? '') }
 
 // The parts of a thing that an entry or a heading draws.
-function parts(m, thing, p, value) {
+function parts(m, thing, p, value, omitZeroCounts = false) {
   const at = (path) => {
     const t = path && typeAt(m, thing, path)
     const v = t && valueAt(m, thing, value, path)
@@ -1333,7 +1346,9 @@ function parts(m, thing, p, value) {
     if (Array.isArray(x.value)) return x.value.map((v) => badge(m, shape(m, x.schema).items, v))
     const b = badge(m, x.schema, x.value)
     if (kind(shape(m, x.schema)) !== 'number') return [b]
-    const number = unitOf(m, x.schema)?.startsWith('{') ? x.value : b.text
+    const count = unitOf(m, x.schema)?.startsWith('{')
+    if (omitZeroCounts && count && Number(x.value) === 0) return []
+    const number = count ? x.value : b.text
     return [{ ...b, text: `${fieldTitle(m, thing, path)} ${number}` }] // thing_entry
   })
   const own = kind(shape(m, thing)) === 'struct' ? {} : { title: format(m, thing, value) }
@@ -1369,7 +1384,7 @@ function collection(m, f, x, at) {
   if (!part) return note(`the collection's path [${path}] leads nowhere`)
   const thing = thingType(m, s.schema, path)
   const tu = shape(m, thing)
-  const item = itemPaths(m, thing, x.item)
+  const item = itemPaths(m, thing, x.item, !!x.item && !!x.select && x.density === 'compact')
   let key = x.key ?? item.id
   // Older descriptions spelled a stream key from the event, including path.
   if (x.key && s.me?.outStream && path.length && !typeAt(m, thing, key) && path.every((t, i) => key[i] === t)) key = key.slice(path.length)
@@ -1444,7 +1459,16 @@ export function entryOf(m, node, value, index = 0) {
   const thing = { schema: node.thing, value }
   const read = (path) => (path ? valueAt(m, node.thing, value, path) : undefined)
   const [id, parent, group] = [node.key, node.parent, node.group].map(read)
-  const e = parts(m, node.thing, node.item, value)
+  const timeline = node.layout === 'timeline'
+  const e = parts(m, node.thing, node.item, value, timeline || (node.select && node.density === 'compact'))
+  if (timeline && node.item.title && !node.each && !node.select) {
+    const path = node.item.title
+    const v = read(path)
+    if (typeof v === 'string' && roleOf(m, typeAt(m, node.thing, path)?.schema) === 'body') {
+      const { type, beside, bytes } = mediaOf(m, node.thing, path)
+      e.body = bodyOf(type ?? read(beside) ?? 'text/plain', v, bytes)
+    }
+  }
   const at = { ...node.at, item: thing }
   return {
     ...e, title: e.title ?? (id === undefined ? `#${index + 1}` : String(id)), thing, id, key: id === undefined ? undefined : JSON.stringify(id),
@@ -1606,7 +1630,8 @@ function record(m, f, x, at) {
   if (!part) return note(`the record's path [${path}] leads nowhere`)
   const wrong = badPath(m, part.schema, [...(x.groups ?? []).flatMap((g) => g.fields), ...itemList(x.item)], 'path')
   if (wrong) return note(wrong)
-  return { t: 'record', f, at, ...s, path, thing: part.schema, item: itemPaths(m, part.schema, x.item), groups: x.groups, actions: x.actions ?? [] }
+  const item = itemPaths(m, part.schema, x.item, !!x.item && x.groups?.length === 0)
+  return { t: 'record', f, at, ...s, path, thing: part.schema, item, groups: x.groups, actions: x.actions ?? [] }
 }
 
 // The view a facet lists for the thing whose key type is the alias `alias`, a TypeId (thing_view_names and thing_view_name).

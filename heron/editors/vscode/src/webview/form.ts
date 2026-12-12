@@ -44,6 +44,7 @@ export function formPart(b: Extract<Block, { t: "form" }>): Omit<Part, "t" | "js
   let spec = "";
   let es: { list: Entry[]; read(): Record<string, unknown> } = { list: [], read: () => ({}) };
   const look = lookupOf(b.id);
+  let submitted: string | undefined;
   const head = h("div", "form-head");
   const progress = attrs(h("ol", "steps"), { "aria-label": "Steps" });
   const stepHead = h("div", "step-head");
@@ -52,7 +53,8 @@ export function formPart(b: Extract<Block, { t: "form" }>): Omit<Part, "t" | "js
   const submit = attrs(h("button", "btn primary"), { type: "submit" }) as HTMLButtonElement;
   const back = plainButton("Back", "arrow-left", () => say.send({ t: "back", id: cur.id }));
   const cancel = plainButton("Cancel", undefined, () => el.dispatchEvent(new CustomEvent("sparrow-close", { bubbles: true })));
-  const buttons = h("div", "buttons", cancel, back, submit);
+  const help = h("details", "prompt-help");
+  const buttons = h("div", "buttons", help, cancel, back, submit);
   const el = attrs(h("form", "form", head, progress, stepHead, fields, out, buttons), { novalidate: true }) as HTMLFormElement;
 
   const read = (): Record<string, unknown> => {
@@ -64,10 +66,21 @@ export function formPart(b: Extract<Block, { t: "form" }>): Omit<Part, "t" | "js
   };
 
   const draw = (x: typeof b) => {
+    if (x.created && x.created !== cur.created) {
+      const e = es.list[0];
+      if (e && submitted !== undefined && e.get() === submitted) e.field.set?.("");
+      submitted = undefined;
+    }
     cur = x;
-    el.className = `form${x.presented ? " presented" : " inline"}`;
+    el.className = `form${x.presented ? " presented" : x.prompt ? " prompt" : " inline"}`;
     el.setAttribute("aria-label", x.label);
-    head.replaceChildren(...[!x.presented && x.entries.length > 0 && h("h2", "", x.icon && icon(x.icon), x.label), x.summary && h("p", "sub", x.summary)].filter((k): k is HTMLElement => !!k));
+    head.replaceChildren(...[!x.presented && !x.prompt && x.entries.length > 0 && h("h2", "", x.icon && icon(x.icon), x.label), x.summary && h("p", "sub", x.summary)].filter((k): k is HTMLElement => !!k));
+    const single = x.prompt && x.entries[0];
+    help.hidden = !single || !single.help;
+    if (single && single.help) {
+      const name = single.label + " help";
+      help.replaceChildren(attrs(h("summary", "btn quiet icon-only", icon("info")), { "aria-label": name, title: name }), h("small", "", single.help));
+    }
     head.hidden = !head.children.length;
     if (x.status.state !== "done") {
       spec = "";
@@ -124,6 +137,8 @@ export function formPart(b: Extract<Block, { t: "form" }>): Omit<Part, "t" | "js
     } catch (err) {
       return out.replaceChildren(h("p", "invalid", icon("error"), err instanceof Error ? err.message : String(err)));
     }
+    const value = cur.entries.length === 1 && entered[cur.entries[0].name];
+    submitted = typeof value === "string" ? value : undefined;
     say.send({ t: "submit", id: cur.id, entered });
   });
   // Ctrl+Enter sends the form from a text area too.

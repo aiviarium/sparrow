@@ -44,6 +44,10 @@ header, .line, .toolbar, .tools, .acts, .filters, .bulk, .meta, .steps, .buttons
 header { gap: 12px; }
 header .titles, .heading .who, dialog > header h2, .notice .say { flex: 1 1 140px; }
 header .acts, .tools, .bulk .btn:last-child { margin-inline-start: auto; }
+.heading { align-items: flex-start; }
+.heading .meta { gap: 5px 9px; }
+.heading .meta > *, .heading .who, .heading .titles { max-width: 100%; overflow-wrap: anywhere; }
+.heading .avatar, .heading .picture { flex: none; }
 .heading > .codicon { font-size: 1.8em; color: var(--muted); }
 .heading .picture, .avatar { width: 40px; height: 40px; border-radius: 6px; object-fit: cover; }
 .avatar { display: grid; place-items: center; font-weight: 600; background: var(--vscode-badge-background); color: var(--vscode-badge-foreground); }
@@ -123,7 +127,7 @@ dialog.page { width: 100%; max-width: 100%; background: var(--vscode-editor-back
 .badge, .live, .count { display: inline-flex; align-items: center; gap: 5px; width: fit-content; font-size: .88em; border-radius: 12px; padding: 1px 7px; color: var(--tone, var(--muted)); background: color-mix(in srgb, currentColor 11%, transparent); border: 1px solid var(--vscode-contrastBorder, transparent); }
 .badge .codicon { font-size: 13px; }
 .dot, .pulse, .lane h3::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--tone); }
-.notice, .problem { padding: 10px 12px; border-inline-start: 3px solid var(--tone); background: color-mix(in srgb, var(--tone) 8%, transparent); border-radius: 3px; }
+.notice, .problem { padding: 10px 12px; background: color-mix(in srgb, var(--tone) 8%, transparent); border-radius: 3px; }
 .notice > .codicon, .icon-el, .ok { color: var(--tone); }
 .notice { align-items: flex-start; }
 .empty { padding: 26px 12px; text-align: center; color: var(--muted); }
@@ -153,6 +157,16 @@ dialog.page { width: 100%; max-width: 100%; background: var(--vscode-editor-back
 .entry:hover, tbody tr:hover { background: var(--vscode-list-hoverBackground); }
 .entry .main { flex: 1 1 8em; }
 .entry .title { font-weight: 600; }
+.entry.choice { position: relative; border: 0; padding: 7px 10px; }
+.choice .title { text-align: start; padding: 0; font-weight: 400; flex: 1 1 7em; }
+.choice .title::after { position: absolute; inset: 0; content: ""; }
+.choice .acts { position: relative; }
+.choice.chosen .title { font-weight: 600; }
+.choice .badge { background: var(--vscode-badge-background); color: var(--vscode-badge-foreground); }
+.story .time { font-size: .9em; color: var(--muted); }
+.story .line { margin-bottom: 4px; }
+.story .line .title { color: var(--vscode-foreground); }
+.story .md { overflow-wrap: anywhere; }
 .entry .picture { height: 28px; width: 28px; object-fit: cover; border-radius: 4px; }
 .nested { margin-inline-start: 12px; padding-inline-start: 8px; border-inline-start: 1px solid var(--line); flex-basis: 100%; }
 .layout-grid .entries { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr)); gap: var(--gap); }
@@ -162,6 +176,10 @@ dialog.page { width: 100%; max-width: 100%; background: var(--vscode-editor-back
 .layout-timeline .entry::before { content: ""; position: absolute; width: 7px; height: 7px; left: -4px; top: calc(var(--gap) * .75 + 6px); border-radius: 50%; background: var(--accent); }
 .layout-log .entry { font-family: var(--vscode-editor-font-family); padding: 2px 5px; border: 0; }
 .layout-log .results { max-height: 60vh; overflow: auto; }
+.stream-state:empty { display: none; }
+.layout-log .readout { display: flex; align-items: flex-start; gap: 8px; }
+.layout-log .results { flex: 1; }
+.layout-log .stream-state { flex: none; margin-block-start: 2px; }
 .lanes { display: flex; gap: var(--gap); overflow-x: auto; padding-bottom: 10px; }
 .lane { flex: 1 0 214px; background: var(--soft); border-radius: 6px; padding: 9px; }
 .lane .entry { background: var(--vscode-editor-background); margin-top: 8px; }
@@ -202,6 +220,12 @@ dd { margin: 0; }
 
 /* Forms, filters and multi-step dialogs. */
 form .fields, .checks, .form, .row { display: flex; flex-direction: column; gap: 12px; }
+.form.prompt { gap: 6px; }
+.prompt .row > .head, .prompt .row > .help { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+.prompt .buttons { justify-content: flex-end; }
+.prompt-help { margin-inline-end: auto; flex: 1; color: var(--muted); }
+.prompt-help > summary { cursor: pointer; list-style: none; }
+.prompt-help small { margin-inline-start: 4px; font-size: .92em; }
 .row { gap: 4px; }
 .row.inline { flex-direction: row; align-items: center; flex-wrap: wrap; gap: 8px; }
 .row.inline .help { flex-basis: 100%; order: 2; }

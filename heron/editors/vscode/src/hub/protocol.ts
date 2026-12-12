@@ -63,6 +63,7 @@ export interface EntryV {
   /** Its key as JSON text, or its position where it has none. */
   key: string;
   title: string;
+  body?: BodyV;
   subtitle?: string;
   summary?: string;
   status?: BadgeV;
@@ -178,6 +179,9 @@ export interface ShowItemV {
 /** A form's entries and its buttons. */
 export interface FormV {
   id: string;
+  prompt?: boolean;
+  /** Count successful creates so the editor can clear the text it sent once. */
+  created?: number;
   label: string;
   icon?: string;
   summary?: string;

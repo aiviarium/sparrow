@@ -75,17 +75,27 @@ export function skeleton(shape = 'lines', n = 3) {
   return el('div', { class: 'skeleton sk-' + shape, 'aria-hidden': 'true' }, out)
 }
 
-// -- Toasts.
+// -- Notices and toasts.
+
+const TONES = { info: 'info', positive: 'circle-check', caution: 'triangle-alert', critical: 'circle-alert', neutral: 'info' }
+export const toneIcon = (tone) => icon(TONES[tone])
+
+let lastSuccess
 
 /** A message that goes by itself, with a way to undo what it says: it stays while it is hovered or has focus, and longer with an undo. Returns what dismisses it. */
 export function toast(text, { tone = 'info', undo, ms = undo ? 9000 : 5000 } = {}) {
   const box = $('toasts') ?? document.body.appendChild(el('div', { id: 'toasts', 'aria-live': 'polite' }))
   let timer
-  const t = el('div', { class: 'toast tone-' + tone, role: tone === 'critical' ? 'alert' : 'status' }, el('span', { class: 'say' }, text))
+  const t = el('div', { class: 'toast tone-' + tone, role: tone === 'critical' ? 'alert' : 'status' }, toneIcon(tone), el('span', { class: 'say' }, text))
   const dismiss = () => {
+    if (lastSuccess?.el === t) lastSuccess = undefined
     clearTimeout(timer)
     t.classList.add('leaving')
     setTimeout(() => t.remove(), 160)
+  }
+  if (tone === 'positive' && !undo) {
+    if (lastSuccess && !lastSuccess.el.matches(':hover, :focus-within')) lastSuccess.dismiss()
+    lastSuccess = { el: t, dismiss }
   }
   const arm = () => { clearTimeout(timer); timer = setTimeout(dismiss, ms) }
   if (undo) {

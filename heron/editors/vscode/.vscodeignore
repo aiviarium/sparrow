@@ -4,6 +4,8 @@
 !LICENSE
 !images/icon.png
 !images/sparrow.svg
+!images/resources.svg
+!images/messages.svg
 !language-configuration.json
 !dist/extension.js
 !dist/web.js

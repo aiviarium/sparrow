@@ -2,6 +2,7 @@
 // elements, never from HTML a view or a hub gave (sparrow.heron.tools.vscode.hub_webview_csp).
 import { markdown, safeUrl, when, type MdBlock, type MdInline, type Tone, type Tree } from "../../../../../go/cmd/sparrow/shell/view.js";
 import type { BadgeV, BodyV, Cmd, FromWebview, ProblemV } from "../hub/protocol";
+import { fallbackIcon } from "../hub/icons";
 
 export type Kid = Node | string | false | null | undefined;
 
@@ -45,7 +46,7 @@ export function plainButton(label: string, ico: string | undefined, on: (ev: Mou
 
 /** A command as a button by its emphasis: a menu opens its items, a link that leaves the editor says so. `compact` draws an icon with the label as its tooltip. */
 export function button(c: Cmd, compact = false): HTMLButtonElement {
-  const small = compact && !!c.icon;
+  const small = (compact || c.emphasis === "quiet") && !!c.icon && c.icon !== fallbackIcon;
   const b = h(
     "button", `btn ${c.emphasis}${small ? " icon-only" : ""}${c.running ? " running" : ""}`,
     c.running ? spinner() : c.icon && icon(c.icon), !small && h("span", "label", c.label),

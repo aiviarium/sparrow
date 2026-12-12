@@ -6,7 +6,7 @@
 import {
   applyWrites, carryState, checkForm, formInput, initialState, lostAccess, navigationRoute, onReopen, openBody, patchView, planView, problem, reopening, startValues, thenLink, viewsRoute, writeState,
 } from './view.js'
-import { confirm, el, env, failed, focusFirst, icon, menu, modal, note, put, sheet, skeleton, toast } from './dom.js'
+import { confirm, el, env, failed, focusFirst, icon, menu, modal, note, put, sheet, skeleton, toast, toneIcon } from './dom.js'
 import { entry, row } from './forms.js'
 import { failure, save } from './values.js'
 import { DATA, blocksFor } from './data.js'
@@ -82,7 +82,6 @@ function holder(box, n, cx, ctx, children = (x) => x.body) {
 
 // -- Commands.
 
-const TONES = { info: 'info', positive: 'circle-check', caution: 'triangle-alert', critical: 'circle-alert', neutral: 'info' }
 const KINDS = { info: 'Note', positive: 'Success', caution: 'Warning', critical: 'Error' } // a tone is said in words, never by its colour alone
 
 /** The commands of a place, in a row: those of `menu` in a menu of more, the others as buttons; `compact` makes them icon buttons. */
@@ -109,12 +108,17 @@ export function runCommand(n, cx, signal = cx.signal) {
   }
 }
 
-// A button for a command, by its emphasis; compact ones are icons with the label for a person who can't see it.
+// Only drop the visible label if the renderer actually has the icon.
+function commandFace(n, ctx, label) {
+  const glyph = icon(n.icon)
+  const small = glyph && (ctx.compact || n.emphasis === 'quiet')
+  const attrs = { class: `btn emph-${n.emphasis ?? 'secondary'}${small ? ' compact icon-only' : ''}`, ...(small && { 'aria-label': label, title: label }) }
+  return { attrs, content: [glyph, !small && el('span', {}, label)], small }
+}
+
 function button(n, cx, ctx, label, on) {
-  const compact = ctx.compact && n.icon
-  const b = el('button', { type: 'button', class: `btn emph-${n.emphasis ?? 'secondary'}${compact ? ' compact icon-only' : ''}`, disabled: n.enabled === false,
-    'aria-label': compact ? label : undefined, title: compact ? label : undefined, onclick: on }, icon(n.icon), !compact && el('span', {}, label))
-  return b
+  const { attrs, content } = commandFace(n, ctx, label)
+  return el('button', { type: 'button', ...attrs, disabled: n.enabled === false, onclick: on }, ...content)
 }
 
 function morePart(n, cx, ctx) {
@@ -124,7 +128,8 @@ function morePart(n, cx, ctx) {
 }
 
 function menuPart(n, cx, ctx) {
-  const b = el('button', { type: 'button', class: `btn emph-${n.emphasis}` }, icon(n.icon), el('span', {}, n.label), icon('chevron-down'))
+  const { attrs, content, small } = commandFace(n, ctx, n.label)
+  const b = el('button', { type: 'button', ...attrs }, ...content, !small && icon('chevron-down'))
   const m = menu(b, n.items.map((x) => itemOf(x, cx, ctx)), { align: ctx.command ? 'end' : 'start' })
   return { el: b, dispose: () => m.dispose() }
 }
@@ -238,9 +243,12 @@ function formView(n, cx, { life, memo, done, cancel, mode, key }) {
   }
   const go = (to) => { Object.assign(kept, readSafe()); step = to; show() }
 
-  const box = el('form', { novalidate: true, class: `form ${mode ?? ''}`, 'aria-label': n.label },
+  const single = mode === 'inline' && n.prompt && n.entries[0]
+  const help = single && single.help && el('details', { class: 'prompt-help' },
+    el('summary', { 'aria-label': single.label + ' help', title: single.label + ' help' }, icon('info')), el('small', {}, single.help))
+  const box = el('form', { novalidate: true, class: `form ${mode ?? ''}${single ? ' prompt' : ''}`, 'aria-label': n.label },
     n.summary && mode !== 'inline' && el('p', { class: 'summary' }, n.summary), progress, fields, out,
-    el('div', { class: 'buttons' }, cancelButton, back, submit))
+    el('div', { class: 'buttons' }, help, cancelButton, back, submit))
   const lock = (on) => { submit.disabled = on || !loaded; back.disabled = on; box.toggleAttribute('aria-busy', on) }
 
   const start = () => {
@@ -260,6 +268,7 @@ function formView(n, cx, { life, memo, done, cancel, mode, key }) {
 
   box.addEventListener('submit', async (ev) => {
     ev.preventDefault()
+    if (submit.disabled) return
     release(resultParts.kids, cx)
     out.replaceChildren()
     let entered
@@ -292,6 +301,11 @@ function formView(n, cx, { life, memo, done, cancel, mode, key }) {
         blocksFor.value(out, n, n.me.output, result, cx, resultParts)
       }
       lock(false)
+      if (mode === 'inline' && n.clearOnCreate) {
+        const name = n.entries[0].name
+        const row = rows.get(name)
+        if (row?.get() === entered[name]) row.set('')
+      }
       succeeded(n, cx, n.me.download ? result.rest : result, { say: !n.result || !!n.then })
       if (mode !== 'inline' && !(n.result && !n.then)) done?.()
       else if (mode !== 'inline') cancelButton?.replaceChildren('Close')
@@ -324,6 +338,7 @@ function formPart(n, cx, ctx) {
     return { el: b, update: (x) => { b.disabled = x.enabled === false; n = x } }
   }
   const f = formView(n, cx, { ...ctx, mode: 'inline' })
+  if (n.prompt) return f
   return { ...f, el: el('section', { class: 'form-card' }, n.label && n.entries.length > 0 && el('h2', {}, icon(n.icon), n.label), f.el) }
 }
 
@@ -368,9 +383,10 @@ function linkPart(n, cx, ctx) {
     p.open({ facet: n.facet ?? cx.facet, view: n.view, input: n.input })
     return { el: p.el, dispose: () => p.dispose() }
   }
-  const a = el('a', { class: `btn emph-${n.emphasis}${ctx.compact && n.icon ? ' compact icon-only' : ''}`, href: n.url ?? env.href(n), 'aria-label': ctx.compact && n.icon ? n.label : undefined, title: ctx.compact && n.icon ? n.label : undefined,
+  const { attrs, content } = commandFace(n, ctx, n.label)
+  const a = el('a', { ...attrs, href: n.url ?? env.href(n),
     target: n.url ? '_blank' : undefined, rel: n.url ? 'noopener noreferrer' : undefined,
-    onclick: (ev) => { if (n.present === 'dialog' || n.present === 'sheet') { ev.preventDefault(); openLink(n, cx) } } }, icon(n.icon), !(ctx.compact && n.icon) && el('span', {}, n.label))
+    onclick: (ev) => { if (n.present === 'dialog' || n.present === 'sheet') { ev.preventDefault(); openLink(n, cx) } } }, ...content)
   return { el: a }
 }
 
@@ -383,7 +399,7 @@ const text = (n) => ({
 
 function noticePart(n, cx, ctx) {
   const bar = el('div', { class: 'acts' })
-  const box = el('div', { class: 'notice tone-' + n.tone, role: n.tone === 'critical' ? 'alert' : 'status' }, icon(TONES[n.tone]),
+  const box = el('div', { class: 'notice tone-' + n.tone, role: n.tone === 'critical' ? 'alert' : 'status' }, toneIcon(n.tone),
     el('div', { class: 'say' }, KINDS[n.tone] && el('span', { class: 'sr' }, KINDS[n.tone] + ': '), n.title && el('b', {}, n.title), n.text && el('p', {}, n.text)), bar)
   const fill = (x) => commandBar(bar, x.actions, cx, ctx)
   fill(n)

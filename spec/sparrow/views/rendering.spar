@@ -55,12 +55,16 @@ rendering: section {
       must {{ give an `action`, a `form` or a `link` with no `emphasis` the emphasis `danger` where its method's [effect](#views.descriptions.effects.effect) is `delete`, and `secondary` otherwise }}
     }
 
+    quiet_buttons: rule(parts.renderer) {
+      should {{ show a `quiet` button with a known icon as the icon alone, with its label as the accessible name and tooltip. Keep the label visible in menus and where the icon is missing }}
+    }
+
     emphasis_drawn: rule(parts.renderer) {
       should {{ set a `primary` command apart from the others beside it, draw a `quiet` one as little as it can, a `danger` one as a warning, and a `danger` section or card as a place apart, and move the `secondary` and `quiet` commands of a place to its menu of more commands where there's no room for their buttons }}
     }
 
     menus: rule(parts.renderer) {
-      must {{ draw a `menu` as a button of its label that opens its `items` as a list of commands }}
+      must {{ draw a `menu` as a button named by its label that opens its `items` as a list of commands }}
     }
 
     may_ignore: rule(parts.renderer) {
@@ -134,6 +138,19 @@ rendering: section {
       then {{ a host's page holds its machines and the buttons to make, change and remove them, not a form for each }}
     }
 
+    single_entry: rule(parts.renderer) {
+      should {{ for an inline form with one multiline entry and a prompt, give the entry an accessible name and the form a visible submit button, keeping help available on request. Avoid repeating the prompt as a heading }}
+    }
+
+    next_entry: rule(parts.renderer) {
+      when {{ an inline form of a `create` method has a single required multiline entry, no steps, load, initial value or binding to state }}
+      should {{ clear the entry once the call succeeds, only if it still holds what was sent. Keep the text on failure and keep anything the person entered while the call ran }}
+    }
+
+    command_feedback: rule(parts.renderer) {
+      should {{ fit the view in the room left when a sheet opens. Let a brief success message replace an earlier one, keeping errors and actions such as undo available }}
+    }
+
     presented_done: rule(parts.renderer) {
       must {{ close a form's dialog, panel or page once its call succeeds and its result is shown or its `then` opened, keeping its entries while the call runs and when it fails, with the error beside them }}
     }
@@ -166,7 +183,23 @@ rendering: section {
       `updated`, else `created`, else `time`, and the badges of role `tag`.
       A number as a badge has its field's title before it. For a count such as
       `{message}`, the title and number suffice, as in "Unread 2".
+      A badge of a struct with a field of role `title` shows that field.
+      In a compact list for choosing a thing with an explicit `item`, or a
+      heading with an explicit `item` and an empty list of groups, take only
+      the parts named there, keeping the title fallback.
     }}
+
+    compact_entries: rule(parts.renderer) {
+      should {{ keep compact choices short and make the selected one clear. In a compact choice or timeline, omit a zero count badge. Keep measurements and nonzero counts. Let long names and commands wrap clear of one another }}
+    }
+
+    timeline_body: rule(parts.renderer) {
+      should {{ where the title of a timeline entry is its field of role `body`, draw it as content with its author and time. Keep a way to open the entry independent of links in the content }}
+    }
+
+    log_indicator: rule(parts.renderer) {
+      should {{ show that a log is live alongside its controls or its entries, without a line of its own }}
+    }
 
     collection_things: rule(parts.renderer) {
       must {{ read a collection's things from the value its `call` gives, or from the item at hand: the part its `path` reaches, each item of it where that is a list or a set, and for a stream the part `path` reaches of each item }}

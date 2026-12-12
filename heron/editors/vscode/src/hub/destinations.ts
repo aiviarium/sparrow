@@ -50,7 +50,7 @@ function group(d: Destination, host: Host, changed: (hub: string, facet: string)
   const binding = d.binding;
   const current = () => !!binding && d.binding === binding && binding.feed.status.state !== "error" && d.available;
   const page = (state?: Record<string, unknown>) => d.available && nav.open(here, state, "keep");
-  const row = new Row(title, codicon(here.node.icon), () => page(), d.error);
+  const row = new Row(title, codicon(here.node.icon), () => page(), d.error ?? p.title);
   if (!binding) return row;
   row.id = idOf(hub, here.steps);
   const { feed, calls } = binding;
@@ -111,16 +111,18 @@ class Section extends Rows {
   constructor(id: string, readonly role: string, host: Host, changed: (hub: string, facet: string) => void, modules: ModuleCommands) {
     super(id);
     this.draw = () => this.set(this.sources.map((d) => group(d, host, changed, modules)));
-    this.view.onDidChangeVisibility(() => this.show(this.project));
+    this.view.onDidChangeVisibility(() => this.bind(this.project));
   }
   readonly draw: () => void;
 
-  show(p?: Project) {
+  // Keep the container in place through a refresh. Hiding a whole Activity
+  // Bar container switches the person out of it, even if it returns at once.
+  bind(p?: Project, updateContext = false) {
     this.project = p;
     for (const d of this.sources) d.dispose();
     const places = p ? placesOf(p).filter((h) => h.node.destination === this.role && h.node.entries) : [];
     this.view.description = p?.title;
-    void execute("setContext", "sparrow." + this.role, !!places.length);
+    if (updateContext) void execute("setContext", "sparrow." + this.role, !!places.length);
     this.sources = p && this.view.visible ? places.map((h) => new Destination(p, h, this.draw)) : [];
     for (const d of this.sources) void d.start();
     this.draw();
@@ -131,7 +133,7 @@ class Section extends Rows {
   }
 
   dispose() {
-    this.show();
+    this.bind(undefined, true);
     super.dispose();
   }
 }
@@ -189,7 +191,7 @@ export function projectViews(ctx: vscode.ExtensionContext, navs: Navigators, url
       return row;
     });
     list.set([...extras, ...rows]);
-    for (const section of sections) section.show(selected || undefined);
+    for (const section of sections) section.bind(selected, true);
   }
 
   async function refresh() {
@@ -229,7 +231,9 @@ export function projectViews(ctx: vscode.ExtensionContext, navs: Navigators, url
   function reset() {
     choices = [];
     extras = [];
-    draw();
+    list.view.description = undefined;
+    list.set([]);
+    for (const section of sections) section.bind();
     void refresh();
   }
 

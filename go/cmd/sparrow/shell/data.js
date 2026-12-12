@@ -224,14 +224,14 @@ function collectionPart(n, cx, ctx) {
   }
 
   // The title of an entry: where it is chosen, a button; where it opens a view, a link.
-  const titled = (e, all) => {
+  const titled = (e, all, label = e.title) => {
     const open = e.open?.t === 'link' ? e.open : undefined
     const from = { key: e.id }
     if (n.select && e.key !== undefined) {
       return el('button', { type: 'button', class: 'title', 'data-stop': '', 'aria-pressed': n.select.many ? String(isIn(e)) : undefined, 'aria-current': !n.select.many && isIn(e) ? 'true' : undefined, onclick: () => pick(e, all) }, e.title)
     }
-    if (open) return el('a', { class: 'title', 'data-stop': '', href: env.href(open, from), onclick: (ev) => { if (open.present === 'dialog' || open.present === 'sheet') { ev.preventDefault(); openLink(open, cx, from) } } }, e.title)
-    return el('span', { class: 'title' }, e.title)
+    if (open) return el('a', { class: 'title', 'data-stop': '', href: env.href(open, from), onclick: (ev) => { if (open.present === 'dialog' || open.present === 'sheet') { ev.preventDefault(); openLink(open, cx, from) } } }, label)
+    return el('span', { class: 'title' }, label)
   }
 
   const acts = (e, k) => {
@@ -251,7 +251,7 @@ function collectionPart(n, cx, ctx) {
 
   const one = (e, all, k, { time = true } = {}) => {
     const each = n.each ? eachOf(env.model, n, e) : undefined
-    const cls = 'entry' + (isIn(e) ? ' chosen' : '')
+    const cls = 'entry' + (isIn(e) ? ' chosen' : '') + (n.select && !n.select.many && n.density === 'compact' && n.layout === 'list' ? ' choice' : '')
     // A log is lines: the time, who, and what happened (collection_layouts).
     if (n.layout === 'log' && !each?.length) return el('div', { class: cls }, e.time && el('span', { class: 'when' }, stamp(e.time)), e.person && el('span', { class: 'who' }, e.person), titled(e, all), e.status && chip(e.status))
     if (each?.length) {
@@ -259,6 +259,11 @@ function collectionPart(n, cx, ctx) {
       mount(inner, each, cx, ctx.key + '/each/' + k, { into: rows })
       return el('div', { class: cls, onclick: (ev) => { if (!ev.target.closest('a,button,input,select,textarea,summary')) pick(e, all) } }, check(e, all), inner)
     }
+    if (e.body) return el('div', { class: cls + ' story' }, check(e, all), e.image && mark(e),
+      el('div', { class: 'main' },
+        el('div', { class: 'line' }, titled(e, all, e.person || (e.time ? stamp(e.time) : 'Open')), e.person && e.time && stamp(e.time), e.status && chip(e.status), (e.badges ?? []).map(chip)),
+        e.subtitle && el('span', { class: 'sub' }, e.subtitle), body(e.body), e.summary && el('p', { class: 'summary' }, e.summary),
+        e.open?.t === 'note' && note(e.open.text)), acts(e, k))
     return el('div', { class: cls },
       check(e, all), mark(e),
       el('div', { class: 'main' },
@@ -278,7 +283,7 @@ function collectionPart(n, cx, ctx) {
         const branch = (nodes) => el('ul', { class: 'entries tree' }, nodes.map((x) => el('li', {}, x.children.length ? el('details', { open: true }, el('summary', {}, one(x.entry, all, idx(x.entry))), branch(x.children)) : one(x.entry, all, idx(x.entry)))))
         return branch(nest(es2))
       }
-      case 'timeline': return el('ol', { class: 'entries timeline' }, along(es2).map((e) => el('li', {}, el('div', { class: 'when' }, e.time ? stamp(e.time) : el('span', { class: 'note' }, 'No time')), one(e, all, idx(e), { time: false }))))
+      case 'timeline': return el('ol', { class: 'entries timeline' + (es2.every((e) => e.body) ? ' stories' : '') }, along(es2).map((e) => el('li', {}, !e.body && el('div', { class: 'when' }, e.time ? stamp(e.time) : el('span', { class: 'note' }, 'No time')), one(e, all, idx(e), { time: false }))))
       case 'board': return el('div', { class: 'board' }, lanes(n, es2).map((l) => el('section', { class: 'lane', 'aria-label': l.text ?? 'Other' },
         el('h3', {}, l.text ? chip(l) : 'Other', el('span', { class: 'count' }, String(l.entries.length))),
         el('ul', {}, l.entries.map((e) => el('li', { class: 'card' }, one({ ...e, status: e.status?.text === e.group?.text ? undefined : e.status }, all, idx(e))))))))
@@ -467,7 +472,8 @@ function collectionPart(n, cx, ctx) {
   const searching = n.search || (n.query && n.me) // collection_search
   tools.append(el('div', { class: 'find' }, searching && el('span', { class: 'search-box' }, icon('search'), searchBox), sortBox), acting)
   fillTools()
-  add(root, headForm, filters, el('div', { class: 'tools-wrap' }, tools), bulkBar, status, list, showMore, more)
+  const output = n.layout === 'log' ? [el('div', { class: 'log-output' }, status, list)] : [status, list]
+  add(root, headForm, filters, el('div', { class: 'tools-wrap' }, tools), bulkBar, ...output, showMore, more)
   if (reloadable(n)) {
     const again = () => run()
     cx.reloaders.set(again, { n, box: root })

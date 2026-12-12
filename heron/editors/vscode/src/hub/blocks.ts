@@ -7,26 +7,29 @@ import {
 import { codicon, commandIcon } from "./icons";
 import type { BadgeV, BodyV, ChoiceV, Cmd, EntryFieldV, HeadingV, ProblemV, Spec } from "./protocol";
 import { Problem } from "./transport";
+import type { Scope } from "./session";
 
 /** The node a command's id names, with what the session runs it with. */
-export interface Registered<S = unknown> {
+export interface Registered {
   node: Node;
-  scope: S;
+  scope: Scope;
 }
 
 /**
  * A command node as the webview draws it, kept in `reg` under its id so the host runs the node it was drawn from.
  * Only `action`, `form`, `link` and `menu` nodes are commands; any other is none.
  */
-export function cmdOf<S>(n: Node, id: string, reg: Map<string, Registered<S>>, scope: S): Cmd | undefined {
+export function cmdOf(n: Node, id: string, reg: Map<string, Registered>, scope: Scope): Cmd | undefined {
   switch (n.t) {
     case "action": case "form":
+      id = scope.s.controlId(scope, n, id);
       reg.set(id, { node: n, scope });
       return {
-        id, kind: n.t, label: n.label, icon: commandIcon(n.icon, n.me?.effect), emphasis: n.emphasis,
+        id, kind: n.t, label: n.label, icon: n.emphasis === "quiet" && !n.icon ? undefined : commandIcon(n.icon, n.me?.effect), emphasis: n.emphasis,
         ...(n.menu ? { menu: true } : {}), ...(n.enabled ? {} : { disabled: true }),
       };
     case "link":
+      id = scope.s.controlId(scope, n, id);
       reg.set(id, { node: n, scope });
       return {
         id, kind: "link", label: n.label, icon: n.icon ? codicon(n.icon) : n.url ? "link-external" : undefined, emphasis: n.emphasis,
@@ -41,7 +44,7 @@ export function cmdOf<S>(n: Node, id: string, reg: Map<string, Registered<S>>, s
 }
 
 /** The commands among nodes, each by its slot under `prefix`. */
-export function cmdsOf<S>(nodes: Node[], prefix: string, reg: Map<string, Registered<S>>, scope: S): Cmd[] {
+export function cmdsOf(nodes: Node[], prefix: string, reg: Map<string, Registered>, scope: Scope): Cmd[] {
   return nodes.flatMap((n, i) => cmdOf(n, `${prefix}/${n.slot ?? "c" + i}`, reg, scope) ?? []);
 }
 
@@ -58,6 +61,7 @@ export const timeV = (t: string | undefined) => (t === undefined ? undefined : w
 
 /** The parts of an entry, without its commands and what it holds. */
 export const entryParts = (e: Entry) => ({
+  ...(e.body ? { body: bodyV(e.body) } : {}),
   key: e.key ?? e.title, title: e.title, ...(e.subtitle ? { subtitle: e.subtitle } : {}), ...(e.summary ? { summary: e.summary } : {}),
   ...(e.status ? { status: badgeV(e.status) } : {}), ...(e.time ? { time: timeV(e.time) } : {}), ...(e.person ? { person: e.person } : {}),
   ...(e.image ? { image: e.image } : {}), ...(e.badges?.length ? { badges: e.badges.map(badgeV) } : {}), ...(e.cells ? { cells: e.cells } : {}),

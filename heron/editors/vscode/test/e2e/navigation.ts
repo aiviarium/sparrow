@@ -69,7 +69,10 @@ export function navigationTests(it: (name: string, f: () => Promise<void>) => vo
       await until("the other article", () => JSON.stringify(edition.page).includes("Harvest time"));
       await api.trails.go(hub.url, "/acme.projects:projects@%22p_alpha%22/field.bulletins:letters?state.letter=%22birds%20%26%20bees%22");
       await until("the original article", () => JSON.stringify(edition.page).includes("Summer nests"));
+      await vscode.commands.executeCommand("sparrow.projects.focus");
+      await until("the hidden Messages view to release its entries", () => !api.destinationItems("messages").length);
       await press(await row("projects", "Beacon"));
+      await vscode.commands.executeCommand("sparrow.messages.focus");
       await row("messages", "Interruptions");
       await press(fruit); // The old project's row has been retired.
       assert.equal(calls("subscriptions").at(-1)?.site, "p_beacon");
@@ -84,7 +87,7 @@ export function navigationTests(it: (name: string, f: () => Promise<void>) => vo
       await vscode.commands.executeCommand("sparrow.refresh");
       await until("the original issue after refresh", () => calls("latest").length === 4 && JSON.stringify(edition.page).includes("Summer nests"));
       assert.deepEqual(calls("latest").at(-1), { letter: "birds & bees" });
-      const stale = await row("messages", "Interruptions");
+      const stale = await until("the refreshed subscription", () => api.destinationItems("messages").find((r) => r.label === "Interruptions"));
       delete doc.paths["/sparrow/call/field.bulletins/acknowledge"];
       await vscode.commands.executeCommand("sparrow.refresh");
       await until("the article without a command", () => JSON.stringify(edition.page).includes("Summer nests") && !JSON.stringify(edition.page).includes("Mark read"));

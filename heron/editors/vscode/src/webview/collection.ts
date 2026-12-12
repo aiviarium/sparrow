@@ -1,6 +1,6 @@
 // The controls stay mounted while a search, a filter or a stream changes the entries.
 import type { Block, EntryV } from "../hub/protocol";
-import { attrs, badge, commandBar, empty, h, icon, picture, plainButton, say, time, tree } from "./dom";
+import { attrs, badge, body, commandBar, empty, h, icon, picture, plainButton, say, time, tree } from "./dom";
 import { kid, live, status, type Part } from "./draw";
 import { entries } from "./entry";
 import { forgetLookup, lookupOf } from "./form";
@@ -14,7 +14,8 @@ export function collectionPart(b: Collection): Omit<Part, "t" | "json"> {
   const toolbar = h("div", "toolbar", search, tools);
   const filters = h("div", "");
   const results = h("div", "results");
-  const el = h("div", "", toolbar, filters, results);
+  const stream = h("div", "stream-state");
+  const el = h("div", "", toolbar, filters, h("div", "readout", results, stream));
   let timer: ReturnType<typeof setTimeout> | undefined;
   let filterSpec = "";
   let cur = b;
@@ -73,8 +74,15 @@ export function collectionPart(b: Collection): Omit<Part, "t" | "json"> {
     }
     const bar = commandBar([...x.commands, ...(x.add ? [x.add] : [])]);
     if (bar) tools.append(bar);
-    if (x.live && x.status.state === "live") tools.append(live());
     toolbar.hidden = search.hidden && !tools.children.length;
+    stream.replaceChildren();
+    if (x.live && x.status.state === "live") {
+      if (x.layout === "log" && toolbar.hidden) stream.append(live());
+      else {
+        tools.append(live());
+        toolbar.hidden = false;
+      }
+    }
 
     const active = document.activeElement as HTMLElement | null;
     const focus = active && results.contains(active) ? active.dataset.f : undefined;
@@ -105,8 +113,12 @@ export function collectionPart(b: Collection): Omit<Part, "t" | "json"> {
   return { el, update: (x) => draw(x as Collection), dispose: () => { clearTimeout(timer); forgetLookup(id); } };
 }
 
+function choice(b: Collection, e: EntryV) {
+  return b.density === "compact" && b.layout === "list" && b.choose === "one" && !e.each && !e.opens;
+}
+
 function selector(b: Collection, e: EntryV) {
-  if (b.choose === "none") return;
+  if (b.choose === "none" || choice(b, e)) return;
   const pick = attrs(h("input"), { type: b.choose === "many" ? "checkbox" : "radio", name: b.id, "aria-label": "Select " + e.title, "data-f": b.id + "#" + e.key }) as HTMLInputElement;
   pick.checked = !!e.chosen;
   pick.addEventListener("change", () => say.send({ t: "choose", id: b.id, keys: [e.key], toggle: b.choose === "many" }));
@@ -114,6 +126,11 @@ function selector(b: Collection, e: EntryV) {
 }
 
 function title(b: Collection, e: EntryV, value: HTMLElement | string = e.title) {
+  if (choice(b, e)) {
+    const button = attrs(h("button", "title", value), { type: "button", "aria-pressed": String(!!e.chosen), "data-f": b.id + "@" + e.key });
+    button.addEventListener("click", () => say.send({ t: "choose", id: b.id, keys: [e.key] }));
+    return button;
+  }
   if (!e.opens && b.choose === "none") return h("span", "title", value);
   const a = attrs(h("a", "title", value), { href: "#", "data-f": b.id + "@" + e.key });
   a.addEventListener("click", (ev) => {
@@ -124,11 +141,14 @@ function title(b: Collection, e: EntryV, value: HTMLElement | string = e.title) 
 }
 
 function row(b: Collection, e: EntryV): HTMLElement {
-  const text = e.each ? h("div", "main each", ...e.each.map(kid)) : h("div", "main",
+  const text = e.each ? h("div", "main each", ...e.each.map(kid)) : e.body ? h("div", "main story",
+    h("div", "line", title(b, e, e.person || (e.time ? time(e.time) : "Open")), e.person && e.time && time(e.time),
+      e.status && badge(e.status), ...(e.badges ?? []).map(badge)),
+    e.subtitle && h("div", "sub", e.subtitle), body(e.body), e.summary && h("div", "summary", e.summary)) : h("div", "main",
     h("div", "line", title(b, e), e.status && badge(e.status), ...(e.badges ?? []).map(badge)),
     e.subtitle && h("div", "sub", e.subtitle), e.summary && h("div", "summary", e.summary),
     (e.person || e.time) && h("div", "meta", e.person, e.time && time(e.time)));
-  return h("li", e.chosen ? "entry chosen" : "entry", selector(b, e), e.image && picture(e.image), text, commandBar(e.actions, true),
+  return h("li", "entry" + (e.chosen ? " chosen" : "") + (choice(b, e) ? " choice" : ""), selector(b, e), e.image && picture(e.image), text, commandBar(e.actions, true),
     !!e.children?.length && h("ul", "entries nested", ...e.children.map((c) => row(b, c))));
 }
 

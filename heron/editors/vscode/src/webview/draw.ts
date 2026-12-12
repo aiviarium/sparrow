@@ -290,7 +290,7 @@ function record(b: Extract<Block, { t: "record" }>): HTMLElement {
   const head = hd && !b.head && h(
     "header", "heading", hd.image ? picture(hd.image) : hd.person ? avatar(hd.person) : undefined,
     h("div", "who", h("h2", "", hd.title ?? ""), hd.subtitle && h("p", "sub", hd.subtitle),
-      h("div", "meta", hd.status && badge(hd.status), ...(hd.badges ?? []).map(badge), hd.person && h("span", "", icon("account"), hd.person), hd.time && time(hd.time))),
+      h("div", "meta", hd.status && badge(hd.status), ...(hd.badges ?? []).map(badge), hd.person && h("span", "person", hd.person), hd.time && time(hd.time))),
     commandBar(b.actions),
   );
   const tiles = b.tiles.length ? h("div", "tiles", ...b.tiles.map((t) => h("div", `tile tone-${t.tone ?? "neutral"}`, h("span", "label", t.label), h("strong", "value", t.text)))) : undefined;

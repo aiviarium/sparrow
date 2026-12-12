@@ -9,6 +9,7 @@ import { fromWebview, type Block } from "../../src/hub/protocol";
 import { Problem } from "../../src/hub/transport";
 import { askFilters } from "../../src/hub/commands";
 import { CollectionFeed, Run } from "../../src/hub/feed";
+import { Session } from "../../src/hub/session";
 import { toned } from "../../src/webview/dom";
 import { fakeCalls, fakeHost, feed, hosts, modelOf, n7, n8, notes, openView, parcels, settle } from "../harness";
 
@@ -37,6 +38,71 @@ test("the main view of acme.notes: its collection lists the notes as entries, ea
   assert.deepEqual([c.add?.label, c.add?.kind], ["Create note", "form"]);
   assert.deepEqual(v.calls.log, [{ method: "listNotes", input: undefined }]);
   v.session.dispose();
+});
+
+test("a timeline offers Markdown content and opens the original linked thing", async () => {
+  const v = await openView(nm, "acme.notes", { body: [{ collection: {
+    call: { method: 0 }, layout: "timeline", item: { title: [2] },
+    open: { view: "note", input: { type: 64, set: [{ to: [], from: { item: [0] } }] } },
+  } }] }, { listNotes: () => [n7] });
+  const c = only(v.page.body[0], "collection");
+  assert.equal(c.entries[0].body?.kind, "markdown");
+  assert.ok(c.entries[0].body?.md?.length);
+  assert.ok(c.entries[0].opens);
+  await v.session.receive({ t: "open", id: c.id, key: c.entries[0].key });
+  assert.equal(v.seen.opened[0].input?.value, n7.id);
+  v.session.dispose();
+});
+
+test("the editor acknowledges each successful inline creation once and keeps the text on failure", async () => {
+  let fails = true;
+  const v = await openView(nm, "acme.notes", { body: [{ form: {
+    call: { method: 2, set: [{ to: [0], from: { value: { text: "Report" } } }] },
+    label: "Write a note", submit: "Send", present: "inline", fields: [{ path: [1], control: "multiline", placeholder: "Write a note" }],
+  } }] }, { createNote: () => { if (fails) throw Error("offline"); return n7; } });
+  const f = only(v.page.body[0], "form");
+  assert.ok(f.prompt);
+  const send = async () => {
+    await v.session.receive({ t: "submit", id: f.id, entered: { body: "Ready" } });
+    return only((await v.blocks())[f.id], "form");
+  };
+  const failed = await send();
+  assert.equal(failed.out?.kind, "error");
+  assert.equal(failed.created, undefined);
+  fails = false;
+  assert.equal((await send()).created, 1);
+  assert.equal((await send()).created, 2);
+  assert.deepEqual(v.calls.log.at(-1), { method: "createNote", input: { title: "Report", body: "Ready" } });
+  v.session.dispose();
+});
+
+test("an inline form rejects a draft from a previous selection", async (t) => {
+  const calls = fakeCalls(nm, { updateNote: () => n8 });
+  const s = new Session({
+    host: fakeHost().host, delay: 0, hub: "https://notes.example", facet: "acme.notes", state: { picked: n7.id },
+    async *views() {
+      yield { calls, view: { input: 64, body: [{ form: {
+        id: "edit", call: { method: 3, set: [{ to: [0], from: { input: [] } }] },
+        present: "inline", fields: [{ path: [2], control: "multiline" }],
+      } }] } };
+    },
+  }, () => {}, "Notes");
+  t.after(() => s.dispose());
+  s.update({ calls, view: { state: [{ name: "picked", type: 64 }], body: [{ link: {
+    view: "note", present: "inline", input: { type: 64, set: [{ to: [], from: { state: { name: "picked" } } }] },
+  } }] } });
+  await s.receive({ t: "ready" });
+  await settle();
+  const id = () => only(only(s.page.body[0], "view").body[0], "form").id;
+  const old = id();
+  assert.equal(id(), old);
+  s.root.set("picked", n8.id);
+  await settle();
+  const now = id();
+  await s.receive({ t: "submit", id: old, entered: { body: "Wrong note" } });
+  assert.deepEqual(calls.log, []);
+  await s.receive({ t: "submit", id: now, entered: { body: "Right note" } });
+  assert.deepEqual(calls.log, [{ method: "updateNote", input: { id: n8.id, body: "Right note" } }]);
 });
 
 test("a search asks again with the text in the call's input, and an emptied box asks for all", async () => {
@@ -80,6 +146,26 @@ test("Delete asks first in a modal, as its view's command is destructive, calls 
   assert.deepEqual(only((await yes.blocks())[yes.page.body[0].id], "collection").entries.map((e) => e.title), ["Ideas"]);
   assert.deepEqual(yes.seen.infos, ["Delete note: deleted."]);
   yes.session.dispose();
+});
+
+test("a confirmation cannot run a command disabled while the question was open", async (t) => {
+  const v = await openView(nm, "acme.notes", {
+    state: [{ name: "locked", type: 1 }],
+    actions: [{ action: {
+      call: { method: 5, set: [{ to: [0], from: { value: { text: n7.id } } }] },
+      enabled: { not: { holds: { state: { name: "locked" } } } },
+    } }], body: [],
+  }, { deleteNote: () => null });
+  t.after(() => v.session.dispose());
+  const id = v.page.actions[0].id;
+  v.host.confirm = async () => {
+    v.session.root.set("locked", true);
+    await settle();
+    return true;
+  };
+  await v.session.run(id);
+  assert.ok(v.session.page.actions[0].disabled);
+  assert.deepEqual(v.calls.log, []);
 });
 
 test("an action with no confirmation runs at once; its result is told in a toast and what it changed is read again", async () => {

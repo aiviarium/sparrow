@@ -138,6 +138,28 @@ test("the most recent channel wins while opening, and a late issue cannot replac
   }
 });
 
+test("a late acknowledgement cannot mark a different newsletter read", async (t) => {
+  const calls = fakeCalls(modelOf(projectsDoc()), projectsStore().calls);
+  const s = new Session({
+    host: fakeHost().host, delay: 0, hub: "https://news.example", facet: "field.bulletins", state: { letter: "birds & bees" },
+  }, () => {}, "Newsletters", { value: "p_alpha" });
+  t.after(() => s.dispose());
+  s.update({ calls, view: projectViews["field.bulletins"].editions });
+  await s.receive({ t: "ready" });
+  await settle();
+  const button = () => [...s.cmds.keys()].find((k) => k.endsWith("action#read"))!;
+  const old = button();
+  assert.ok(old);
+  s.root.set("letter", "fruit");
+  await settle();
+  const now = button();
+  assert.ok(now);
+  await s.receive({ t: "run", id: old });
+  assert.ok(!calls.log.some((x) => x.method === "acknowledge"));
+  await s.receive({ t: "run", id: now });
+  assert.equal(calls.log.filter((x) => x.method === "acknowledge").length, 1);
+});
+
 test("revoked reads retire their results and commands, and a withdrawn page stops all of its reads", async () => {
   const store = projectsStore();
   const answers = { ...store.calls };

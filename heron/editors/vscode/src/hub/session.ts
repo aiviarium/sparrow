@@ -278,6 +278,7 @@ export class Render {
         return { t: "command", id, cmd: cmdOf(n, id, s.cmds, scope)! };
       case "form":
         if (n.present !== "inline") return { t: "command", id, cmd: cmdOf(n, id, s.cmds, scope)! };
+        id = s.controlId(scope, n, id);
         return this.part(scope, n, id, () => new FormPart(id, n, scope)).block(this);
       case "input": return this.part(scope, n, id, () => new InputPart(id, n, scope)).block(this);
       case "collection": return this.part(scope, n, id, (memo) => new CollectionPart(id, n, scope, memo as never)).block(this);
@@ -311,7 +312,8 @@ export class Session {
   /** The parts drawn, by the id of their block. */
   readonly parts = new Map<string, Part>();
   /** The commands drawn, by id. */
-  readonly cmds = new Map<string, Registered<Scope>>();
+  readonly cmds = new Map<string, Registered>();
+  private readonly controls = new Map<string, { target: string; id: string }>();
   /** What the person did to blocks that hold no part, and what parts let go of kept, by id. */
   readonly ui = new Map<string, unknown>();
   /** The tabs drawn, by id, for a choice of one to write the state. */
@@ -349,6 +351,20 @@ export class Session {
   /** A scope for a view drawn in an element of this one. */
   scope(facet: string, at: string, input?: { type?: number; value: unknown }): Scope {
     return new Scope(this, facet, at, input);
+  }
+
+  /** The same slot can now act on a different thing. Keep its input on this
+   * side of the webview and give the replacement a fresh id (hub_bound_commands). */
+  controlId(scope: Scope, n: FormNode | LinkNode, slot: string): string {
+    const to = n.t === "link" ? [n.facet, n.view, n.input?.type, n.input?.value, n.url] :
+      n.me ? [n.me.id, n.base, n.load?.input, n.each?.map((e) => e.base)] : [n.write, n.at.item?.value];
+    const target = JSON.stringify([scope.facet, scope.input, n.t, to]);
+    const old = this.controls.get(slot);
+    if (old?.target === target) return old.id;
+    const at = slot.lastIndexOf("/") + 1;
+    const id = slot.slice(0, at) + "~" + ++this.seq + "/" + slot.slice(at);
+    this.controls.set(slot, { target, id });
+    return id;
   }
 
   post(m: ToWebview) {
@@ -455,6 +471,7 @@ export class Session {
       return { id: o.id, kind: o.kind, title: o.part instanceof SubviewPart ? o.part.title : o.title, ...(o.icon ? { icon: o.icon } : {}), block };
     });
     for (const [id, part] of [...this.parts]) if (!r.seen.has(id)) this.retire(part);
+    for (const [slot, c] of this.controls) if (!this.cmds.has(c.id) && !r.seen.has(c.id)) this.controls.delete(slot);
     for (const part of r.fresh) part.start();
     const head = root.headId ? (this.parts.get(root.headId) as RecordPart | undefined) : undefined;
     const title = this.titleOf(head);
@@ -542,7 +559,7 @@ export class Session {
     const model = calls.model;
     const me = n.me!;
     let out: unknown;
-    for (const x of (n as FormNode & { each?: FormNode[] }).each ?? [n]) {
+    for (const x of n.each ?? [n]) {
       out = await calls.call(x.me!, formInput(model, x, entered), signal);
       if (me.outStream && (n as { each?: unknown }).each) for await (const y of out as AsyncIterable<unknown>) void y;
     }
@@ -569,7 +586,7 @@ export class Session {
     const then = n.then ? thenLink(scope.calls.model, n, result) : undefined;
     if (then?.t === "link") void this.follow(then, scope);
     else if (then) host.warn(then.text);
-    const undos = ((n as FormNode & { each?: FormNode[] }).each ?? [n]).map((x) => x.undo).filter((u) => !!u);
+    const undos = (n.each ?? [n]).map((x) => x.undo).filter((u) => !!u);
     const text = `${n.label}: ${this.doneText(n).toLowerCase()}.`;
     if (undos.length)
       host.done(text, async () => {
@@ -593,12 +610,19 @@ export class Session {
     return got;
   }
 
+  /** While a native prompt is open the view can withdraw or disable the command, or change its question. */
+  private available(id: string, n: FormNode, scope: Scope): boolean {
+    const r = this.cmds.get(id);
+    return !this.lifetime.signal.aborted && !!scope.plan && r?.scope === scope &&
+      (r.node.t === "form" || r.node.t === "action") && r.node.enabled && r.node.confirm === n.confirm;
+  }
+
   /** Presses an action: asks its question, makes its call and what follows it. */
   private async act(id: string, n: FormNode, scope: Scope) {
     const { host, hub } = this.env;
     if (!n.enabled || this.running.has(id)) return;
     if (n.confirm && !(await host.confirm(n.confirm, n.label, n.emphasis === "danger"))) return;
-    if (this.lifetime.signal.aborted || !scope.plan || !this.cmds.has(id)) return;
+    if (!this.available(id, n, scope) || this.running.has(id)) return;
     if (!n.me) return void scope.apply(n.write, n.at); // a button that only switches what's shown makes no call
     this.running.add(id);
     this.touch();
@@ -620,15 +644,15 @@ export class Session {
    * Presents a form (hub_native_dialogs): one that asks a single simple value, in a dialog of its view, with VS Code's
    * input box or quick pick; any other over the view, as a dialog, a sheet or a page as the view says.
    */
-  private async present(n: FormNode, scope: Scope) {
+  private async present(id: string, n: FormNode, scope: Scope) {
     if (!n.enabled) return;
     const kindOf = n.present === "sheet" ? "sheet" : n.present === "page" ? "page" : "dialog";
     if (kindOf === "dialog" && !n.steps) {
       const asked = await askNative(this.commandEnv(scope), n, 1);
-      if (asked === "dismissed" || this.lifetime.signal.aborted || !scope.plan) return;
+      if (asked === "dismissed" || !this.available(id, n, scope)) return;
       if (asked) {
         const bad = checkForm(scope.calls.model, n, asked);
-        if (!bad.length) return this.submitNow(n, scope, asked);
+        if (!bad.length) return this.submitNow(id, n, scope, asked);
         this.overlay(kindOf, n.label, (id) => new FormPart(id, n, scope, { presented: true, entered: asked, out: { kind: "invalid", messages: bad.map((b) => [...b.at, b.msg].join(" ")) } }), n.icon && codicon(n.icon));
         return;
       }
@@ -637,9 +661,10 @@ export class Session {
   }
 
   /** Makes a form's call with what a native dialog asked. */
-  private async submitNow(n: FormNode, scope: Scope, entered: Record<string, unknown>) {
+  private async submitNow(id: string, n: FormNode, scope: Scope, entered: Record<string, unknown>) {
     const { host, hub } = this.env;
     if (n.confirm && !(await host.confirm(n.confirm, n.label, n.emphasis === "danger"))) return;
+    if (!this.available(id, n, scope)) return;
     try {
       const got = await this.invoke(n, entered, scope);
       this.succeeded(n, scope, got.kind === "done" ? got.result : undefined, { say: got.kind === "done" && got.show === undefined });
@@ -670,7 +695,7 @@ export class Session {
     const { node: n, scope } = r;
     if (n.t === "link") return this.follow(n, scope);
     if (n.t === "action") return this.act(id, n, scope);
-    if (n.t === "form") return this.present(n, scope);
+    if (n.t === "form") return this.present(id, n, scope);
   }
 
   /** The commands of the page's head, for the editor's title bar and the palette. */

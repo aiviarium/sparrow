@@ -156,6 +156,45 @@ test('an entry has the parts its roles say, the time of role time where there is
   assert.deepEqual(e.badges.map((x) => x.text), ['a', 'b'])
 })
 
+test('a compact choice keeps the requested parts, nonzero counts and zero measurements', () => {
+  const taskType = struct(66, {
+    id: role('id', ref('TaskId')), name: role('title', { type: 'string' }), owner: role('person', { type: 'string' }),
+    made: role('created', stamp), unread: { type: 'integer', 'x-sparrow-unit': '{issue}' }, weight: { type: 'integer', 'x-sparrow-unit': 'kg' },
+  })
+  const m = describe({ ...tasksDoc, components: { schemas: { ...schemas, 'acme.tasks.Task': taskType } } })
+  const f = m.facets['acme.tasks']
+  const model = { state: [{ name: 'picked', type: 64 }] }
+  const list = { call: { method: 0 }, path: [0], select: { state: 'picked' }, item: { title: [1], badges: [[4], [5]] } }
+  const one = task('t', 'Test', { owner: 'Kim', made: '2026-03-01T10:00:00Z', unread: 0, weight: 0 })
+  const get = (opts) => {
+    const [c] = planView(m, f, { ...model, body: [{ collection: { ...list, ...opts } }] }).body
+    return entriesOf(m, c, { tasks: [one, { ...one, id: 'b', unread: 2 }] })
+  }
+  const [a, b] = get({ density: 'compact' })
+  assert.deepEqual([a.title, a.id, a.person, a.time], ['Test', 't', undefined, undefined])
+  assert.deepEqual(a.badges.map((x) => x.text), ['Weight 0 kg'])
+  assert.deepEqual(b.badges.map((x) => x.text), ['Unread 2', 'Weight 0 kg'])
+  const [ordinary] = get({})
+  assert.deepEqual([ordinary.person, ordinary.time, ordinary.badges[0].text], ['Kim', one.made, 'Unread 0'])
+  const [head] = plan(m, f, [{ record: { groups: [], item: { title: [1] } } }], { item: { schema: ref('Task'), value: one } })
+  assert.deepEqual(recordOf(m, head).heading, { title: 'Test' })
+})
+
+test('timeline content follows the declared media type and leaves the original open link intact', () => {
+  const item = { title: [1] }
+  const [timeline, plain] = view(
+    { collection: { call: { method: 2 }, layout: 'timeline', item, open: { view: 'task' } } },
+    { collection: { call: { method: 2 }, item } },
+  )
+  const value = { id: 'note', body: 'A **message** and [its site](https://site.test)', mime: 'text/markdown' }
+  const [e] = entriesOf(tm, timeline, value)
+  assert.deepEqual(e.body, bodyOf(value.mime, value.body))
+  assert.equal(e.open.view, 'task')
+  assert.equal(entriesOf(tm, plain, value)[0].body, undefined)
+  assert.equal(entriesOf(tm, timeline, { ...value, mime: 'text/plain' })[0].body.kind, 'text')
+  assert.equal(badge(tm, ref('Task'), task('one', 'Collect')).text, 'Collect')
+})
+
 test('an entry with no title takes its key, and a thing with neither its position', () => {
   const [c] = view({ collection: { call: { method: 0 }, path: [0], item: { title: [7] } } })
   assert.equal(entriesOf(tm, c, { tasks: [task('t1', 'x')] })[0].title, 't1')
