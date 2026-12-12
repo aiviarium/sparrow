@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { href, projectAreas, scopedAreas, tabKey, target } from '../targets.js'
+import { headerActions, href, projectAreas, scopedAreas, tabKey, target } from '../targets.js'
 
 test('links carry only the type and wire value, including cross-facet inputs', () => {
   const link = { facet: 'example.notes', view: 'inspect', input: { type: 76, value: 'blue/#1', schema: {} } }
@@ -30,4 +30,12 @@ test('withdrawing the last local section never substitutes an unfiltered hub sec
   assert.deepEqual(scopedAreas([other, global], previous), [other])
   assert.deepEqual(scopedAreas([other, scoped], previous), [other, scoped])
   assert.deepEqual(scopedAreas([other, global], new Set()), [other, global])
+})
+
+test('header buttons leave ambiguous, dangerous and extra commands in the named menu', () => {
+  const commands = [{ icon: 'plus' }, { icon: 'plus' }, {}, { icon: 'trash', danger: true },
+    { icon: 'edit' }, { icon: 'mail' }]
+  const result = headerActions(commands)
+  assert.deepEqual(result.buttons, [commands[0], commands[4]])
+  assert.deepEqual(result.menu, [commands[1], commands[2], commands[3], commands[5]])
 })

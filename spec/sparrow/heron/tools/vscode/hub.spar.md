@@ -58,6 +58,10 @@ views, so the two draw one view each in their own way and make the same calls.
 <must>ask a command's `confirm`, and before a `danger` one without it and without an `undo`, with a modal warning message, ask for a form presented as a `dialog` of one `text` or `choice` entry with an input box or a quick pick, draw any other form presented as a `dialog` as a dialog over its webview, and offer an action's `undo` in the notification that says it succeeded</must>
 </rule>
 
+<rule id="hub_form_kept" refs="system.editor_extension">
+<must>keep the values a form sends without asking in the extension host for that edit, whether the entries are asked in native dialogs or a webview</must>
+</rule>
+
 <rule id="hub_icons" refs="system.editor_extension">
 <must>draw a Lucide icon a facet names as the codicon a table in the extension gives for it, and as `symbol-misc` where the table has none</must>
 </rule>

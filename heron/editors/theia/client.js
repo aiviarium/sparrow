@@ -151,21 +151,10 @@ async function layout(home) {
     widget.setTitleOptions({ label: area.title, caption: area.title, iconClass: glyph(area.icon), closeable: false })
     const parts = area.nodes.map(node => new Part(node, area.scoped ? selected.held : undefined, { button, catalogs, editor, feed, open, select }))
     side.set(area.id, { widget, parts })
+    let lists = 0
     for (const [i, part] of parts.entries()) {
-      const header = widget.addSection(part, { order: i, initiallyCollapsed: i > 1, canHide: false })
-      // Keep the full page within reach for filters, paging and bulk edits.
-      const place = part.place
-      if (parts.length === 1 || !(place.open || place.collection)) continue
-      const label = 'Open ' + part.title.label
-      const launch = el('button', {
-        class: 'hub-launch', title: label, 'aria-label': label,
-        onkeydown: e => e.stopPropagation(),
-        onclick(e) {
-          e.stopPropagation()
-          if (mine === generation) open(place, area.scoped ? selected.held : undefined)
-        },
-      }, icon('arrow-up-right'))
-      header.append(launch)
+      const section = widget.addSection(part, { order: i, initiallyCollapsed: !part.direct && lists++ >= 2, canHide: false })
+      part.attachHeader(section)
     }
     await shell.addWidget(widget, { area: 'left', rank: side.size })
   }
@@ -224,7 +213,14 @@ function route() {
 }
 Object.assign(env, {
   href,
-  go(link) { if (location.hash === link) route(); else location.hash = link },
+  go(link, from) {
+    if (from?.title && link.startsWith('#')) {
+      if (location.hash !== link) history.pushState(null, '', link)
+      return editor(target(link), from.title)
+    }
+    if (location.hash === link) route()
+    else location.hash = link
+  },
   followEnded() {
     for (const { parts } of side.values()) for (const p of parts) p.reload({ snapshotsOnly: true })
   },

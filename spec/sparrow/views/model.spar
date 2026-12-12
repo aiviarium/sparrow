@@ -196,5 +196,10 @@ model: section {
     input_kept: rule(parts.renderer) {
       must {{ keep a view's input while the view is open, and read every `input` source of the view from it }}
     }
+
+    input_restored: rule(parts.renderer) {
+      when {{ an address or a saved editor gives the value and optionally its type id }}
+      must {{ resolve that input against the opened facet's current schema before reading it for state, actions or the body, checking any supplied type id as for a link }}
+    }
   }
 }

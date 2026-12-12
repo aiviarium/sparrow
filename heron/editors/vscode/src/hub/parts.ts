@@ -4,8 +4,8 @@
 // what it holds is handed to `update`.
 import { bridge, type Bridge } from "../../../../../go/cmd/sparrow/shell/code.js";
 import {
-  along, bulkOf, checkForm, choose, contentOf, eachOf, entryOf, groupCommands, groupEntries, isChosen, keyed, lanes, lostAccess, metricOf, nest, present, recordOf,
-  progressRead, reloadable, searchEntries, sortEntries, sortWay, startValues,
+  along, beginForm, bulkOf, checkForm, choose, contentOf, eachOf, entryOf, groupCommands, groupEntries, isChosen, keyed, lanes, lostAccess, metricOf, nest, present, recordOf,
+  progressRead, reloadable, searchEntries, sortEntries, sortWay,
   type At, type Body, type CollectionNode, type ContentNode, type DisplayJson, type EmbedNode, type Entry, type Facet, type FormEntry, type FormNode, type InputNode,
   type LinkNode, type MetricNode, type Model, type Node, type RecordNode, type RecordView, type Schema, type ShowNode,
 } from "../../../../../go/cmd/sparrow/shell/view.js";
@@ -491,6 +491,7 @@ export class InputPart extends Part<InputNode> {
 /** A form's entries and its buttons: where it stands, or in a dialog, a sheet or a page, with its steps one at a time and its `load` for the values it starts from. */
 export class FormPart extends Part<FormNode> {
   private status: Status;
+  private edit?: FormNode;
   private created = 0;
   private start0: Record<string, unknown>;
   private reading?: AbortController;
@@ -529,7 +530,8 @@ export class FormPart extends Part<FormNode> {
     try {
       const r = await this.scope.calls.call(n.load.me, n.load.input, signal);
       if (signal.aborted) return;
-      this.start0 = { ...startValues(this.model, n, { schema: n.load.me.output, value: r }), ...(this.o.entered ?? {}) };
+      this.edit = beginForm(this.model, n, { schema: n.load.me.output, value: r });
+      this.start0 = { ...this.edit.start, ...(this.o.entered ?? {}) };
       this.status = done;
     } catch (e) {
       if (signal.aborted) return;
@@ -596,7 +598,7 @@ export class FormPart extends Part<FormNode> {
     this.out = { kind: "running" };
     this.changed();
     try {
-      const got = await s.call(n, entered, this.ac.signal);
+      const got = await s.call(this.edit ?? n, entered, this.ac.signal);
       this.out = undefined;
       if (got.kind === "stream") {
         const r = (this.result = { state: new ShowState(() => this.model, n.f, n.me!.output, n.result, n.at), status: { state: "live" } as Status });

@@ -339,6 +339,29 @@ test("a record view reads its note; its form of two entries is drawn in a webvie
   v.session.dispose();
 });
 
+test("native dialogs and sheets retain unasked assignments in the host for the same edit", async (t) => {
+  for (const present of ["dialog", "sheet"] as const) {
+    const set = [{ to: [0], from: { value: { text: n7.id } } }];
+    const view = { actions: [{ form: {
+      present, call: { method: 3, set }, load: { method: 1, set },
+      initial: [{ to: [1], from: { item: [1] } }, { to: [2], from: { item: [2] } }], fields: [{ path: [1] }],
+    } }], body: [] };
+    const v = await openView(nm, "acme.notes", view, { getNote: () => n7, updateNote: () => n7 }, { input: "Revised" });
+    t.after(() => v.session.dispose());
+    await v.session.run(v.page.actions[0].id);
+    if (present === "sheet") {
+      await settle();
+      const sheet = only(v.session.page.overlays[0].block, "form");
+      assert.deepEqual(sheet.entries.map((e) => e.name), ["title"]);
+      await v.session.receive({ t: "submit", id: sheet.id, entered: { title: "Revised", body: "ignored" } });
+    } else assert.equal(v.seen.inputs.length, 1);
+    assert.deepEqual(v.calls.log, [
+      { method: "getNote", input: { id: n7.id } },
+      { method: "updateNote", input: { id: n7.id, title: "Revised", body: n7.body } },
+    ]);
+  }
+});
+
 test("a view's form is drawn with its entries, checked, called with the entered values, and its result drawn; a stream goes on while it's open", async () => {
   let stream: ReturnType<typeof feed<unknown>> | undefined;
   const v = await openView(pm, "acme.parcels", parcels.track, {

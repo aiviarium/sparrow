@@ -80,7 +80,7 @@ navigation: section {
       or place title and the first icon the places supply. Identify a group by
       its least node key in lexical order, using its hub members when present.
       A change of title or order alone leaves the identity intact. Keep each
-      place as a section with its `in` children and each keyed thing with its
+      place with its `in` children and each keyed thing with its
       `for` children. No destination tag is required. Leave generated method
       browsing in the ordinary navigation. Preserve a service's own declared
       places even when their use is new to the client.
@@ -92,6 +92,8 @@ navigation: section {
       distinct from the project. A missing or stale project, a hidden element
       or an invalid binding never authorizes a broader read.
 
+      A place with children or a list forms a section. A client can place a
+      page without either directly in the tree and offer its commands there.
       A section offers the page and collection commands available to the
       caller even before a first entry exists. Use the page's ordinary state
       and the same validated assignments, conditions, selection and links.

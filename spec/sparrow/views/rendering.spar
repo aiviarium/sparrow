@@ -243,6 +243,7 @@ rendering: section {
 
     collection_select: rule(parts.renderer) {
       must {{ let a person choose an entry of a collection with a `select`, or several with `many`, and write the state it names ([writing state](#views.state.writing)) }}
+      then {{ when each row has a checkbox and opens a view, use the title to open that view and the checkbox to choose the row }}
     }
 
     collection_bulk: rule(parts.renderer) {
@@ -454,6 +455,11 @@ rendering: section {
 
     form_initial: rule(parts.renderer) {
       must {{ make a form's `load` call when the form is drawn, with the input its `set` fills, and start the entries with the values its `initial` sets from the result as the item at hand, or from the item at hand where there is no `load` }}
+    }
+
+    form_kept: rule(parts.renderer) {
+      must {{ keep for submission the values `initial` explicitly sets when the edit starts, at paths overlapping neither a `set` of the call nor an entry declared by the form, counting even entries left out by a condition }}
+      then {{ a form can ask for text alone and send the revision it was read at, even if another editor reads a newer revision }}
     }
 
     form_load_start: rule(parts.renderer) {

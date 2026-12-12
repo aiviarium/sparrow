@@ -4,7 +4,7 @@
 // A part is {el, update(node), dispose(), keep()}: `update` is told the node of the next plan where its `slot` and `sig` are the same (a state
 // change reaches it so), `keep` gives what a part of the same slot starts from where it is drawn again (what was entered, folded or scrolled).
 import {
-  applyWrites, carryState, checkForm, formInput, initialState, lostAccess, navigationRoute, onReopen, openBody, patchView, planView, problem, reopening, startValues, thenLink, viewsRoute, writeState,
+  applyWrites, beginForm, carryState, checkForm, formInput, initialState, lostAccess, navigationRoute, onReopen, openBody, patchView, planView, problem, reopening, thenLink, viewsRoute, writeState,
 } from './view.js'
 import { confirm, el, env, failed, focusFirst, icon, menu, modal, note, put, sheet, skeleton, toast, toneIcon } from './dom.js'
 import { entry, row } from './forms.js'
@@ -201,7 +201,7 @@ function formView(n, cx, { life, memo, done, cancel, mode, key }) {
   const rows = new Map()
   const kept = memo?.values ?? {}
   let loaded = !n.load
-  let starts = n.start ?? {}
+  let edit
   const fields = el('div', { class: 'fields' })
   const out = el('div', { class: 'out', 'aria-live': 'polite' })
   const submit = el('button', { type: 'submit', class: 'btn emph-primary' })
@@ -215,7 +215,7 @@ function formView(n, cx, { life, memo, done, cancel, mode, key }) {
 
   const buildRows = () => {
     for (const e of all) {
-      const was = e.name in kept ? kept[e.name] : e.state !== undefined && e.stateValue !== undefined ? e.stateValue : starts[e.name]
+      const was = e.name in kept ? kept[e.name] : e.stateValue ?? (edit ?? n).start?.[e.name]
       const r = row(e.label, e.help, entry(e.schema, was, e.required, { ...e, f: n.f }), e.required, { on: was !== undefined })
       if (e.state !== undefined) {
         let t
@@ -261,7 +261,7 @@ function formView(n, cx, { life, memo, done, cancel, mode, key }) {
     lock(true)
     env.call(n.load.me, n.load.input, life.signal).then((r) => {
       loaded = true
-      starts = startValues(env.model, n, { schema: n.load.me.output, value: r })
+      edit = beginForm(env.model, n, { schema: n.load.me.output, value: r })
       start()
     }, (e) => { if (e.name !== 'AbortError') put(fields, failure(n.f, e)) })
   } else start()
@@ -286,7 +286,7 @@ function formView(n, cx, { life, memo, done, cancel, mode, key }) {
     lock(true)
     try {
       let result
-      for (const x of n.each ?? [n]) {
+      for (const x of n.each ?? [edit ?? n]) {
         result = await env.call(x.me, formInput(env.model, x, all), life.signal)
         if (life.signal.aborted) return
       }
@@ -371,7 +371,7 @@ export function openLink(n, cx, from) {
     m.closed.then(() => page.dispose())
     return
   }
-  env.go(env.href(n, from, cx.facet))
+  env.go(env.href(n, from, cx.facet), from)
 }
 
 function linkPart(n, cx, ctx) {
@@ -671,8 +671,7 @@ export class Page {
     if (item !== undefined) this.item = item
     if (address !== undefined) this.address = address
     const m = env.model
-    const t = this.input?.schema ? this.input : this.input && this.f.types[view.input] ? { type: view.input, schema: this.f.types[view.input].ref, value: this.input.value } : undefined
-    const init = initialState(m, this.f, view, t)
+    const init = initialState(m, this.f, view, this.input)
     if (init.error) return this.fail(new Error(`The view's state doesn't resolve: ${init.error}`))
     const old = this.state ?? this.fromAddress(init.state)
     this.view = view

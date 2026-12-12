@@ -234,20 +234,25 @@ function collectionPart(n, cx, ctx) {
   }
 
   // The title of an entry: where it is chosen, a button; where it opens a view, a link.
+  const titleChooses = e => n.select && e.key !== undefined && (!n.select.many || e.open?.t !== 'link' || n.layout === 'log')
   const titled = (e, all, label = e.title) => {
     const open = e.open?.t === 'link' ? e.open : undefined
-    const from = { key: e.id }
-    if (n.select && e.key !== undefined) {
+    const from = { key: e.id, title: e.title }
+    if (titleChooses(e)) {
       return el('button', { type: 'button', class: 'title', 'data-stop': '', 'aria-pressed': n.select.many ? String(isIn(e)) : undefined, 'aria-current': !n.select.many && isIn(e) ? 'true' : undefined, onclick: () => pick(e, all) }, e.title)
     }
-    if (open) return el('a', { class: 'title', 'data-stop': '', href: env.href(open, from, cx.facet), onclick: (ev) => { if (open.present === 'dialog' || open.present === 'sheet') { ev.preventDefault(); openLink(open, cx, from) } } }, label)
+    if (open) return el('a', { class: 'title', 'data-stop': '', href: env.href(open, from, cx.facet), onclick(ev) {
+      if (ev.ctrlKey || ev.metaKey || ev.shiftKey || ev.altKey || open.url) return
+      ev.preventDefault()
+      openLink(open, cx, from)
+    } }, label)
     return el('span', { class: 'title' }, label)
   }
 
   const acts = (e, k) => {
     const bar = el('div', { class: 'acts' })
     commandBar(bar, e.actions, cx, { key: ctx.key + '/e/' + k, kids: rows }, true)
-    const open = n.select && e.open?.t === 'link' && el('a', { class: 'btn emph-quiet compact icon-only', href: env.href(e.open, { key: e.id }, cx.facet), title: 'Open ' + e.title, 'aria-label': 'Open ' + e.title }, icon('arrow-up-right'))
+    const open = titleChooses(e) && e.open?.t === 'link' && el('a', { class: 'btn emph-quiet compact icon-only', href: env.href(e.open, { key: e.id }, cx.facet), title: 'Open ' + e.title, 'aria-label': 'Open ' + e.title }, icon('arrow-up-right'))
     return open || e.actions.length ? el('div', { class: 'row-acts' }, open, bar) : null
   }
 
@@ -309,7 +314,7 @@ function collectionPart(n, cx, ctx) {
   // A table, its columns sorted by the sorts the collection offers.
   const table = (es2, all) => {
     const idx = (e) => all.indexOf(e)
-    const hasActs = es2.some((e) => e.actions.length || (n.select && e.open?.t === 'link'))
+    const hasActs = es2.some((e) => e.actions.length || (titleChooses(e) && e.open?.t === 'link'))
     const sorted = (i) => sort !== undefined && same(n.sorts[sort]?.path, n.columns[i].path)
     const sortAt = (i) => n.sorts.findIndex((s) => same(s.path, n.columns[i].path))
     const th = (c, i) => {

@@ -132,6 +132,7 @@ export function areas(m: Model, nav: Navigation, project?: NavNode, held?: Typed
 export interface Section { page: ViewNode; collection?: CollectionNode; actions: Node[]; reads: (ShowNode & {me: Method})[] }
 export function section(m: Model, n: NavNode, held: Typed | undefined, view: ViewJson, old?: State, sets?: { name: string; value?: any }[]): Section | undefined
 export function sectionActions(m: Model, show: ShowNode, result: unknown): Node[]
+export function directPage(m: Model, nav: Navigation, node: NavNode, collection?: CollectionNode): boolean
 export function sectionCommands(m: Model, nav: Navigation, node: NavNode, held: Typed | undefined, actions: Node[]): Node[]
 export function sectionEntry(collection: CollectionNode, entries: Entry[], entry: Entry): { title: string; link?: LinkNode; state?: Record<string, unknown> } | undefined
 export function destination(m: Model, n: NavNode, held: Typed | undefined, view: ViewJson, old?: State, sets?: { name: string; value?: any }[]): { page: ViewNode; collection: CollectionNode } | undefined

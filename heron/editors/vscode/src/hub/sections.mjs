@@ -2,7 +2,7 @@
 // VS Code declares containers and views in the manifest. A new declaration
 // always has a home in the live Places tree, even in an older package.
 import { createHash } from "node:crypto";
-import { areas, children, projects, titleOf } from "../../../../../go/cmd/sparrow/shell/nav.js";
+import { areas, directPage, projects, titleOf } from "../../../../../go/cmd/sparrow/shell/nav.js";
 
 /** @param {...string[]} parts */
 const key = (...parts) => createHash("sha256").update(JSON.stringify(parts)).digest("hex").slice(0, 20);
@@ -31,7 +31,7 @@ export function layout(m, nav, project, held) {
     const pages = [];
     for (const n of a.nodes) {
       if (selectors.has(n)) continue;
-      if (n.kind !== "collection" && n.entries === undefined && !children(m, nav, n).length) {
+      if (directPage(m, nav, n)) {
         pages.push(n);
       } else {
         sections.push({ id: "nav." + key(id, n.key), title: titleOf(m, n), nodes: [n], pages: false });

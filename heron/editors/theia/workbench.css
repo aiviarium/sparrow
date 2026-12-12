@@ -1,11 +1,21 @@
 @import '../../../go/cmd/sparrow/shell/style.css';
 
 :root {
-  --frame: #e7e9ef;
-  --bg-side: #f7f8fa;
-  --picked: #dce5fc;
-  --accent: #315fce;
-  --accent-ink: #3159b8;
+  --frame: #eaeaea;
+  --bg: #fff;
+  --bg-side: #f8f8f8;
+  --surface: #fafafa;
+  --hover: #eee;
+  --picked: #e5e5e5;
+  --text: #202020;
+  --muted: #616161;
+  --line: #e1e1e1;
+  --line-strong: #c6c6c6;
+  --accent: #00745c;
+  --accent-ink: #006c55;
+  --accent-weak: #d7f4e9;
+  --shadow: 0 2px 6px #0001, 0 8px 26px #0001;
+  --scrim: rgb(0 0 0 / 40%);
   --theia-private-menubar-height: 46px;
   --theia-foreground: var(--text);
   --theia-sideBar-background: var(--bg-side);
@@ -41,19 +51,20 @@
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --frame: #18191e;
-    --bg-side: #25272e;
-    --bg: #202127;
-    --surface: #282a32;
-    --hover: #30323b;
-    --line: #373942;
-    --line-strong: #515461;
-    --text: #e3e5ec;
-    --muted: #a4a8b7;
-    --picked: #354461;
-    --accent-weak: #2b3c58;
-    --accent: #4673d8;
-    --accent-ink: #9ebbff;
+    --frame: #141414;
+    --bg-side: #242424;
+    --bg: #1e1e1e;
+    --surface: #272727;
+    --hover: #303030;
+    --line: #363636;
+    --line-strong: #505050;
+    --text: #e8e8e8;
+    --muted: #ababab;
+    --picked: #393939;
+    --accent-weak: #163d34;
+    --accent: #007c60;
+    --accent-ink: #60ddba;
+    --scrim: rgb(0 0 0 / 50%);
     --ok-weak: #223b33;
     --info-weak: #283750;
   }
@@ -97,10 +108,20 @@ body { background:var(--frame) }
 .hub-section small { flex-shrink:0; font-size:11px; max-width:48%; margin-left:auto; color:var(--muted) }
 .hub-section .icon { color:var(--muted); width:15px; height:15px }
 .hub-section .hub-item[aria-current] { background:var(--picked) }
-.hub-commands { display:flex; flex-wrap:wrap; gap:5px; padding:2px 6px 7px }
-.hub-commands .hub-item { width:auto; max-width:100%; gap:5px; padding:3px 8px; min-height:26px; font-size:12px; font-weight:600; background:var(--surface); border:1px solid var(--line-strong); color:var(--accent-ink) }
-.hub-commands .icon { color:inherit; width:14px; height:14px }
-.hub-commands .hub-item:hover { border-color:currentColor; color:var(--accent-ink); background:var(--accent-weak) }
+/* Page links take one row. The split layout assigns remaining space to lists. */
+.theia-view-container .part.hub-direct { min-height:32px !important; max-height:32px !important }
+.hub-direct > .theia-header { display:none !important }
+.theia-view-container .hub-direct > .body { height:100%; min-height:0 }
+.hub-direct .hub-section { display:flex; align-items:center; gap:3px; padding:2px 7px; overflow:hidden }
+.hub-direct .hub-item { flex:1 }
+.hub-direct .hub-item .icon { width:16px; height:16px }
+.hub-commands { display:flex; align-items:center; gap:1px; flex:none; margin-left:auto }
+.theia-header > .hub-commands { padding-right:5px }
+.hub-commands:empty,.hub-commands button span { display:none }
+.hub-commands button, .hub-section .hub-commands button { display:grid; place-items:center; width:23px; height:23px; padding:0; border:0; border-radius:5px; background:none; cursor:pointer; color:var(--muted) }
+.hub-commands .icon { width:15px; height:15px; color:inherit }
+.hub-commands button:is(:hover,:focus-visible),.hub-section .hub-commands button:is(:hover,:focus-visible) { color:var(--accent-ink); background:var(--picked) }
+.hub-commands button:focus-visible { outline:2px solid currentColor; outline-offset:-2px }
 .hub-entry { display:flex; align-items:center; gap:2px }
 .hub-entry > :is(.hub-entry,.hub-item) { flex:1; min-width:0 }
 .hub-entry :is(.hub-more,.hub-toggle) { padding:3px; flex:none }
@@ -137,6 +158,6 @@ body { background:var(--frame) }
 .hub-page .card dl { gap:.4rem .8rem }
 .hub-page :is(dt,dd,.meta,.idv) { min-width:0; max-width:100%; overflow-wrap:anywhere }
 .hub-page .each { display:grid; gap:1rem }
-.hub-launch { display:grid; place-items:center; padding:2px; margin:0 6px 0 auto; border:0; border-radius:4px; background:none; color:var(--muted); cursor:pointer }
-.hub-launch .icon { width:15px; height:15px }
-.hub-launch:hover,.hub-launch:focus-visible { color:var(--text); background:var(--line) }
+.hub-page .each > .btn { justify-self:start }
+dialog.sheet .panel:has(.form .fields > .row:only-child textarea) { width:min(48rem,100vw) }
+dialog.sheet .form .fields > .row:only-child textarea { height:max(9rem,calc(100dvh - 16rem)); line-height:1.55; padding:.75rem; tab-size:4 }

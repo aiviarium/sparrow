@@ -5,7 +5,7 @@
 // makes are the resolver's, so they are those of the hub's shell.
 import { downloadTarget, type FileTarget } from "./download";
 import {
-  checkForm, emptyFilters, fileName, formInput, kind, shape, startValues, thenLink, valueTitle,
+  beginForm, checkForm, emptyFilters, fileName, formInput, kind, shape, thenLink, valueTitle,
   type CollectionNode, type Download, type FormEntry, type FormNode, type LinkNode, type Node, type ViewJson,
 } from "../../../../../go/cmd/sparrow/shell/view.js";
 import type { OpenTarget } from "./target";
@@ -89,11 +89,11 @@ export async function execute(calls: Calls, node: FormNode, entered: Record<stri
   return { kind: "result", result: out };
 }
 
-/** The values a form's entries start with: from its `load` call, else as its view says. */
-export async function startOf(calls: Calls, node: FormNode, signal: AbortSignal): Promise<Record<string, unknown>> {
-  if (!node.load) return node.start ?? {};
+/** Each native dialog keeps the result of its own load through submission. */
+async function loadForm(calls: Calls, node: FormNode, signal: AbortSignal): Promise<FormNode> {
+  if (!node.load) return node;
   const result = await calls.call(node.load.me, node.load.input, signal);
-  return startValues(calls.model, node, { schema: node.load.me.output, value: result });
+  return beginForm(calls.model, node, { schema: node.load.me.output, value: result });
 }
 
 const failure = (env: CommandEnv, e: unknown) => {
@@ -117,10 +117,11 @@ function simple(env: CommandEnv, e: FormEntry): boolean {
  * at most `max` entries, each `simple`. The values entered; `dismissed` where the person gave up; none where the form
  * isn't one to ask so, and is drawn instead.
  */
-export async function askNative(env: CommandEnv, node: FormNode, max: number): Promise<Record<string, unknown> | "dismissed" | undefined> {
+export async function askNative(env: CommandEnv, node: FormNode, max: number): Promise<{ form: FormNode; entered: Record<string, unknown> } | "dismissed" | undefined> {
   const list = node.entries;
   if (node.steps || !list.length || list.length > max || !list.every((e) => simple(env, e))) return undefined;
-  const start = await startOf(env.calls, node, new AbortController().signal);
+  const form = await loadForm(env.calls, node, new AbortController().signal);
+  const start = form.start ?? {};
   const out: Record<string, unknown> = {};
   for (const [i, e] of list.entries()) {
     const title = list.length > 1 ? `${node.label} (${i + 1}/${list.length})` : node.label;
@@ -136,7 +137,7 @@ export async function askNative(env: CommandEnv, node: FormNode, max: number): P
     if (got === undefined) return "dismissed";
     if (got.value !== undefined) out[e.name] = got.value;
   }
-  return out;
+  return { form, entered: out };
 }
 
 /** Says a command succeeded, with a way to undo it where it has one. */
@@ -165,10 +166,11 @@ export async function runCommand(env: CommandEnv, node: Node): Promise<void> {
       const got = await askNative(env, node, 4);
       if (got === "dismissed" || (env.current && !env.current())) return;
       if (!got) return host.form(env, node);
-      entered = got;
+      node = got.form;
+      entered = got.entered;
       const bad = checkForm(env.calls.model, node, entered);
       if (bad.length) return host.form(env, node, { entered });
-    }
+    } else if (node.t === "form") node = await loadForm(env.calls, node, none);
     if (!node.me) return env.write?.();
     if (node.me.outStream) return host.form(env, { ...node, t: "form" }, { entered, run: true }); // its items are drawn as they come
     if (node.confirm && !(await host.confirm(node.confirm, node.label, node.emphasis === "danger"))) return;

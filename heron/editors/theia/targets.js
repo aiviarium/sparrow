@@ -30,3 +30,19 @@ export function scopedAreas(groups, previous) {
 export function projectAreas(groups) {
   return new Set(groups.filter(a => a.scoped).flatMap(a => a.nodes.map(n => n.group ?? n.key)))
 }
+
+// Iconless and ambiguous commands need a label. Bound the number of buttons
+// so the place name stays visible in a narrow sidebar.
+export function headerActions(commands) {
+  const buttons = []
+  const menu = []
+  const used = new Set()
+  for (const command of commands) {
+    if (!command.icon || used.has(command.icon) || buttons.length >= 2 || command.menu || command.danger) menu.push(command)
+    else {
+      buttons.push(command)
+      used.add(command.icon)
+    }
+  }
+  return { buttons, menu }
+}

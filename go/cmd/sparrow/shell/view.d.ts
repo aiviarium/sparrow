@@ -287,7 +287,7 @@ export interface FormNode extends Planned {
   write: WriteJson[]
   /** The call that undoes it, resolved with what is at hand. */
   undo?: { me: Method; input?: any }
-  /** The input the view's `set` fills; the entries come on top. */
+  /** The input the view's `set` fills and any values kept for this edit. */
   base?: any
   entries: FormEntry[]
   /** Forms only: how it is presented, its summary at the head and the text of the button that makes the call. */
@@ -300,6 +300,8 @@ export interface FormNode extends Planned {
   /** The call made when the form is drawn, whose result `startValues` reads. */
   load?: { me: Method; input?: any }
   initial?: AssignJson[]
+  /** Explicit assignments that fill neither an entry nor a part the call binds. */
+  kept?: Path[]
   /** The values the entries start with, by entry name, where there is no `load`. */
   start?: { [name: string]: any }
 }
@@ -614,13 +616,15 @@ export function markdown(text: string): MdBlock[]
 export function commands(m: Model, f: Facet, elements?: ElementJson[], at?: At): Node[]
 /** The elements of a view as nodes, notes where one doesn't resolve. */
 export function plan(m: Model, f: Facet, elements: ElementJson[], at?: At): Node[]
+/** A link or address can carry just a value and optional type id. */
+export type ViewInput = { type?: number; schema?: Schema; value: any }
 /** A view as what to draw, for the input a link built, with `state` where it is kept from a view before (else the state it starts with) and `item` at hand where it is built from a node. */
-export function planView(m: Model, f: Facet, v: ViewJson, input?: (Typed & { type: number }) | { type?: undefined; value: any }, state?: State, item?: Typed): ViewNode
+export function planView(m: Model, f: Facet, v: ViewJson, input?: ViewInput, state?: State, item?: Typed): ViewNode
 
 // -- State and conditions.
 
 /** The state a view declares, each value from its `initial`; or the problem. */
-export function initialState(m: Model, f: Facet, v: ViewJson, input?: Typed): { state: State; error?: undefined } | { error: string; state?: undefined }
+export function initialState(m: Model, f: Facet, v: ViewJson, input?: ViewInput): { state: State; error?: undefined } | { error: string; state?: undefined }
 /** The state of a new view, the values of the old one kept for each name and type the new one declares too. */
 export function carryState(m: Model, old: State | undefined, next: State): State
 /** The state with one value written. */
@@ -646,7 +650,9 @@ export function lookupOf(m: Model, f: Facet, s: Schema): Lookup | undefined
 export function lookupIn(m: Model, target: LookupTarget, main: ViewJson | undefined): CollectionNode | undefined
 /** The things to choose among, from entries: each by its title, with its key. */
 export function choicesOf(entries: Entry[], target?: LookupTarget): { title: string; value: any }[]
-/** The values a form's entries start with, by entry name, from the item its `initial` reads. */
+/** A form ready to edit and submit, retaining the assignments from this load. */
+export function beginForm(m: Model, node: FormNode, item?: Typed): FormNode & { start: Record<string, any> }
+/** The entries alone, by name. Use beginForm to keep the submission values too. */
 export function startValues(m: Model, node: FormNode, item?: Typed): { [name: string]: any }
 /** The input a form's call is made with, from what was entered by entry name. */
 export function formInput(m: Model, node: FormNode, entered: { [name: string]: any }): any

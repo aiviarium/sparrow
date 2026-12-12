@@ -522,6 +522,12 @@ export function sectionEntry(collection, entries, entry) {
   return { title }
 }
 
+/** A plain page has no tree of its own. The opened view can still
+ * supply an implicit collection where the host resolves one. */
+export function directPage(m, nav, node, collection) {
+  return node.kind !== 'collection' && !node.collection && node.entries === undefined && !children(m, nav, node).length && !collection
+}
+
 /** A direct leaf already gives the person the action of opening its exact target. */
 export function sectionCommands(m, nav, node, held, actions) {
   const nested = children(m, nav, node)
@@ -529,7 +535,7 @@ export function sectionCommands(m, nav, node, held, actions) {
   const key = (facet, link) => JSON.stringify([link.facet ?? facet, link.view, link.input?.type, link.input?.value])
   const taken = new Set()
   for (const n of nested) {
-    if (!n.open || n.collection || n.entries || children(m, nav, n).length) continue
+    if (!n.open || !directPage(m, nav, n)) continue
     const { facet, link } = opens(m, nav, n, { held })
     if (link && !link.url) taken.add(key(facet, link))
   }

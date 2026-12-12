@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import {
-  along, amount, badge, bodyOf, contentOf, controlOf, describe, draw, emptyFilters, entriesOf, formInput, inputOf, keep, lanes, metricOf, nest, nextToken, plan, planView, recordOf, reloadable,
+  along, amount, badge, beginForm, bodyOf, contentOf, controlOf, describe, draw, emptyFilters, entriesOf, formInput, inputOf, keep, lanes, metricOf, nest, nextToken, plan, planView, recordOf, reloadable,
   request, rolesOf, startValues, thenLink, toneOf, when,
 } from '../view.js'
 
@@ -105,6 +105,21 @@ test('a view and an input of other types are a note in place of the body', () =>
   assert.equal(planView(notes, nf, json('./notes.main.json'), input).body[0].t, 'note') // the view takes none
 })
 
+test('a saved link restores its input for state, actions and the body against the current schema', () => {
+  const [{ open }] = entriesOf(notes, list, [n7])
+  const { type, value } = open.input
+  const page = { ...json('./notes.note.json'), state: [{ name: 'picked', type, initial: { input: [] } }],
+    actions: [{ action: { call: { method: ARCHIVE, set: [{ to: [0], from: { input: [] } }] } } }] }
+  for (const address of [{ type, value }, { value }]) {
+    const restored = planView(notes, nf, page, address)
+    assert.equal(restored.state.picked.value, n7.id)
+    assert.deepEqual(restored.actions[0].base, { id: n7.id })
+    assert.deepEqual(restored.body[0].input, { id: n7.id })
+  }
+  assert.equal(planView(notes, nf, page, { type: type + 1, value }).body[0].t, 'note')
+  assert.equal(planView(notes, nf, { body: [] }, { value }).body[0].t, 'note')
+})
+
 // -- A facet of tasks, for the layouts of a collection, streams and paging.
 
 const ref = (name) => ({ $ref: `#/components/schemas/acme.tasks.${name}` })
@@ -140,6 +155,34 @@ const tm = describe(tasksDoc)
 const tf = tm.facets['acme.tasks']
 const view = (...body) => planView(tm, tf, { body }).body
 const task = (id, name, extra = {}) => ({ id, name, ...extra })
+
+test('an edit sends the revision that started it alongside the entered text', () => {
+  const text = { type: 'string' }
+  const revision = { type: 'integer', minimum: 0 }
+  const m = describe({ ...tasksDoc, paths: {
+    ...op(0, 'read', ref('TaskId'), struct(75, { text, revision })),
+    ...op(1, 'save', struct(76, { id: ref('TaskId'), revision, text, reason: text }, ['id', 'revision', 'text']), { type: 'null' }),
+  } })
+  const f = m.facets['acme.tasks']
+  const page = { input: 64, body: [{ form: {
+    call: { method: 1, set: [{ to: [0], from: { input: [] } }] },
+    load: { method: 0, set: [{ to: [], from: { input: [] } }] },
+    initial: [{ to: [2], from: { item: [0] } }, { to: [1], from: { item: [1] } },
+      { to: [0], from: { value: { text: 'other' } } }, { to: [3], from: { value: { text: 'hidden' } } }],
+    fields: [{ path: [2] }, { path: [3], when: { holds: { value: { bool: false } } } }],
+  } }] }
+  const [form] = planView(m, f, page, { type: 64, value: 't1' }).body
+  assert.equal(form.load.input, 't1')
+  const edit = (revision) => beginForm(m, form, { schema: form.load.me.output, value: { text: 'draft', revision } })
+  const first = edit(0)
+  const second = edit(3)
+  assert.deepEqual(first.start, { text: 'draft' })
+  for (const [node, revision] of [[first, 0], [second, 3]]) {
+    const input = formInput(m, node, { text: 'done', id: 'other', revision: 9, reason: 'ignored' })
+    assert.deepEqual(JSON.parse(body(m, node, input)), { id: 't1', revision, text: 'done' })
+  }
+  assert.deepEqual(form.base, { id: 't1' })
+})
 
 test('the roles of a thing come from the document, where its types can play them', () => {
   assert.deepEqual(rolesOf(tm, ref('Task')), { id: [[0]], title: [[1]], parent: [[2]], status: [[3]], time: [[4]], tag: [[5]], person: [[6]], summary: [[7]] })

@@ -31,6 +31,17 @@ window.addEventListener('resize', () => shell.update())
 class Area extends ViewContainer {
   get enableAnimation() { return false }
 
+  // A single section also needs its header for commands. Theia normally
+  // merges its title into the area and hides that header.
+  updateTitle() {
+    super.updateTitle()
+    const parts = this.getParts()
+    if (parts.length === 1 && this.titleOptions) {
+      this.title.label = this.titleOptions.label
+      parts[0].showTitle()
+    }
+  }
+
   addSection(widget, options) {
     this.addWidget(widget, options)
     const part = this.getPartFor(widget)
@@ -40,7 +51,7 @@ class Area extends ViewContainer {
       // stretched pane. Share the next split once, then allow manual resizing.
       this.containerLayout.setRelativeSizes(this.getParts().map(p => p.collapsed || p.isHidden ? 0 : 1))
     })
-    return part.headerElement
+    return part
   }
 
   applyPendingPartSizes() {

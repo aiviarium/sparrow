@@ -100,7 +100,7 @@ export class Scope {
     this.view = view;
     const f = this.f;
     if (!f) return this.fail(`the hub has no facet ${this.facet}`);
-    const init = initialState(calls.model, f, view, this.typed(view));
+    const init = initialState(calls.model, f, view, this.input);
     if (init.state === undefined) return this.fail(`The view's state doesn't resolve: ${init.error}`);
     let old = this.state;
     if (!old && this.start) {
@@ -130,13 +130,6 @@ export class Scope {
     this.fills = undefined;
   }
 
-  private typed(view: ViewJson): (Typed & { type: number }) | undefined {
-    const i = this.input;
-    const t = i && (i.type !== undefined ? i.type : view.input);
-    const f = this.f;
-    return i && t !== undefined && f?.types[t] ? { type: t, schema: f.types[t].ref, value: i.value } : undefined;
-  }
-
   private fail(text: string) {
     this.error = text;
     this.s.touch();
@@ -147,8 +140,7 @@ export class Scope {
     const { view, f } = this;
     if (!view || !f) return;
     try {
-      const input = this.input && (this.typed(view) ?? { value: this.input.value });
-      this.plan = planView(this.calls.model, f, view, input, this.state, this.item);
+      this.plan = planView(this.calls.model, f, view, this.input, this.state, this.item);
       this.state = this.plan.state;
       this.error = undefined;
       const first = this.plan.body[0];
@@ -706,9 +698,10 @@ export class Session {
       const asked = await askNative(this.commandEnv(scope), n, 1);
       if (asked === "dismissed" || !this.available(id, n, scope)) return;
       if (asked) {
-        const bad = checkForm(scope.calls.model, n, asked);
-        if (!bad.length) return this.submitNow(id, n, scope, asked);
-        this.overlay(kindOf, n.label, (id) => new FormPart(id, n, scope, { presented: true, entered: asked, out: { kind: "invalid", messages: bad.map((b) => [...b.at, b.msg].join(" ")) } }), n.icon && codicon(n.icon));
+        const { form, entered } = asked;
+        const bad = checkForm(scope.calls.model, form, entered);
+        if (!bad.length) return this.submitNow(id, form, scope, entered);
+        this.overlay(kindOf, n.label, (id) => new FormPart(id, form, scope, { presented: true, entered, out: { kind: "invalid", messages: bad.map((b) => [...b.at, b.msg].join(" ")) } }), n.icon && codicon(n.icon));
         return;
       }
     }

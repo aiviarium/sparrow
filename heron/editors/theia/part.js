@@ -1,7 +1,9 @@
+import { headerActions } from './targets.js'
+import { iconFor } from '../../../go/cmd/sparrow/shell/icons.js'
 import { sectionUpdates } from './updates.js'
 import { BaseWidget } from '@theia/core/lib/browser/widgets'
 import { nav, model } from '../../../go/cmd/sparrow/shell/session.js'
-import { children, heldUnder, kindOfNode, opens, sectionEntry, titleOf } from '../../../go/cmd/sparrow/shell/nav.js'
+import { children, directPage, heldUnder, kindOfNode, opens, sectionEntry, titleOf } from '../../../go/cmd/sparrow/shell/nav.js'
 import { el, menu, put } from '../../../go/cmd/sparrow/shell/dom.js'
 import { Page, runCommand } from '../../../go/cmd/sparrow/shell/draw.js'
 
@@ -19,8 +21,48 @@ export class Part extends BaseWidget {
     this.addClass('hub-section')
     this.node.tabIndex = -1
     this.node.setAttribute('aria-label', this.title.label)
-    this.tree = new Branch(node, held, host, this.node)
+    this.direct = directPage(model, nav, node)
+    this.actions = toolbar()
+    this.open = () => { if (!this.isDisposed) host.open(node, held) }
+    this.row = host.button(this.title.label, node.icon, this.open)
+    this.row.className = 'hub-item'
+    this.tree = new Branch(node, held, host, this.node, this.actions)
+    this.tree.onList = collection => this.setDirect(directPage(model, nav, node, collection))
+    this.title.changed.connect(() => {
+      this.node.setAttribute('aria-label', this.title.label)
+      if (this.launch) {
+        this.launch.title = 'Open ' + this.title.label
+        this.launch.setAttribute('aria-label', this.launch.title)
+      }
+      this.row.title = this.title.label
+      this.row.setAttribute('aria-label', this.title.label)
+      this.row.querySelector('span').textContent = this.title.label
+    })
     this.disposed.connect(() => this.tree.stop())
+  }
+
+  attachHeader(section) {
+    this.section = section
+    this.heading = toolbar()
+    this.heading.append(this.actions)
+    if (this.place.open || this.place.collection) {
+      this.launch = this.tree.host.button('Open ' + this.title.label, 'arrow-up-right', this.open)
+      this.heading.append(this.launch)
+    }
+    section.headerElement.append(this.heading)
+    this.setDirect(this.direct)
+  }
+
+  setDirect(direct) {
+    if (!this.section) return
+    this.direct = direct
+    const changed = this.section.hasClass('hub-direct') !== direct
+    this.section.node.classList.toggle('hub-direct', direct)
+    if (direct) {
+      if (this.row.parentNode !== this.node) put(this.node, this.row, this.actions)
+    } else if (this.actions.parentNode !== this.heading) this.heading.prepend(this.actions)
+    if (changed) this.section.parent?.fit()
+    return direct
   }
 
   onActivateRequest(msg) {
@@ -42,8 +84,15 @@ class CommandPage extends Page {
   draw() { this.changed() }
 }
 
+// The header itself folds the section. A command in it must never fold it.
+function toolbar() {
+  const stop = event => event.stopPropagation()
+  return el('div', { class: 'hub-commands', onclick: stop, onkeydown: stop })
+}
+
 class Branch {
-  constructor(place, held, host, node = el('div', { class: 'hub-nested' })) {
+  constructor(place, held, host, node = el('div', { class: 'hub-nested' }), tools) {
+    this.tools = tools
     this.place = place
     this.held = held
     this.host = host
@@ -79,6 +128,7 @@ class Branch {
     for (const child of this.branches.values()) child.stop()
     this.branches.clear()
     this.clearMenus()
+    this.tools?.replaceChildren()
   }
 
   clearMenus() {
@@ -98,7 +148,7 @@ class Branch {
       cx.state = snapshot.page?.state
       runCommand(n.t === 'form' && n.present === 'page' ? { ...n, present: 'dialog' } : n, cx)
     }
-    const focus = this.node.contains(document.activeElement) ? document.activeElement?.dataset.key : undefined
+    const focus = this.node.contains(document.activeElement) || this.tools?.contains(document.activeElement) ? document.activeElement.dataset.key : undefined
     const rows = []
     const commands = []
     const link = (label, name, run, key) => {
@@ -110,9 +160,9 @@ class Branch {
     }
     this.clearMenus()
     const nested = children(model, nav, node)
-    if (node.open && (!collection || error || !entries.length && !actions.length)) commands.push(link('Open ' + titleOf(model, node), node.icon, () => open(node, held), 'page'))
+    if (!this.tools && node.open) commands.push({ label: 'Open ' + titleOf(model, node), icon: 'arrow-up-right', run: () => open(node, held) })
     for (const a of actions) {
-      commands.push(link(a.label, a.icon ?? 'plus', () => activate(a), 'action:' + a.slot))
+      commands.push({ label: a.label, icon: iconFor(a.icon), menu: a.menu, danger: a.emphasis === 'danger', run: () => activate(a) })
     }
 
     // Only the visible branches of this exact place survive a refresh.
@@ -130,7 +180,7 @@ class Branch {
       arrow.setAttribute('aria-expanded', String(expanded))
       return el('div', {}, el('div', { class: 'hub-entry' }, arrow, row), expanded && contents())
     }
-    const leaf = n => !n.collection && !n.entries && !children(model, nav, n).length
+    const leaf = n => directPage(model, nav, n)
     const child = (n, item) => {
       const title = titleOf(model, n)
       const key = JSON.stringify([n.key, item?.value])
@@ -145,12 +195,9 @@ class Branch {
     // A direct leaf can be the sole route to a page command after the
     // planner merges duplicate links. Keep it with the other buttons.
     for (const n of nested) {
-      const row = child(n, held)
-      if (collection && leaf(n)) commands.push(row)
-      else rows.push(row)
+      if (collection && leaf(n)) commands.push({ label: titleOf(model, n), icon: iconFor(n.icon), run: () => open(n, held) })
+      else rows.push(child(n, held))
     }
-    const buttons = items => el('div', { class: 'hub-commands', role: 'group', 'aria-label': 'Actions' }, items)
-    if (commands.length) rows.unshift(buttons(commands))
 
     const follow = (e) => {
       const to = sectionEntry(collection, entries, e)
@@ -188,14 +235,22 @@ class Branch {
     }
     for (const [key, branch] of this.branches) if (!next.has(key)) branch.stop()
     this.branches = next
-    if (more) rows.push(buttons(link('Load more…', 'ellipsis', more, 'more')))
-    if (error) {
-      const retry = link('Retry', 'refresh-cw', () => { this.stop(); this.start() }, 'retry')
-      retry.title = error.message
-      rows.push(buttons(retry))
+    if (more) rows.push(link('Load more…', 'ellipsis', more, 'more'))
+    if (error) commands.push({ label: 'Retry', icon: 'refresh-cw', run: () => { this.stop(); this.start() } })
+    const tools = this.tools ?? toolbar()
+    const grouped = headerActions(commands)
+    const buttons = grouped.buttons.map(a => link(a.label, a.icon, a.run, 'action:' + a.label))
+    if (grouped.menu.length) {
+      const trigger = button('More actions for ' + titleOf(model, node), 'ellipsis')
+      trigger.dataset.key = 'menu'
+      this.menus.push(menu(trigger, grouped.menu.map(a => ({ ...a, run: () => { if (current()) a.run() } }))))
+      buttons.push(trigger)
     }
-    put(this.node, rows)
-    if (focus) Array.from(this.node.querySelectorAll('[data-key]')).find(r => r.dataset.key === focus)?.focus({ preventScroll: true })
+    put(tools, buttons)
+    const direct = this.onList?.(collection)
+    if (!this.tools && commands.length) rows.unshift(tools)
+    if (!direct) put(this.node, rows)
+    if (focus) [...tools.querySelectorAll('[data-key]'), ...this.node.querySelectorAll('[data-key]')].find(r => r.dataset.key === focus)?.focus({ preventScroll: true })
     if (this.pending && !error) {
       const state = this.pending
       this.pending = undefined

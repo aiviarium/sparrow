@@ -593,8 +593,17 @@ function take(m, s, from, at, current) {
   return { v: adds ? [...(current ?? []), r.value] : r.value }
 }
 
+// Addresses keep only the value and optional type id. Read the type from
+// the opened facet for both the initial state and the elements (input_restored).
+function viewInput(f, v, input) {
+  if (!input || v.input === undefined || (input.type !== undefined && input.type !== v.input)) return
+  const schema = typeById(f, v.input)
+  if (schema) return { type: v.input, schema, value: input.value }
+}
+
 /** The state a view declares, by name: {schema, many, value} each, the value from its `initial`; or `{error}` where it doesn't resolve (state_unresolved, state_initial). */
 export function initialState(m, f, v, input) {
+  input = viewInput(f, v, input)
   const state = {}
   for (const d of v.state ?? []) {
     const base = typeById(f, d.type)
@@ -810,16 +819,15 @@ function purposeOf(v) {
  */
 export function planView(m, f, v, input, state, item) {
   const out = { title: v.title ?? f.title, summary: v.summary, icon: v.icon ?? f.icon, width: v.width, fill: !!v.fill, state: {}, actions: [], body: [] }
-  // An input without a type, as code opens a view with (sparrow.views.code), is the view's.
-  if (input && input.type === undefined && f.types[v.input]) input = { type: v.input, schema: f.types[v.input].ref, value: input.value }
-  if (input?.type !== v.input) {
+  const typed = viewInput(f, v, input)
+  if (!typed && (input || v.input !== undefined)) {
     out.body = [note(v.input === undefined ? 'The view takes no input, and the link built one.' : 'The view takes an input, and the link built none or another.')]
     return out
   }
-  const init = initialState(m, f, v, input)
+  const init = initialState(m, f, v, typed)
   if (init.error) return { ...out, body: [note(init.error)] }
   out.state = state ?? init.state
-  const at = { ...(input ? { input } : {}), ...(item ? { item } : {}), state: out.state, ids: idsOf(v), purpose: purposeOf(v) }
+  const at = { ...(typed ? { input: typed } : {}), ...(item ? { item } : {}), state: out.state, ids: idsOf(v), purpose: purposeOf(v) }
   out.actions = commands(m, f, v.actions, at)
   out.body = plan(m, f, v.body, at)
   return out
@@ -906,11 +914,11 @@ function link(m, f, x, at) {
     if (to !== f.name) return otherLink(m, f, x, at, { ...out, facet: to })
   }
   if (x.input) {
-    const type = f.types[x.input.type]
+    const type = typeById(f, x.input.type)
     if (!type) return note(`the link ${out.label} names a type the facet doesn't have`)
-    const r = fill(m, type.ref, x.input.set, at)
+    const r = fill(m, type, x.input.set, at)
     if (r.error) return note(r.error)
-    out.input = { type: x.input.type, schema: type.ref, value: r.input ?? (kind(shape(m, type.ref)) === 'struct' ? {} : undefined) }
+    out.input = { type: x.input.type, schema: type, value: r.input ?? (kind(shape(m, type)) === 'struct' ? {} : undefined) }
   }
   return out
 }
@@ -1246,28 +1254,42 @@ function form(t, m, f, x, at) {
     const r = fill(m, me.input, x.initial, { ...at, item: out.load ? { schema: out.load.me.output } : at.item })
     if (r.error) return note(r.error)
     out.initial = x.initial
-    if (!out.load) out.start = startValues(m, out, at.item)
+    // Keep only explicit assignments outside every declared field (even
+    // when its condition hides it) and every binding of the call.
+    const fields = x.steps?.length ? x.steps.flatMap((s) => s.fields) : x.fields ?? out.entries
+    const taken = [...set.map((a) => a.to), ...fields.map((e) => e.path ?? [])]
+    out.kept = x.initial.map((a) => a.to).filter((path) => !taken.some((p) => overlaps(path, p)))
+    if (!out.load) return beginForm(m, out, at.item)
   }
   return out
 }
 
+// Two paths overlap where one names part or all of the other.
+const overlaps = (a, b) => a.slice(0, b.length).every((tag, i) => tag === b[i])
+
 /**
- * The values a form's entries start with, by entry name: the value of the state an
- * entry is bound to where it holds one, else its `initial` set from `item`, {schema,
- * value}, which is the result of its `load` or else the item at hand, or, where it has a
- * `load` and no `initial`, the part of the result with the entry's field names (form_load_start).
- * The form's `start` holds them where it has no load.
+ * The form for this edit. Its start holds the entries and its base keeps
+ * unasked assignments from that same read (form_kept, form_load_start).
+ * A second opening of the same command has a separate snapshot.
  */
-export function startValues(m, node, item) {
+export function beginForm(m, node, item) {
   const r = node.initial ? fill(m, node.me.input, node.initial, { ...node.at, item }) : {}
-  const out = {}
+  let base = node.base
+  for (const path of node.kept ?? []) {
+    const v = valueAt(m, node.me.input, r.input, path)
+    if (v !== undefined) base = setAt(m, node.me.input, base, path, v)
+  }
+  const start = {}
   for (const e of node.entries) {
     let v = e.stateValue ?? (r.input === undefined ? undefined : valueAt(m, node.me.input, r.input, e.path))
     if (v === undefined && node.load && !node.initial && item) v = sameNamed(m, node.me.input, e.path, item) // an edit form starts from what it loaded
-    if (v !== undefined) out[e.name] = v
+    if (v !== undefined) start[e.name] = v
   }
-  return out
+  return { ...node, load: undefined, base, start }
 }
+
+/** The entries alone, by name. Use beginForm to keep the submission values too. */
+export const startValues = (m, node, item) => beginForm(m, node, item).start
 
 // The part of `item` that has the field names of a path of the type `s`, where its type is the one the path reaches (form_load_start).
 function sameNamed(m, s, path, item) {

@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { describe, entriesOf, formInput, request } from '../view.js'
 import {
-  areas, badgeCall, badgeOf, children, formatLocation, grouped, index, isThingLink, isWorkspace, kindOfNode, opens, parseLocation, place, plainTitle, rank, scope, section, sectionActions, sectionCommands, sectionEntry, siblingPlaces, titleOf, viewKey, walk,
+  areas, badgeCall, badgeOf, children, directPage, formatLocation, grouped, index, isThingLink, isWorkspace, kindOfNode, opens, parseLocation, place, plainTitle, rank, scope, section, sectionActions, sectionCommands, sectionEntry, siblingPlaces, titleOf, viewKey, walk,
 } from '../nav.js'
 import { openapi } from './facet.mjs'
 
@@ -174,6 +174,18 @@ test('areas with the same home view title keep their facet names even when the v
   assert.equal(titleOf(m, { ...area, facet: 'west' }), 'West')
   assert.equal(titleOf(m, { ...area, title: 'Custom' }), 'Custom')
   assert.equal(titleOf(m, { ...area, kind: 'page' }), 'Overview')
+})
+
+test('plain pages open directly while tree and list headers survive empty results', () => {
+  const page = { facet: 'example', id: 'main', open: { view: 'ledger' } }
+  const nav = index([page, { facet: 'example', id: 'details', in: { node: 'main' }, open: {} }])
+  const [parent] = nav.roots
+  const [link] = children(nm, nav, parent)
+  assert.equal(directPage(nm, nav, parent), false)
+  assert.equal(directPage(nm, nav, link), true)
+  assert.equal(directPage(nm, nav, link, { key: [0] }), false)
+  assert.equal(directPage(nm, nav, { ...link, entries: 'rows' }), false)
+  assert.equal(directPage(nm, nav, { ...link, kind: 'collection' }), false)
 })
 
 test('a command opening the same typed target as a direct leaf appears only once', () => {
