@@ -14,7 +14,7 @@ serving: section {
   |   [authored views](#views.serving.authored_views), and a
   |   [derived](#views.derived) main view where it authors none.
   |
-  | The interface has one type for each part of the model, 64 to 137, a sigil for each value of
+  | The interface has one type for each part of the model, 64 to 138, a sigil for each value of
   | its enums, 64 to 138, and one service, 0 `Views`, with two methods: 0 `open`, which takes
   | an [`OpenView`](#OpenView) and returns `[3, ViewUpdate]`, and 1 `navigation`, which takes
   | an [`OpenNavigation`](#OpenNavigation) and returns `[3, Navigation]`, so both set flag
@@ -22,7 +22,7 @@ serving: section {
   | [`views_v3`](#views_v3), its `sparrow.interface` binding, gives every id.
 
   interface_document: rule {
-    must {{ name the interface document `sparrow.views` with version `3.2.0`, carrying no annotations, with methods that list no errors, since every error they use is a core code }}
+    must {{ name the interface document `sparrow.views` with version `3.3.0`, carrying no annotations, with methods that list no errors, since every error they use is a core code }}
   }
 
   published_vectors: rule {
@@ -91,7 +91,7 @@ serving: section {
   @display("The hub's views facet")
   hub_facet: section {
     views_facet: rule(parts.hub) {
-      must {{ publish a facet named `sparrow.views`, version `3.2.0`, that implements the interface, with a facet ID of its choice that stays stable ([composition](#hub.composition)), and count `use` for every principal on it }}
+      must {{ publish a facet named `sparrow.views`, version `3.3.0`, that implements the interface, with a facet ID of its choice that stays stable ([composition](#hub.composition)), and count `use` for every principal on it }}
     }
 
     other_servers: rule(parts.server) {

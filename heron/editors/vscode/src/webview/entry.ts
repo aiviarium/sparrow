@@ -1,6 +1,7 @@
 // The entries of a form: how each asks for its value, by the `Spec` the host
 // worked out from the schema, and the JSON it gives back (undefined where unset).
-import { fromBase64, fromHex, toBase64, toHex } from "../../../../../go/cmd/sparrow/shell/view.js";
+import { fromBase64, fromHex, mapValue, toBase64, toHex } from "../../../../../go/cmd/sparrow/shell/view.js";
+import { parameterField } from "../../../../../go/cmd/sparrow/shell/parameters.js";
 import type { ChoiceV, EntryFieldV, Spec } from "../hub/protocol";
 import { attrs, h, icon, plainButton, type Kid } from "./dom";
 
@@ -29,7 +30,7 @@ function input(type: string, attrs: Record<string, string | number | undefined> 
 const placeholders: Record<string, string> = { time: "12:30:00Z", date_time: "2026-01-31T12:30:00Z" };
 
 /** An entry for the values of a spec, starting with `init`; `look` asks for the things an entry of a key inside it may be. */
-export function field(spec: Spec, init: unknown, required = true, look?: Lookup, placeholder?: string): Field {
+export function field(spec: Spec, init: unknown, required = true, look?: Lookup, placeholder?: string, mapItem = false): Field {
   if (spec.k === "input" && spec.lookup && look) return lookupField(spec, init, spec.lookup, look);
   const sub = (x: Spec, v: unknown, req = true) => field(x, v, req, look);
   switch (spec.k) {
@@ -167,10 +168,15 @@ export function field(spec: Spec, init: unknown, required = true, look?: Lookup,
       const was = init && typeof init === "object" ? (init as Record<string, unknown>) : {};
       const sel = h("select") as HTMLSelectElement;
       sel.setAttribute("aria-label", "Variant");
+      if (mapItem && init === undefined) {
+        const prompt = new Option("Choose type", "", true, true);
+        prompt.disabled = true;
+        sel.append(prompt);
+      }
       spec.variants.forEach((v) => {
         const op = h("option", "", v.label) as HTMLOptionElement;
         op.value = v.name;
-        op.selected = v.name in was;
+        op.selected = Object.hasOwn(was, v.name);
         sel.append(op);
       });
       const holder = h("div", "variant");
@@ -183,7 +189,7 @@ export function field(spec: Spec, init: unknown, required = true, look?: Lookup,
       };
       sel.addEventListener("change", () => pick(undefined));
       pick(was[sel.value]);
-      return { el: h("div", "union", sel, holder), get: () => (got ? { [sel.value]: got.get() } : undefined) };
+      return { el: h("div", "union", sel, holder), get: () => (got ? { [sel.value]: got.get() } : undefined), control: sel };
     }
     case "list": {
       const m = many(Array.isArray(init) ? init : [], (v) => sub(spec.item, v), spec.max);
@@ -193,11 +199,13 @@ export function field(spec: Spec, init: unknown, required = true, look?: Lookup,
       const pairs = spec.pairs;
       const start = pairs ? (Array.isArray(init) ? init : []) : Object.entries((init && typeof init === "object" ? init : {}) as object);
       const m = many(start, (p: [unknown, unknown] = [undefined, undefined]) => {
-        const k = sub(spec.key, p[0]);
-        const v = sub(spec.value, p[1]);
+        const k = field(spec.key, p[0], true, look, "Key");
+        const v = field(spec.value, p[1], true, look, "Value", true);
+        k.control?.setAttribute("aria-label", "Key");
+        v.control?.setAttribute("aria-label", "Value");
         return { el: h("span", "pair", k.el, v.el), get: () => [k.get(), v.get()] };
       }, spec.max);
-      return { el: m.el, get: () => (pairs ? m.get() : Object.fromEntries(m.get() as [string, unknown][])) };
+      return { el: m.el, get: () => mapValue(m.get() as [unknown, unknown][], pairs) };
     }
     case "json": {
       const t = h("textarea", "code") as HTMLTextAreaElement;
@@ -373,12 +381,15 @@ export interface Entry {
 
 /** The entries of a form; `was` holds what was entered before, by entry name, and `look` asks for the things an entry of a key may be. */
 export function entries(list: EntryFieldV[], was: Record<string, unknown>, title: string, look?: Lookup): { list: Entry[]; els: Kid[]; read(): Record<string, unknown> } {
-  const rows = list.map((e) => {
+  const fields = new Map<string, Entry>();
+  for (const e of [...list].sort((a, b) => Number(!!a.parameters) - Number(!!b.parameters))) {
     const init = e.name in was ? was[e.name] : e.initial;
-    const f = field(e.spec, init, e.required, look, e.placeholder);
+    const make = (spec: Spec | undefined, start: unknown) => field(spec ?? e.spec, start, e.required, look, e.placeholder);
+    const f = e.parameters ? parameterField(e.parameters, fields.get(e.parameters.selector), init, make) : make(e.spec, init);
     const r = row(e.name ? e.label : e.label || title, e.help, f, e.required, init !== undefined);
     r.el.dataset.entry = e.name;
-    return { name: e.name, el: r.el, get: r.get, field: f };
-  });
+    fields.set(e.name, { name: e.name, el: r.el, get: r.get, field: f });
+  }
+  const rows = list.map((e) => fields.get(e.name)!);
   return { list: rows, els: rows.map((r) => r.el), read: () => Object.fromEntries(rows.map((r) => [r.name, r.get()])) };
 }

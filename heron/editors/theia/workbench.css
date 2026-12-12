@@ -154,7 +154,8 @@ body { background:var(--frame) }
 /* A checkbox controls the presence of its optional group. */
 .row .bare.unset, .row .bare.unset + .help { display:none }
 .row .head:has(input[type=checkbox]) { min-height:24px }
-.hub-page dl { grid-template-columns:fit-content(45%) minmax(0,1fr) }
+.hub-page dl { grid-template-columns:fit-content(45%) minmax(0,1fr); column-gap:.8rem }
+@container (max-width: 24rem) { .hub-page dl.fields { grid-template-columns:minmax(0,1fr) } }
 .hub-page .card dl { gap:.4rem .8rem }
 .hub-page :is(dt,dd,.meta,.idv) { min-width:0; max-width:100%; overflow-wrap:anywhere }
 .hub-page .each { display:grid; gap:1rem }

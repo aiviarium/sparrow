@@ -150,6 +150,7 @@ export interface ChoiceV {
 }
 
 export interface EntryFieldV {
+  parameters?: import("../../../../../go/cmd/sparrow/shell/parameters.js").ParameterPlan<Spec>;
   name: string;
   label: string;
   help?: string;

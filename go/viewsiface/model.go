@@ -408,6 +408,14 @@ type FormField struct {
 	State       string      `sp:"6"`
 	Placeholder string      `sp:"7"`
 	When        *Condition  `sp:"8"`
+	Parameters  *Parameters `sp:"9"`
+}
+
+// Parameters asks for a map by the fields of a selected facet's input.
+type Parameters struct {
+	Facet  []uint64 `sp:"0,req"`
+	Method uint64   `sp:"1,req"`
+	Input  []uint64 `sp:"2,req"`
 }
 
 // Choice is one value an entry offers.

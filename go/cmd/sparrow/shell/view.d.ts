@@ -111,7 +111,7 @@ export interface ShowJson extends Common { call?: CallJson; from?: SourceJson; d
 export interface ChoiceJson { value: LiteralJson; label?: string; icon?: string }
 export interface FormFieldJson {
   path: Path; label?: string; help?: string; control?: Control; options?: CollectionJson; choices?: ChoiceJson[]
-  state?: string; placeholder?: string; when?: ConditionJson
+  state?: string; placeholder?: string; when?: ConditionJson; parameters?: { facet: Path; method: number; input: Path }
 }
 export interface ActionJson extends Common {
   call?: CallJson; label?: string; icon?: string; emphasis?: Emphasis; menu?: boolean; enabled?: ConditionJson; confirm?: string
@@ -234,6 +234,7 @@ export interface InputNode {
 
 /** One entry of a form, for a field of the call's input. */
 export interface FormEntry {
+  parameters?: import('./parameters.js').ParameterPlan<Schema>
   /** Its path's field names joined by `.`; empty for a whole input. */
   name: string
   path: Path
@@ -716,6 +717,8 @@ export function metricOf(m: Model, node: MetricNode, value?: any): MetricValue |
 export function check(m: Model, s: Schema, v: any, at?: string[], required?: boolean): { at: string[]; msg: string }[]
 /** What the values entered in a form break, those of one step where it is given. */
 export function checkForm(m: Model, node: FormNode, entered: { [name: string]: any }, step?: number): { at: string[]; msg: string }[]
+/** An edited map in its wire form, rejecting repeated keys. */
+export function mapValue(entries: [any, any][], pairs: boolean): Record<string, any> | [any, any][]
 /** A value drawn by its type. */
 export function draw(m: Model, f: Facet, s: Schema | undefined, v: any): Tree
 /** What a display makes of one result, or of one item of a stream: a block for each item. */
@@ -759,3 +762,6 @@ export function reopening<T>(
 export function onReopen(items: unknown, fresh: () => void): void
 /** The `again` of `reopening` for a stream the hub ends as `unauthenticated`: it asks `renew` for a token to open it with, the one `used()` says it was opened with, and answers the failure where there is one. */
 export function renewing(used: () => string | undefined, renew: (used: string) => Promise<boolean> | boolean): (e: unknown) => Promise<boolean>
+
+export function unpack(tags: [string, string | undefined][], map?: Record<string, any>): Record<string, any> | undefined
+export function pack(tags: [string, string | undefined][], values: Record<string, any>): Record<string, any>

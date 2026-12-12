@@ -159,7 +159,7 @@ func TestHubServesTheShell(t *testing.T) {
 	a := runHub(t, cfg)
 	hash, _ := hex.DecodeString(a.CertHash)
 	c := &http.Client{Transport: &http.Transport{TLSClientConfig: clientTLS(hash)}}
-	for path, want := range map[string]string{"/": "text/html", "/style.css": "text/css", "/view.js": "text/javascript", "/signin.js": "text/javascript", "/code.js": "text/javascript", "/app.js": "text/javascript", "/session.js": "text/javascript", "/nav.js": "text/javascript", "/icons.js": "text/javascript", "/dom.js": "text/javascript", "/forms.js": "text/javascript", "/values.js": "text/javascript", "/data.js": "text/javascript", "/draw.js": "text/javascript", "/embed.js": "text/javascript", "/chrome.js": "text/javascript"} {
+	for path, want := range map[string]string{"/": "text/html", "/style.css": "text/css", "/view.js": "text/javascript", "/signin.js": "text/javascript", "/code.js": "text/javascript", "/app.js": "text/javascript", "/session.js": "text/javascript", "/nav.js": "text/javascript", "/icons.js": "text/javascript", "/dom.js": "text/javascript", "/forms.js": "text/javascript", "/parameters.js": "text/javascript", "/values.js": "text/javascript", "/data.js": "text/javascript", "/draw.js": "text/javascript", "/embed.js": "text/javascript", "/chrome.js": "text/javascript"} {
 		r, err := c.Get(a.Web + path)
 		if err != nil {
 			t.Fatal(err)

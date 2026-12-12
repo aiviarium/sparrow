@@ -24,7 +24,7 @@ const itemsTree = shead + `
 items: service {
   list_items(query?: String, page_token?: String, state?: ItemState): call(ItemPage)
   get_item(id: ItemId): call(Item)
-  update_item(id: ItemId, title?: String, state?: ItemState): call(Item)
+  update_item(id: ItemId, title?: String, state?: ItemState, settings?: Map(String, String)): call(Item)
   delete_item(id: ItemId): call
   stats(): call(Stats)
   watch_items(): call(Stream(ItemEvent))
@@ -183,7 +183,7 @@ acme_items: sparrow.facet("acme.items") {
             id = "edit", call = {method = update_item, set = [{to = [id], from = {input = []}}]},
             load = {method = get_item, set = [{to = [id], from = {input = []}}]},
             initial = [{to = [title], from = {item = [title]}}],
-            steps = [{title = "Title", summary = "Say it.", fields = [{path = [title], label = "Title"}]}],
+            steps = [{title = "Title", summary = "Say it.", fields = [{path = [title], label = "Title"}, {path = [settings], parameters = {facet = [title], method = 7, input = [3]}}]}],
             present = sheet, summary = "Change the title.", submit = "Save",
             label = "Edit", icon = "pencil", emphasis = primary, menu = true,
             enabled = {all = [{holds = {input = []}}, {any = [{holds = {state = {name = "saved"}}}, {not = {holds = {state = {name = "saved"}}}}]}]},
@@ -710,6 +710,7 @@ func TestViewItemAtHand(t *testing.T) {
 		`view("a", {body = [{action = {call = {method = get, set = [{to = [id], from = "x"}]}, undo = {method = get, set = [{to = [id], from = {item = [id]}}]}}}]})`: "there is no item at hand",
 		// A form's initial values come from what its load gives.
 		inView(`{form = {call = {method = rename}, load = {method = get, set = [{to = [id], from = {input = [id]}}]}, initial = [{to = [name], from = {item = [name]}}]}}`): "",
+		inView(`{form = {call = {method = rename}, fields = [{path = [name], parameters = {facet = [name], method = 1, input = []}}]}}`):                                    "parameters needs a map keyed by strings",
 		inView(`{form = {call = {method = rename}, load = {method = get, set = [{to = [id], from = {input = [id]}}]}, initial = [{to = [name], from = {item = [nope]}}]}}`): "Thing has no member nope",
 		inView(`{form = {label = "x"}}`): "a form has a call",
 		inView(`{form = {call = {method = rename}, fields = [{path = [id], label = "Id"}, {path = [nope]}]}}`): "RenameInput has no member nope",

@@ -1,8 +1,13 @@
 # Theia browser client {#theia}
 
 <rule id="workbench" refs="system.editor_extension">
-<must>let a person open a hub through the browser in an Eclipse Theia workbench. Use the same sign-in and HTTP calls as the shell, without giving the browser a server terminal or local file access. Open views as editor tabs under their declared names and entries under the chosen entry's name. Keep the hub's view renderer, links, forms, confirmations and follow-up calls. Give a sheet with a single multiline entry room to edit the text and keep its controls within reach. Keep an editor with its own inputs and drafts when switching between tabs</must>
+<must>let a person open a hub through the browser in an Eclipse Theia workbench. Use the same sign-in and HTTP calls as the shell, without giving the browser a server terminal or local file access. Open views as editor tabs under their declared names and entries under the chosen entry's name. Keep the hub's view renderer, links, forms, confirmations and follow-up calls. Reevaluate the header on every update, including the first response. A named record can omit a redundant title while its summary and commands stay reachable. Give a sheet with a single multiline entry room to edit the text and keep its controls within reach. When a successful call takes the person back to an existing editor, refresh its reads in place unless it holds unsaved edits. On narrow screens fold the sidebar when opening an editor and leave its icons available. Keep an editor with its own inputs and drafts when switching between tabs</must>
 <then>set the navigation and editor on separate rounded surfaces. Use neutral surfaces and text in the system colour scheme. Reserve colour for accents and status. Wait for automatic sign-in before offering a token field. Keep the active area and tab distinct and keyboard focus visible</then>
+</rule>
+
+<rule id="editor_tabs" refs="system.editor_extension">
+<must>give each main editor tab a context menu by pointer and keyboard. Act on the tab addressed, in its group's current order. Offer to close it, the others, those to its right or all tabs in that group. Ask before discarding edited forms and let cancellation keep the entire group. Offer Copy Link when the addressed tab has a location the client can reopen. Use that tab's own target and typed input, without form drafts or credentials</must>
+<then>moving a tab changes which tabs are to its right. Opening a menu on a background tab neither replaces the active editor nor copies its address</then>
 </rule>
 
 <rule id="sidebar" refs="system.editor_extension">

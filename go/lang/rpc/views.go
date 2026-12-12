@@ -645,10 +645,31 @@ func (v *viewCompiler) command(mm map[string]ast.Expr, out *viewsiface.Command, 
 func (v *viewCompiler) field(e ast.Expr, s scope) viewsiface.FormField {
 	var out viewsiface.FormField
 	mm := v.members(e, &out)
-	v.apply(&out, mm, s, "path")
+	v.apply(&out, mm, s, "path", "parameters")
 	var t atHand
 	if x := mm["path"]; x != nil {
 		out.Path, t = v.path(x, s.from, "the input")
+	}
+	if x := mm["parameters"]; x != nil {
+		if r := plain(t.ref); t.known() && (r.Kind != schema.RefMap || !same(plain(*r.Key), builtinRef(schema.TypeString))) {
+			v.errorf(x, "parameters needs a map keyed by strings")
+		}
+		p := &viewsiface.Parameters{}
+		pm := v.fill(x, p, s, "facet", "input")
+		if y := pm["facet"]; y != nil {
+			path, f := v.path(y, s.from, "the input")
+			if f.known() && !same(plain(f.ref), builtinRef(schema.TypeString)) {
+				v.errorf(y, "the facet path of parameters must reach a string")
+			}
+			p.Facet = path
+		}
+		if y := pm["input"]; y != nil {
+			p.Input = []uint64{}
+			for _, tag := range v.list(y, "a list of field tags") {
+				p.Input = append(p.Input, v.number(tag, "field tag"))
+			}
+		}
+		out.Parameters = p
 	}
 	if x := mm["state"]; x != nil {
 		v.holds(x, out.State, t, "the entry")

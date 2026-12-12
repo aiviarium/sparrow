@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import {
-  along, amount, badge, beginForm, bodyOf, contentOf, controlOf, describe, draw, emptyFilters, entriesOf, formInput, inputOf, keep, lanes, metricOf, nest, nextToken, plan, planView, recordOf, reloadable,
+  along, amount, badge, beginForm, bodyOf, checkForm, pack, unpack, contentOf, controlOf, describe, draw, emptyFilters, entriesOf, formInput, inputOf, keep, lanes, metricOf, nest, nextToken, plan, planView, recordOf, reloadable,
   request, rolesOf, startValues, thenLink, toneOf, when,
 } from '../view.js'
 
@@ -495,4 +495,37 @@ test('an embed plans with the web asset the manifest lists, or with none and its
   assert.deepEqual([found.t, found.asset, found.height, found.fallback.map((n) => n.text)], ['embed', asset, 240, ['No editor.']])
   assert.equal(plan(tm, tf, [el])[0].asset, undefined)
   assert.equal(plan(tm, withCode, [{ embed: { web: 'other' } }])[0].asset, undefined)
+})
+
+test('parameters follow a chosen facet and keep the original form call and value variants', () => {
+  const variants = { oneOf: [{ properties: { flag: { type: 'boolean' } } }, { properties: { word: { type: 'string' } } }], 'x-sparrow-tags': { flag: 2, word: 5 } }
+  const input = struct(89, { publisher: { type: 'string' }, fields: { type: 'object', additionalProperties: variants } })
+  const m = describe({ ...tasksDoc, paths: op(8, 'schedule', input, { type: 'null' }) })
+  const f = m.facets['acme.tasks']
+  const params = struct(91, { region: { type: 'string', minLength: 3 }, warm: { type: 'boolean' } })
+  const other = { name: 'acme.plots', methods: { 27: { input: struct(90, { sample: params }) } } }
+  const fields = [{ path: [0] }, { path: [1], parameters: { facet: [0], method: 27, input: [0] } }]
+  const command = (set = []) => plan(m, f, [{ form: { call: { method: 8, set }, fields } }])[0]
+  assert.equal(command().entries[1].parameters, undefined)
+  m.facets[other.name] = other
+  const n = command()
+  const p = n.entries[1].parameters
+  assert.equal(p.selector, 'publisher')
+  assert.equal(p.alternatives[0].schema, params)
+  const { tags } = p.alternatives[0]
+  const values = { region: 'ridge', warm: false }
+  const encoded = pack(tags, values)
+  assert.deepEqual(encoded, { region: { word: 'ridge' }, warm: { flag: false } })
+  assert.deepEqual(unpack(tags, encoded), values)
+  assert.deepEqual(pack(tags, { warm: undefined }), {})
+  assert.equal(unpack(tags, { obsolete: { flag: true } }), undefined)
+  assert.equal(unpack(tags, { warm: { word: 'yes' } }), undefined)
+  assert.deepEqual(checkForm(m, n, { publisher: other.name, fields: encoded }), [])
+  assert.equal(checkForm(m, n, { publisher: other.name, fields: { region: { word: 'a' } } })[0].at.at(-1), 'Region')
+  assert.equal(n.me.name, 'schedule')
+  assert.deepEqual(formInput(m, n, { publisher: other.name, fields: encoded }), { publisher: other.name, fields: encoded })
+  assert.equal(command([{ to: [0], from: { value: { text: other.name } } }]).entries[1].parameters.fixed, other.name)
+  variants.oneOf.push({ properties: { another: { type: 'string' } } })
+  variants['x-sparrow-tags'].another = 8
+  assert.equal(command().entries[1].parameters, undefined)
 })

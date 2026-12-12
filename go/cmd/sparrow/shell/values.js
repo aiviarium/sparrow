@@ -12,11 +12,23 @@ export async function copy(text) {
   }
 }
 
+// Keep the full value out of the row's layout, even before its details
+// open. The preview and the copy command both refer to the original value.
+function expandedValue(text, size) {
+  const preview = text.slice(0, 12) + '…' + text.slice(-8)
+  return el('div', { class: 'long-value' },
+    el('details', {}, el('summary', {}, el('code', {}, preview), size !== undefined && el('small', { class: 'sub' }, amount('By', size))),
+      el('pre', { tabindex: 0 }, text)),
+    el('button', { type: 'button', class: 'quiet small icon-only', title: 'Copy full value', 'aria-label': 'Copy full value', onclick: () => copy(text) }, icon('copy')))
+}
+
 /** A value drawn by its type, as `draw` of view.js read it. */
 export function tree(t) {
   const none = (what) => el('span', { class: 'note' }, what)
   switch (t.k) {
-    case 'text': return t.tone ? chip({ text: t.v, tone: t.tone }) : el('span', {}, t.v)
+    case 'text':
+      if (t.v?.length > 64 && /^(?:0x)?[0-9a-f]+$/i.test(t.v)) return expandedValue(t.v)
+      return t.tone ? chip({ text: t.v, tone: t.tone }) : el('span', {}, t.v)
     case 'time': return stamp(t.v)
     case 'content': return body(t.c)
     case 'fields': return t.f.length ? el('dl', {}, t.f.flatMap(([k, v]) => [el('dt', {}, k), el('dd', {}, tree(v))])) : null
@@ -25,8 +37,10 @@ export function tree(t) {
     case 'map': return t.entries.length ? el('dl', {}, t.entries.flatMap(([k, v]) => [el('dt', {}, tree(k)), el('dd', {}, tree(v))])) : none('No entries')
     case 'variant': return el('span', { class: 'variant' }, t.tone ? chip({ text: t.title, tone: t.tone }) : el('b', {}, t.title), tree(t.v))
     case 'ref': return el('a', { href: env.href({ facet: t.to.facet, view: t.to.view, input: t.to.input }), class: 'ref' }, t.v)
-    case 'bytes': return el('span', { class: 'bytes' }, el(t.v.includes('\n') ? 'pre' : 'code', {}, t.v), ' ', el('small', { class: 'sub' }, amount('By', t.size)), ' ',
-      el('button', { type: 'button', class: 'quiet small', onclick: () => copy(t.v) }, icon('copy'), 'Copy'))
+    case 'bytes':
+      if (t.v.length > 64) return expandedValue(t.v, t.size)
+      return el('span', { class: 'bytes' }, el(t.v.includes('\n') ? 'pre' : 'code', {}, t.v), ' ', el('small', { class: 'sub' }, amount('By', t.size)), ' ',
+        el('button', { type: 'button', class: 'quiet small', onclick: () => copy(t.v) }, icon('copy'), 'Copy'))
   }
   return null
 }
@@ -108,9 +122,14 @@ function clean(html) {
 /** A table: a row of cells (trees) for each item, and where an item has actions (nodes) a last column for them. */
 export function table(head, rows, cx, ctx) {
   const acts = rows.some((r) => r.each?.length)
-  return el('div', { class: 'table-wrap' }, el('table', { class: 'data' },
-    el('thead', {}, el('tr', {}, head.map((h) => el('th', { scope: 'col' }, h)), acts && el('th', { scope: 'col' }, 'Actions'))),
-    el('tbody', {}, rows.map((r, i) => el('tr', {}, r.cells.map((x) => el('td', {}, tree(x))), acts && el('td', { class: 'acts' }, mount(el('div', { class: 'acts' }), r.each ?? [], cx, ctx.key + '/cell/' + i, { into: ctx.kids })))))))
+  const labels = acts ? [...head, 'Actions'] : head
+  const cell = (label, value, missing = false) => el('td', { class: missing ? 'missing' : undefined }, el('span', { class: 'cell-label' }, label), value)
+  const row = (r, i) => el('tr', {},
+    r.cells.map((x, j) => cell(head[j], tree(x), x.k === 'none')),
+    acts && cell('Actions', mount(el('div', { class: 'acts' }), r.each ?? [], cx, ctx.key + '/cell/' + i, { into: ctx.kids })))
+  return el('div', { class: 'table-wrap value-table' }, el('table', { class: labels.length > 6 ? 'data many-columns' : 'data' },
+    el('thead', {}, el('tr', {}, labels.map(h => el('th', { scope: 'col' }, h)))),
+    el('tbody', {}, rows.map(row))))
 }
 
 /** What a display makes of a value, drawn into a box. */

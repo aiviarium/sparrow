@@ -22,7 +22,7 @@ rendering: section {
     }
 
     draw_values: rule(parts.renderer) {
-      must {{ draw a value by its type: a struct as its fields in tag order, each under its [title](#views.descriptions.title), leaving out tombstones and absent optional fields, and its field of [role](#views.descriptions.roles.role) `body` as [content](#views.rendering.content) of the media type its field of role `media_type` gives; a list of structs as a table with a row for each item and a column for each of the struct's fields in tag order, under its title, with an empty cell for an absent optional field; any other list, a set of items or a stream as its items in order; a map as its entries; a union as its variant's title and value; an enum value as its title, in its [tone](#views.descriptions.tones); `unit` as nothing; `bytes` by their media type, as the rule below says; a `dynamic` value by the type it names; a [reference](#views.descriptions.references.reference) and a `String` of role `facet` as the ways to other facets [they are](#views.descriptions.references); and every other built-in type as its text, a number with its [unit](#views.descriptions.units) }}
+      must {{ draw a value by its type: a struct as its fields in tag order, each under its [title](#views.descriptions.title), leaving out tombstones and absent optional fields, and its field of [role](#views.descriptions.roles.role) `body` as [content](#views.rendering.content) of the media type its field of role `media_type` gives; a list of structs as a table with a row for each item and a column for each of the struct's fields in tag order, under its title, with an empty cell for an absent optional field; any other list, a set of items or a stream as its items in order; a map as its entries; a union as its variant's title separated from its value; an enum value as its title, in its [tone](#views.descriptions.tones); `unit` as nothing; `bytes` by their media type, as the rule below says; a `dynamic` value by the type it names; a [reference](#views.descriptions.references.reference) and a `String` of role `facet` as the ways to other facets [they are](#views.descriptions.references); and every other built-in type as its text, a number with its [unit](#views.descriptions.units) }}
     }
 
     draw_bytes: rule(parts.renderer) {
@@ -222,7 +222,7 @@ rendering: section {
     }
 
     nested_tables: rule(parts.renderer) {
-      should {{ show a table inside a collection cell as its row count until the person expands it, so the surrounding rows stay readable }}
+      should {{ show a table inside a collection cell as its row count until the person expands it. Give a card containing a table the full grid row and place a field's table below its label. Where a table of values has many columns or little room, keep each row together with each value beside or below its column name. In this layout omit absent values but keep zero, false and empty text. Keep long bytes and hexadecimal values compact until expanded, with the full value available to read and copy }}
     }
 
     collection_layouts: rule(parts.renderer) {
@@ -448,9 +448,21 @@ rendering: section {
       then {{ a form that adds members to a group lists the people to choose, and sends the keys of those chosen }}
     }
 
+    form_parameters: rule(parts.renderer) {
+      when {{ an entry of a form for a string-keyed map specifies `parameters` }}
+      must {{ read the facet name at `facet` in the input being filled, including a value the call has set. Ask for the fields of the struct at the numeric tag path `input` in that facet's method `method`, without calling it. Submit only the form's own call, with these fields by name as the map, leaving out unset fields. For a union of possible values use the unique variant with the field's scalar type. Where the facet or shape is unavailable or ambiguous, keep the ordinary map entry }}
+      then {{ show the matching fields as soon as the facet is chosen. Changing the facet never sends values entered for a different facet }}
+    }
+
     key_options: rule(parts.renderer) {
       must {{ offer, for an entry without `options`, and for each entry within it, an item of a list or a set, a key or a value of a map, a field of a struct and the value of a union's variant, whose type is a thing's [key type](#views.descriptions.roles.key_type), the things of the first collection of that thing the facet's main view holds, and for one whose values are [references](#views.descriptions.references.reference), for each of its refs, the things of the first collection of the main view of the ref's named facet whose `open` links to its `view`, whose keys start with its `prefix`, as its choices, each by its entry's title, with its facet's [title](#views.descriptions.title) beside it where there are several refs, and taking its key, while letting the person type a key; read those things no sooner than the person turns to the entry, and, where that collection has a `query`, again with what the person types as its query; and offer none of a collection whose call needs a filter the person hasn't set }}
       then {{ a person picks a host, a user or a group by name where a form asks for its key, in the facet that keeps them, for one value as for each of a list, and for a principal among the users and the groups at once }}
+    }
+
+    key_chooser: rule(parts.renderer) {
+      when {{ an entry accepts both a key and a choice among things }}
+      must {{ make the choice visible before typing, show the things and the current choice by title, take the key of the selected thing, and keep typing available when the list is empty or unavailable }}
+      then {{ a person can pick by name without knowing a key or entering a query }}
     }
 
     form_initial: rule(parts.renderer) {
@@ -471,6 +483,21 @@ rendering: section {
 
     entries_by_type: rule(parts.renderer) {
       must {{ let each entry take exactly the values of its type: a choice of values for an enum, a choice of variant and then its value for a union, items to add and remove for a list, keys and values for a map, an entry for each field of a struct, and a way to leave an optional field unset; and refuse to draw a form whose input is a stream or reaches `dynamic`, or reaches `[4]` other than as an [upload](#views.derived.upload)'s does, drawing a note instead }}
+    }
+
+    compound_entries: rule(parts.renderer) {
+      must {{ let the label of an optional group switch its inclusion, distinguish keys from values in a map, and keep add and remove controls with the list or map they change, even inside another entry. In a long dialog keep the submission controls in reach while the fields scroll }}
+    }
+
+    map_keys: rule(parts.renderer) {
+      if {{ two entries in a map have the same key }}
+      must {{ ask for distinct keys before submission, keeping both entries for correction }}
+    }
+
+    map_variant: rule(parts.renderer) {
+      when {{ a new map entry takes a union as its value }}
+      must {{ ask which variant to use before drawing its value, keeping the declared variant for an existing entry }}
+      then {{ adding a setting never chooses a null value just because it comes first }}
     }
 
     entry_help: rule(parts.renderer) {

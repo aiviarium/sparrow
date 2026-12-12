@@ -7,6 +7,7 @@ import {
   applyWrites, beginForm, carryState, checkForm, formInput, initialState, lostAccess, navigationRoute, onReopen, openBody, patchView, planView, problem, reopening, thenLink, viewsRoute, writeState,
 } from './view.js'
 import { confirm, el, env, failed, focusFirst, icon, menu, modal, note, put, sheet, skeleton, toast, toneIcon } from './dom.js'
+import { parameterField } from './parameters.js'
 import { entry, row } from './forms.js'
 import { failure, save } from './values.js'
 import { DATA, blocksFor } from './data.js'
@@ -148,7 +149,7 @@ function succeeded(n, cx, result, { say = true } = {}) {
   const at = { ...n.at, item: n.me ? { schema: n.me.output, value: result } : n.at.item }
   if (!cx.apply(n.write, at)) return
   const done = n.then ? thenLink(env.model, n, result) : undefined
-  if (done?.t === 'link') openLink(done, cx)
+  if (done?.t === 'link') openLink(done, cx, undefined, true)
   else if (done) toast(done.text, { tone: 'caution' })
   const undos = (n.each ?? [n]).map((x) => x.undo).filter(Boolean)
   const caller = env.signal
@@ -214,9 +215,11 @@ function formView(n, cx, { life, memo, done, cancel, mode, key }) {
   const readSafe = () => { try { return read() } catch { return {} } }
 
   const buildRows = () => {
-    for (const e of all) {
+    for (const e of [...all].sort((a, b) => Number(!!a.parameters) - Number(!!b.parameters))) {
       const was = e.name in kept ? kept[e.name] : e.stateValue ?? (edit ?? n).start?.[e.name]
-      const r = row(e.label, e.help, entry(e.schema, was, e.required, { ...e, f: n.f }), e.required, { on: was !== undefined })
+      const make = (schema, start) => entry(schema ?? e.schema, start, e.required, { ...e, f: n.f })
+      const input = e.parameters ? parameterField(e.parameters, rows.get(e.parameters.selector), was, make) : make(e.schema, was)
+      const r = row(e.label, e.help, input, e.required, { on: was !== undefined })
       if (e.state !== undefined) {
         let t
         const write = () => { try { cx.set(e.state, r.get()) } catch { /* what is entered isn't a value yet */ } }
@@ -339,7 +342,7 @@ function formPart(n, cx, ctx) {
   }
   const f = formView(n, cx, { ...ctx, mode: 'inline' })
   if (n.prompt) return f
-  return { ...f, el: el('section', { class: 'form-card' }, n.label && n.entries.length > 0 && el('h2', {}, icon(n.icon), n.label), f.el) }
+  return { ...f, el: el('section', { class: 'form-card' }, n.label && n.label !== cx.plan?.title && n.entries.length > 0 && el('h2', {}, icon(n.icon), n.label), f.el) }
 }
 
 function presentForm(n, cx, signal) {
@@ -361,7 +364,7 @@ function presentForm(n, cx, signal) {
 // -- Links.
 
 /** A link followed: in place of the view or as the page, in a dialog or in a sheet, as the link says. */
-export function openLink(n, cx, from) {
+export function openLink(n, cx, from, refresh = false) {
   if (n.url) return window.open(n.url, '_blank', 'noopener,noreferrer')
   if (n.present === 'dialog' || n.present === 'sheet') {
     const facet = n.facet ?? cx.facet
@@ -371,7 +374,7 @@ export function openLink(n, cx, from) {
     m.closed.then(() => page.dispose())
     return
   }
-  env.go(env.href(n, from, cx.facet), from)
+  env.go(env.href(n, from, cx.facet), from, refresh)
 }
 
 function linkPart(n, cx, ctx) {

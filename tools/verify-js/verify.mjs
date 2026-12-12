@@ -1353,10 +1353,10 @@ const HUB_FACETS = {
     types: [[0, 64, 'NodeStatus', [[0, 'offline', [0, 3], 0, {}]], 0, {}]],
     service: [0, 'Nodes', [[0, 'watch', 0, [3, 64], [], 0x10, {}]], {}],
   },
-  // sparrow.views 3.2 (spec/sparrow/views/contract.spar): 74 types, 64 View to 137 Follow. Scalars: 0 unit, 1 bool,
+  // sparrow.views 3.3 (spec/sparrow/views/contract.spar): 75 types, 64 View to 138 Parameters. Scalars: 0 unit, 1 bool,
   // 2 int, 3 uint, 6 string, 7 bytes, 10 dynamic. The enums' values are the sigils 64 to 138, named Enum.value.
   'sparrow.views': {
-    version: '3.2.0',
+    version: '3.3.0',
     types: [
       [0, 64, 'View', [[0, 'title', 6, 1, {}], [1, 'summary', 6, 1, {}], [2, 'icon', 6, 1, {}], [3, 'input', 3, 1, {}], [4, 'state', [0, 65], 1, {}], [5, 'actions', [0, 66], 1, {}], [6, 'body', [0, 66], 0, {}], [7, 'width', 98, 1, {}], [8, 'fill', 1, 1, {}], [9, 'rest', 6, 1, {}]], 0, {}],
       [0, 65, 'State', [[0, 'name', 6, 0, {}], [1, 'type', 3, 0, {}], [2, 'many', 1, 1, {}], [3, 'initial', 75, 1, {}]], 0, {}],
@@ -1380,7 +1380,7 @@ const HUB_FACETS = {
       [0, 83, 'Action', [[0, 'id', 6, 1, {}], [1, 'when', 67, 1, {}], [2, 'call', 72, 1, {}], [3, 'label', 6, 1, {}], [4, 'icon', 6, 1, {}], [5, 'emphasis', 81, 1, {}], [6, 'menu', 1, 1, {}], [7, 'enabled', 67, 1, {}], [8, 'confirm', 6, 1, {}], [9, 'result', 80, 1, {}], [10, 'then', 89, 1, {}], [11, 'write', [0, 78], 1, {}], [12, 'undo', 72, 1, {}]], 0, {}],
       [0, 84, 'Form', [[0, 'id', 6, 1, {}], [1, 'when', 67, 1, {}], [2, 'call', 72, 0, {}], [3, 'label', 6, 1, {}], [4, 'icon', 6, 1, {}], [5, 'emphasis', 81, 1, {}], [6, 'menu', 1, 1, {}], [7, 'enabled', 67, 1, {}], [8, 'confirm', 6, 1, {}], [9, 'result', 80, 1, {}], [10, 'then', 89, 1, {}], [11, 'write', [0, 78], 1, {}], [12, 'fields', [0, 86], 1, {}], [13, 'load', 72, 1, {}], [14, 'initial', [0, 73], 1, {}], [15, 'present', 82, 1, {}], [16, 'steps', [0, 85], 1, {}], [17, 'summary', 6, 1, {}], [18, 'submit', 6, 1, {}]], 0, {}],
       [0, 85, 'Step', [[0, 'title', 6, 1, {}], [1, 'summary', 6, 1, {}], [2, 'fields', [0, 86], 0, {}]], 0, {}],
-      [0, 86, 'FormField', [[0, 'path', 74, 0, {}], [1, 'label', 6, 1, {}], [2, 'help', 6, 1, {}], [3, 'control', 88, 1, {}], [4, 'options', 111, 1, {}], [5, 'choices', [0, 87], 1, {}], [6, 'state', 6, 1, {}], [7, 'placeholder', 6, 1, {}], [8, 'when', 67, 1, {}]], 0, {}],
+      [0, 86, 'FormField', [[0, 'path', 74, 0, {}], [1, 'label', 6, 1, {}], [2, 'help', 6, 1, {}], [3, 'control', 88, 1, {}], [4, 'options', 111, 1, {}], [5, 'choices', [0, 87], 1, {}], [6, 'state', 6, 1, {}], [7, 'placeholder', 6, 1, {}], [8, 'when', 67, 1, {}], [9, 'parameters', 138, 1, {}]], 0, {}],
       [0, 87, 'Choice', [[0, 'value', 77, 0, {}], [1, 'label', 6, 1, {}], [2, 'icon', 6, 1, {}]], 0, {}],
       [1, 88, 'Control', [80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93], {}],
       [0, 89, 'ViewLink', [[0, 'id', 6, 1, {}], [1, 'when', 67, 1, {}], [2, 'view', 6, 1, {}], [3, 'label', 6, 1, {}], [4, 'icon', 6, 1, {}], [5, 'input', 90, 1, {}], [6, 'facet', 75, 1, {}], [7, 'emphasis', 81, 1, {}], [8, 'menu', 1, 1, {}], [9, 'present', 82, 1, {}], [10, 'url', 75, 1, {}]], 0, {}],
@@ -1432,6 +1432,7 @@ const HUB_FACETS = {
       [0, 135, 'Badge', [[0, 'call', 72, 0, {}], [1, 'path', 74, 1, {}]], 0, {}],
       [0, 136, 'FileRoot', [[0, 'facet', 75, 1, {}], [1, 'path', 75, 1, {}], [2, 'label', 6, 1, {}]], 0, {}],
       [0, 137, 'Follow', [[0, 'after', 74, 0, {}], [1, 'done', 74, 1, {}], [2, 'total', 74, 1, {}], [3, 'note', 74, 1, {}]], 0, {}],
+      [0, 138, 'Parameters', [[0, 'facet', 74, 0, {}], [1, 'method', 3, 0, {}], [2, 'input', 74, 0, {}]], 0, {}],
     ],
     sigils: [
       [64, 'CompareOp.equals', 0, {}], [65, 'CompareOp.less', 0, {}], [66, 'CompareOp.greater', 0, {}], [67, 'TextRole.heading', 0, {}], [68, 'TextRole.subheading', 0, {}], [69, 'TextRole.body', 0, {}],

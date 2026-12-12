@@ -3,7 +3,7 @@
 // that keeps them, uploads and downloads, and how bytes are drawn and asked.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { choicesOf, controlOf, describe, downloaded, draw, entriesOf, explorer, fileName, formInput, fromHex, itemsOf, listed, lookupIn, lookupOf, members as members_, namedFacet, nextToken, plan, request, thenLink, toBase64 } from '../view.js'
+import { choicesOf, controlOf, describe, downloaded, draw, entriesOf, explorer, fileName, formInput, fromHex, itemsOf, listed, lookupIn, lookupOf, mapValue, members as members_, namedFacet, nextToken, plan, request, thenLink, toBase64 } from '../view.js'
 import { openapi } from './facet.mjs'
 
 const merge = (...docs) => ({
@@ -70,6 +70,16 @@ test('an entry of a key offers the things of the facet that keeps them, read fro
   const [get] = plan(m, m.facets['acme.jobs'], [{ form: { call: { method: 1 } } }])
   assert.deepEqual(get.entries[0].lookup, { targets: [{ facet: 'acme.jobs', alias: 64 }] })
   assert.equal(lookupIn(m, get.entries[0].lookup.targets[0], jobsMain).me.name, 'listJobs')
+})
+
+test('a map keeps the chosen variants, including explicit null, and every entry needs its own key and value', () => {
+  const rows = [['note', { text: 'Ready' }], ['previous', { null: null }], ['count', { int: 0 }]]
+  assert.deepEqual(mapValue(rows, false), { note: { text: 'Ready' }, previous: { null: null }, count: { int: 0 } })
+  assert.throws(() => mapValue([['note', undefined]], false), /needs a value/)
+  assert.throws(() => mapValue([[undefined, false]], true), /needs a key/)
+  assert.throws(() => mapValue([...rows, ['note', { bool: true }]], false), /entries 1 and 4/)
+  assert.throws(() => mapValue([[7, 'a'], [7, 'b']], true), /entries 1 and 2/)
+  assert.deepEqual(mapValue([[7, false], [8, true]], true), [[7, false], [8, true]])
 })
 
 test('a required filter is asked at the head of its collection, and a page token may be of any type', () => {

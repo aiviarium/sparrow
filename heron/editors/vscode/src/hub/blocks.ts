@@ -154,6 +154,7 @@ export function entryFields(m: Model, f: Facet | undefined, entries: FormEntry[]
         : specOf(m, e.schema, e.control, 0, look);
     const initial = e.state !== undefined && e.stateValue !== undefined ? e.stateValue : start[e.name];
     return {
+      ...(e.parameters ? { parameters: { ...e.parameters, alternatives: e.parameters.alternatives.map((a) => ({ ...a, schema: specOf(m, a.schema) })) } } : {}),
       name: e.name, label: e.label, ...(e.help ? { help: e.help } : {}), ...(e.placeholder ? { placeholder: e.placeholder } : {}), required: e.required, spec,
       ...(initial === undefined ? {} : { initial }), ...(e.step === undefined ? {} : { step: e.step }), ...(e.state !== undefined ? { bound: true } : {}),
     };

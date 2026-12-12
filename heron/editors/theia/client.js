@@ -3,6 +3,7 @@
 import { BaseWidget } from '@theia/core/lib/browser/widgets'
 import { createContainer, shell } from './workbench.js'
 import { Part } from './part.js'
+import { installTabMenu } from './tab-menu.js'
 import { href, tabKey, target, projectAreas, scopedAreas } from './targets.js'
 import { connect, nav, model } from '../../../go/cmd/sparrow/shell/session.js'
 import { areas, heldUnder, opens, projects, titleOf } from '../../../go/cmd/sparrow/shell/nav.js'
@@ -27,6 +28,7 @@ function glyph(name) {
 }
 
 const tabs = new Map()
+const tabMenu = installTabMenu(shell)
 const side = new Map()
 const catalogs = new Map()
 let selected
@@ -43,20 +45,32 @@ toolbar.node.append(bar)
 shell.topPanel.addWidget(toolbar)
 let apiMenu
 
+const narrow = matchMedia('(max-width: 640px)')
+function fitEditor() {
+  if (narrow.matches) void shell.collapsePanel('left')
+}
+narrow.addEventListener('change', fitEditor)
+
 class Editor extends BaseWidget {
+  onCloseRequest(msg) { tabMenu.requestClose(this, () => super.onCloseRequest(msg)) }
+
   onActivateRequest(msg) {
     super.onActivateRequest(msg)
+    fitEditor()
     if (!this.node.contains(document.activeElement)) this.node.focus({ preventScroll: true })
   }
 }
 
-function editor(t, title, symbol) {
+function editor(t, title, symbol, refresh = false) {
   if (!model || !t) return
   const facet = t.api ?? t.facet
   if (!model.facets[facet]) return toast('This place is unavailable.', { tone: 'caution' })
   const key = tabKey(selected?.id, t)
   const old = tabs.get(key)
-  if (old) return shell.activateWidget(old.id)
+  if (old) {
+    if (refresh && !tabMenu.dirty(old)) old.page.reload()
+    return shell.activateWidget(old.id)
+  }
   const tab = new Editor()
   tabs.set(key, tab)
   tab.id = 'hub-tab-' + ++serial
@@ -68,11 +82,13 @@ function editor(t, title, symbol) {
   tab.node.tabIndex = -1
   const page = new Page({ facet, onhead(p) {
     // A named entry has its own heading in the body. Preserve any commands.
-    if (t.entry && !p.summary && !p.actions?.length) page.head.hidden = true
+    page.head.hidden = !!page.taken || (!!t.entry && !p.summary && !p.actions?.length)
     if (!title && p.title) tab.title.label = p.title
     if (p.icon && !symbol) tab.title.iconClass = glyph(p.icon)
   } })
+  tab.page = page
   tab.node.append(page.el)
+  tabMenu.track(tab, t, page)
   tab.disposed.connect(() => { page.dispose(); tabs.delete(key) })
   if (t.api) page.show(explorer(model, model.facets[t.api]))
   else if (t.built) page.show(t.built, t)
@@ -160,7 +176,7 @@ async function layout(home) {
   }
   if (mine !== generation) return
   const active = side.get(preferred) ?? side.values().next().value
-  if (active) void shell.revealWidget(active.widget.id)
+  if (active && !narrow.matches) void shell.revealWidget(active.widget.id)
   if (mine !== generation || !home) return
   const area = groups.find(a => a.nodes.some(n => n.purpose === 'home'))
   const n = area?.nodes.find(n => n.purpose === 'home') ?? groups[0]?.nodes[0]
@@ -213,10 +229,10 @@ function route() {
 }
 Object.assign(env, {
   href,
-  go(link, from) {
-    if (from?.title && link.startsWith('#')) {
+  go(link, from, refresh) {
+    if ((refresh || from?.title) && link.startsWith('#')) {
       if (location.hash !== link) history.pushState(null, '', link)
-      return editor(target(link), from.title)
+      return editor(target(link), from?.title, undefined, refresh)
     }
     if (location.hash === link) route()
     else location.hash = link

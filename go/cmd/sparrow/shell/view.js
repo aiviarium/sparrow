@@ -1099,6 +1099,58 @@ function thingTitle(m, item) {
   return parts(m, item.schema, p, item.value).title ?? (key === undefined ? undefined : String(key))
 }
 
+// Convert an edited parameter map in either direction. Keep explicit false
+// and zero. Unknown keys or alternatives need the full map editor.
+export function unpack(tags, map = {}) {
+  const fields = new Map(tags)
+  const entries = []
+  for (const [name, value] of Object.entries(map)) {
+    if (!fields.has(name)) return
+    const tag = fields.get(name)
+    if (tag && (!value || !Object.hasOwn(value, tag))) return
+    entries.push([name, tag ? value[tag] : value])
+  }
+  return Object.fromEntries(entries)
+}
+
+export function pack(tags, values) {
+  return Object.fromEntries(tags.filter(([name]) => Object.hasOwn(values, name) && values[name] !== undefined)
+    .map(([name, tag]) => [name, tag ? { [tag]: values[name] } : values[name]]))
+}
+
+// Plan a map editor from the input of another facet's method. Only the form's
+// original call is made. Unknown shapes stay editable as the original map.
+function parameters(m, me, schema, binding, base) {
+  const selector = typeAt(m, me.input, binding.facet)
+  const map = shape(m, schema)
+  if (!selector || kind(shape(m, selector.schema)) !== 'text' || !map.additionalProperties) return
+  const fixed = valueAt(m, me.input, base, binding.facet)
+  const value = shape(m, map.additionalProperties)
+  const variants = kind(value) === 'union' ? members(m, value) : null
+  const alternatives = []
+  const scalar = (s) => {
+    const u = shape(m, s)
+    return ['text', 'bool', 'number', 'bytes'].includes(kind(u)) ? [u.type, u.format, u.contentEncoding].join('/') : undefined
+  }
+  for (const facet of Object.values(m.facets)) {
+    if (fixed !== undefined && facet.name !== fixed) continue
+    const input = facet.methods[binding.method]?.input
+    const part = input && typeAt(m, input, binding.input)
+    if (!part || kind(shape(m, part.schema)) !== 'struct') continue
+    const fields = members(m, part.schema)
+    const tags = []
+    for (const [name, , field] of fields) {
+      const type = scalar(field)
+      if (!type) break
+      const matches = variants ? variants.filter(([, , s]) => scalar(s) === type) : []
+      if (variants ? matches.length !== 1 : scalar(value) !== type) break
+      tags.push([name, matches[0]?.[0]])
+    }
+    if (tags.length && tags.length === fields.length) alternatives.push({ facet: facet.name, schema: part.schema, tags })
+  }
+  if (alternatives.length) return { selector: selector.names.join('.'), fixed, alternatives }
+}
+
 // What a form's entry, or a collection's filter, asks for at a path of a call's input, as the field of the view and the schema give it; none where the path leads nowhere. A filter that is the whole input is named by its type rather than by the call.
 function asker(m, f, me, at, filter = false) {
   const typeTitle = (s) => (s?.$ref ? title(m.schemas[s.$ref.split('/').pop()], s.$ref.split('/').pop().split('.').pop()) : s?.title)
@@ -1221,7 +1273,11 @@ function form(t, m, f, x, at) {
   const entry = asker(m, f, me, at)
   const fieldsOf = (fields) => {
     const asked = askedFields(m, fields, at)
-    const entries = asked.map((ff) => entry(ff.path ?? [], ff))
+    const entries = asked.map((ff) => {
+      const e = entry(ff.path ?? [], ff)
+      if (e && ff.parameters) e.parameters = parameters(m, me, e.schema, ff.parameters, base)
+      return e
+    })
     const gone = entries.findIndex((e) => !e || e.options?.t === 'note')
     if (gone >= 0) throw new Error(entries[gone]?.options?.text ?? `the form's field [${asked[gone].path ?? []}] leads nowhere`)
     return entries
@@ -2001,7 +2057,25 @@ function matches(pattern, text) {
 
 /** What the values entered in a form break, one {at, msg} each; of the entries of one step where it is given. */
 export function checkForm(m, node, entered, step) {
-  return node.entries.filter((e) => step === undefined || e.step === step).flatMap((e) => check(m, e.schema, entered[e.name], [e.label], e.required))
+  return node.entries.filter((e) => step === undefined || e.step === step).flatMap((e) => {
+    const issues = check(m, e.schema, entered[e.name], [e.label], e.required)
+    const p = e.parameters
+    const match = p?.alternatives.find((a) => a.facet === (p.fixed ?? entered[p.selector]))
+    const values = match && unpack(match.tags, entered[e.name])
+    return values ? issues.concat(check(m, match.schema, values, [e.label])) : issues
+  })
+}
+
+/** An edited map in its wire form. Check before a repeated key can overwrite a value. */
+export function mapValue(entries, pairs) {
+  const keys = new Map()
+  for (const [i, [key, value]] of entries.entries()) {
+    if (key === undefined || value === undefined) throw new Error(`Map entry ${i + 1} needs a ${key === undefined ? 'key' : 'value'}.`)
+    const k = JSON.stringify(key)
+    if (keys.has(k)) throw new Error(`Map entries ${keys.get(k)} and ${i + 1} need different keys.`)
+    keys.set(k, i + 1)
+  }
+  return pairs ? entries : Object.fromEntries(entries)
 }
 
 // -- Values.

@@ -1,7 +1,7 @@
 // Entries: the controls a form's fields and a view's `input` elements are asked with, each taking the values of its type and giving them back
 // as JSON (sparrow.views.rendering.forms). They read the schema through env.model and the things a choice offers through env.entries.
-import { choicesOf, controlOf, emptyIsAbsent, fromBase64, fromHex, itemsOf, kind, lookupIn, lookupOf, members, shape, title, toBase64, toHex, valueTitle } from './view.js'
-import { el, env, icon, put } from './dom.js'
+import { choicesOf, controlOf, emptyIsAbsent, fromBase64, fromHex, itemsOf, kind, lookupIn, lookupOf, mapValue, members, shape, title, toBase64, toHex, valueTitle } from './view.js'
+import { el, env, icon, menu, put } from './dom.js'
 
 let uid = 0
 const m = () => env.model
@@ -24,7 +24,9 @@ export function row(label, help, e, required, { on = true, star = required, hint
   const wrap = toggled ? el('div', { class: 'bare' + (on ? '' : ' unset') }, e.el) : e.el
   const use = toggled && el('input', { type: 'checkbox', checked: on, 'aria-label': 'Include ' + label, title: 'Include ' + label, onchange: (ev) => wrap.classList.toggle('unset', !ev.target.checked) })
   if (use) for (const ev of ['input', 'change']) wrap.addEventListener(ev, () => { use.checked = true; wrap.classList.remove('unset') })
-  const text = label !== undefined && el(e.control ? 'label' : 'span', { class: 'label', ...(e.control && { for: id }) }, label,
+  if (use) use.id = id + '-include'
+  const control = use || e.control
+  const text = label !== undefined && el(control ? 'label' : 'span', { class: 'label', ...(control && { for: control.id }) }, label,
     star && el('b', { class: 'req', title: 'Required' }, '*'), !required && e.blank && hint && el('span', { class: 'opt' }, 'optional'))
   return {
     el: el('div', { class: 'row' }, (use || text) && el('div', { class: 'head' }, use, text), wrap, help && el('small', { class: 'help' }, help)),
@@ -52,7 +54,7 @@ function build(s, init, required, how) {
   if (how.choices?.length) return choices(how.choices, init, how.control, required, how.blank)
   if (how.options?.t === 'collection') return choice(how.options, init, kind(u) === 'list')
   const look = how.lookup ?? (how.f && lookupOf(m(), how.f, s))
-  if (look) return lookup(u, look, init, required)
+  if (look) return lookup(u, look, init, required, how)
   const inner = { f: how.f }
   switch (kind(u)) {
     case 'unit': return field(el('span'), () => null)
@@ -78,36 +80,45 @@ function build(s, init, required, how) {
     case 'text': return text(u, how.control ?? controlOf(m(), s), init, required, how.placeholder)
     case 'bytes': return bytes(u, how.control ?? controlOf(m(), s), init, required)
     case 'struct': {
-      const rows = members(m(), u).map(([name, , c]) => [name, row(title(c, name), helpOf(c), entry(c, init?.[name], u.required.includes(name), inner), u.required.includes(name), { on: init?.[name] !== undefined })])
+      const rows = members(m(), u).map(([name, , c]) => {
+        const label = title(c, name)
+        const required = u.required.includes(name)
+        return [name, row(label, helpOf(c), entry(c, init?.[name], required, { ...inner, label }), required, { on: init?.[name] !== undefined })]
+      })
       return field(el('fieldset', { class: 'group' }, rows.map((r) => r[1].el)), () => Object.fromEntries(rows.map(([n, r]) => [n, r.get()]).filter((x) => x[1] !== undefined)))
     }
     case 'union': {
       const ms = members(m(), u)
-      const sel = el('select', { 'aria-label': 'Variant' }, ms.map(([n, , c]) => el('option', { value: n, selected: n in (init ?? {}) }, title(c, n))))
+      const sel = el('select', { 'aria-label': how.label ?? 'Variant' },
+        how.mapValue && init === undefined && el('option', { value: '', disabled: true, selected: true }, 'Choose type'),
+        ms.map(([n, , c]) => el('option', { value: n, selected: Object.hasOwn(init ?? {}, n) }, title(c, n))))
       const holder = el('div')
       let sub
       const pick = () => {
+        if (!sel.value) return
         const [, , c] = ms.find((x) => x[0] === sel.value)
         sub = entry(c, init?.[sel.value], true, inner)
         put(holder, helpOf(c) && el('small', { class: 'help' }, helpOf(c)), sub.el)
       }
       sel.addEventListener('change', () => { init = undefined; pick() })
       pick()
-      return field(el('div', { class: 'union' }, sel, holder), () => ({ [sel.value]: sub.get() }))
+      return field(el('div', { class: 'union' }, sel, holder), () => sub && { [sel.value]: sub.get() }, sel)
     }
     case 'list': {
-      const many = items(init ?? [], (v) => entry(itemsOf(m(), s), v, true, inner), u.maxItems)
+      const many = items(init ?? [], (v) => entry(itemsOf(m(), s), v, true, { ...inner, label: how.label }), u.maxItems, how.label)
       return field(many.el, many.get)
     }
     case 'map': {
       const pair = !!u.items
       const [ks, vs] = pair ? u.items.prefixItems : [{ type: 'string' }, u.additionalProperties]
       const many = items(pair ? init ?? [] : Object.entries(init ?? {}), ([a, b] = []) => {
-        const x = entry(ks, a, true, inner)
-        const y = entry(vs, b, true, inner)
-        return field(el('span', { class: 'pair' }, x.el, y.el), () => [x.get(), y.get()])
-      }, u.maxItems)
-      return field(many.el, () => (pair ? many.get() : Object.fromEntries(many.get())))
+        const x = entry(ks, a, true, { ...inner, label: 'Key', placeholder: 'Key' })
+        const y = entry(vs, b, true, { ...inner, label: 'Value', placeholder: 'Value', mapValue: true })
+        x.control?.setAttribute('aria-label', 'Key')
+        y.control?.setAttribute('aria-label', 'Value')
+        return field(el('div', { class: 'pair' }, x.el, y.el), () => [x.get(), y.get()])
+      }, u.maxItems ?? u.maxProperties, how.label)
+      return field(many.el, () => mapValue(many.get(), pair))
     }
   }
   const t = el('textarea', { value: init === undefined ? '' : JSON.stringify(init), placeholder: 'JSON' })
@@ -212,27 +223,52 @@ function bytes(u, control, init, required) {
 }
 
 // A key, typed, or picked among the things of the facet that keeps them, which are read when the person turns to the entry and, where their collection has a search, again as the person types (key_options).
-function lookup(u, how, init, required) {
+function lookup(u, how, init, required, { label, placeholder }) {
   const id = 'k' + ++uid
   const list = el('datalist', { id })
   const number = kind(u) === 'number'
-  const i = el('input', { type: number ? 'number' : 'text', autocomplete: 'off', value: init ?? '' })
+  const i = el('input', { type: number ? 'number' : 'text', autocomplete: 'off', value: init ?? '', placeholder })
   i.setAttribute('list', id)
+  const name = label ? 'Choose ' + label : 'Choose a key'
+  const button = el('button', { type: 'button', class: 'quiet icon-only', title: name, 'aria-label': name }, icon('chevron-down'))
+  const chooser = menu(button, [{ disabled: true, label: 'Loading…' }])
+  let selected
+  const pick = (choice) => {
+    selected = number ? undefined : choice
+    i.value = selected?.title ?? String(choice.value)
+    i.title = String(choice.value)
+    i.dispatchEvent(new Event('input', { bubbles: true }))
+    i.dispatchEvent(new Event('change', { bubbles: true }))
+  }
   let found
   let timer
+  let latest = 0
   const load = async (query) => {
+    const request = ++latest
     found ??= Promise.all(how.targets.map((t) => env.mainView(t.facet).then((v) => lookupIn(m(), t, v))))
     const cs = await found
     const each = await Promise.all(cs.map(async (c, k) => (c ? choicesOf((await env.entries(c, undefined, { ask: { query } })).entries, how.targets[k]) : [])))
-    list.replaceChildren(...each.flat().map((x) => el('option', { value: String(x.value) }, x.title)))
+    if (request !== latest) return
+    const choices = each.flat()
+    list.replaceChildren(...choices.map((x) => el('option', { value: String(x.value) }, x.title)))
+    chooser.replace(choices.length ? choices.map((x) => ({ label: x.title, run: () => pick(x) })) : [{ disabled: true, label: 'No matches' }])
   }
   let first
-  i.addEventListener('focus', () => { first ??= load().catch(() => {}) })
+  const failed = () => {
+    chooser.replace([{ disabled: true, label: 'Choices unavailable' }])
+    found = first = undefined
+  }
+  const start = () => { first ??= load().catch(failed) }
+  i.addEventListener('focus', start)
+  button.addEventListener('click', start)
   i.addEventListener('input', () => {
+    if (selected && i.value === selected.title) return
+    selected = undefined
+    i.title = ''
     clearTimeout(timer)
-    timer = setTimeout(async () => { if ((await found)?.some((c) => c?.query)) load(i.value.trim()).catch(() => {}) }, 250)
+    timer = setTimeout(() => found?.then((cs) => cs.some((c) => c?.query) && load(i.value.trim())).catch(failed), 250)
   })
-  return field(el('span', {}, i, list), () => (i.value === '' ? (required && !number ? '' : undefined) : number ? Number(i.value) : i.value), i)
+  return field(el('span', { class: 'lookup' }, i, list, button), () => selected ? selected.value : (i.value === '' ? (required && !number ? '' : undefined) : number ? Number(i.value) : i.value), i, (v) => { selected = undefined; i.title = ''; i.value = v ?? '' })
 }
 
 // One of the things of a collection, by its title; the entry takes the thing's key. For a list, several, whose keys it takes in the order the things came (form_options).
@@ -248,15 +284,28 @@ function choice(n, init, several = false) {
 }
 
 // Items to add and remove.
-function items(inits, make, max = Infinity) {
+function items(inits, make, max = Infinity, label) {
   const box = el('div', { class: 'items' })
   const rows = []
+  const add = el('button', { type: 'button', class: 'quiet', title: label && 'Add to ' + label }, icon('plus'), 'Add')
+  const changed = () => {
+    add.disabled = rows.length >= max
+    box.dispatchEvent(new Event('input', { bubbles: true }))
+  }
   const addOne = (v) => {
     const r = make(v)
-    const w = el('div', { class: 'item' }, r.el, el('button', { type: 'button', class: 'quiet icon-only', 'aria-label': 'Remove', onclick: () => { rows.splice(rows.indexOf(r), 1); w.remove() } }, icon('x')))
+    const remove = () => { rows.splice(rows.indexOf(r), 1); w.remove(); changed(); add.focus() }
+    const w = el('div', { class: 'item' }, r.el, el('button', { type: 'button', class: 'quiet icon-only', 'aria-label': 'Remove', title: label && 'Remove from ' + label, onclick: remove }, icon('x')))
     rows.push(r)
     box.append(w)
+    return w
   }
   inits.forEach(addOne)
-  return { el: el('div', {}, box, el('button', { type: 'button', class: 'quiet', onclick: () => rows.length < max && addOne() }, icon('plus'), 'Add')), get: () => rows.map((r) => r.get()) }
+  add.disabled = rows.length >= max
+  add.addEventListener('click', () => {
+    const w = addOne()
+    changed()
+    w.querySelector('input,textarea,select')?.focus()
+  })
+  return { el: el('div', { class: 'repeat' }, box, add), get: () => rows.map((r) => r.get()) }
 }

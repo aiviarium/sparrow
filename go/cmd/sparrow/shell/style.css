@@ -264,9 +264,22 @@ fieldset.group { display: grid; gap: 0.9rem; padding: 0.9rem; border: 1px solid 
 .segmented .seg + .seg { border-left: 1px solid var(--line-strong); }
 .segmented input:checked + span { background: var(--accent); color: var(--accent-text); }
 .segmented input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: -2px; }
-.union, .items { display: grid; gap: 0.5rem; }
+.row > .head > input[type=checkbox] + label { cursor: pointer; }
+.lookup { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: .25rem; }
+.lookup > button { justify-content: center; min-height: 2rem; }
+.lookup > input::-webkit-calendar-picker-indicator { display: none !important; }
+.union, .items { display: grid; gap: 0.5rem; grid-template-columns: minmax(0, 1fr); }
+.union > :empty { display: none; }
 .item { display: flex; gap: 0.5rem; align-items: flex-start; }
-.pair { display: flex; gap: 0.5rem; }
+.repeat { min-width: 0; }
+.repeat > .quiet:disabled { display: none; }
+.repeat > .items:not(:empty) { margin-bottom: .35rem; }
+.items > .item { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; container-type: inline-size; }
+.items > .item > .quiet { min-height: 2rem; justify-content: center; }
+.pair { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: .5rem; align-items: start; }
+@container (max-width: 25rem) {
+  .pair { grid-template-columns: minmax(0, 1fr); }
+}
 .steps { display: flex; gap: 0.75rem; flex-wrap: wrap; counter-reset: s; }
 .steps li { display: flex; align-items: center; gap: 0.4rem; color: var(--muted); font-size: 0.85rem; }
 .steps .n { display: grid; place-items: center; width: 1.4rem; height: 1.4rem; border-radius: 50%; border: 1px solid var(--line-strong); font-size: 0.75rem; }
@@ -356,16 +369,22 @@ details.section.emph-danger:not([open]) { padding-block: 0.3rem; }
 .stack.vertical { flex-direction: column; }
 .stack.horizontal { flex-direction: row; align-items: center; }
 .stack.wrap { flex-wrap: wrap; }
-.stack.density-compact, .grid.density-compact { gap: 0.4rem; }
-.stack.density-spacious, .grid.density-spacious { gap: 1.75rem; }
+.stack.density-compact { gap: 0.4rem; }
+.stack.density-spacious { gap: 1.75rem; }
 .stack.align-center { align-items: center; } .stack.align-end { align-items: flex-end; } .stack.align-stretch { align-items: stretch; }
 .stack.justify-center { justify-content: center; } .stack.justify-end { justify-content: flex-end; } .stack.justify-between { justify-content: space-between; }
 .stack > * { min-width: 0; }
 .stack.horizontal > .flow, .stack.horizontal > * { flex: 0 1 auto; }
-.grid { display: grid; gap: var(--gap); grid-template-columns: repeat(var(--cols, auto-fill), minmax(var(--tile, 16rem), 1fr)); }
-.grid:not([style*='--cols:']) { grid-template-columns: repeat(auto-fill, minmax(var(--tile, 16rem), 1fr)); }
+/* The declared columns are a maximum. As a pane narrows, let tiles wrap
+   before any of them shrinks below the requested width. */
+.grid { --grid-gap: var(--gap); --minimum: var(--tile, 16rem); display: grid; gap: var(--grid-gap); grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--minimum)), 1fr)); }
+.grid[style*='--cols:'] { --minimum: max(var(--tile, 16rem), (100% + var(--grid-gap)) / var(--cols) - var(--grid-gap)); }
+.grid.density-compact { --grid-gap: .4rem; }
+.grid.density-spacious { --grid-gap: 1.75rem; }
 .grid.tile-narrow { --tile: 12rem; } .grid.tile-medium { --tile: 18rem; } .grid.tile-wide { --tile: 28rem; }
 .grid > * { min-width: 0; }
+.grid > .card:has(.table-wrap) { grid-column: 1 / -1; grid-template-columns: minmax(0, 1fr); }
+.card.opens .table-wrap { position: relative; z-index: 1; }
 .split { display: flex; gap: 1.25rem; align-items: flex-start; min-width: 0; }
 .pane { min-width: 0; flex: 1 1 0; }
 .pane.width-narrow { flex: 0 0 18rem; } .pane.width-medium { flex: 0 0 26rem; } .pane.width-wide { flex: 0 0 38rem; max-width: 55%; }
@@ -381,6 +400,14 @@ details.section.emph-danger:not([open]) { padding-block: 0.3rem; }
 [role=tab] { display: inline-flex; align-items: center; gap: 0.4rem; background: none; border: 0; border-bottom: 2px solid transparent; padding: 0.55rem 0.8rem; color: var(--muted); cursor: pointer; font: inherit; font-weight: 550; white-space: nowrap; margin-bottom: -1px; }
 [role=tab]:hover { color: var(--text); }
 [role=tab][aria-selected=true] { color: var(--text); border-bottom-color: var(--accent); }
+@container (max-width: 32rem) {
+  .tabset [role=tablist] { gap: .125rem; }
+  .tabset [role=tab] { padding-inline: .4rem; gap: .25rem; }
+}
+@container (max-width: 24rem) {
+  .tabset [role=tablist] { flex-wrap: wrap; }
+  .tabset [role=tab] > .icon[aria-hidden=true] { display: none; }
+}
 [role=tabpanel] { outline: none; display: grid; gap: var(--gap); }
 .panels > [role=tabpanel] > * { min-width: 0; }
 .embed { min-height: 4rem; height: 100%; }
@@ -391,6 +418,15 @@ details.section.emph-danger:not([open]) { padding-block: 0.3rem; }
 dl { display: grid; grid-template-columns: max-content 1fr; gap: 0.35rem 1.25rem; }
 dt { color: var(--muted); }
 dl.fields { grid-template-columns: minmax(6rem, min(25%, 12rem)) minmax(0, 1fr); gap: 0.5rem 1rem; }
+.item > dl:only-child, .item > dl:has(.table-wrap), .item > .table-wrap { flex: 1 1 100%; min-width: 0; }
+dl > dt:has(+ dd .table-wrap), dl > dd:has(.table-wrap) { grid-column: 1 / -1; min-width: 0; }
+.long-value { display: grid; grid-template-columns: minmax(0, auto) auto; align-items: start; justify-content: start; gap: .4rem; }
+.long-value summary { cursor: pointer; overflow-wrap: anywhere; padding-block: .2rem; }
+.long-value summary small { margin-inline-start: .55rem; }
+.long-value pre { max-height: 16rem; white-space: pre-wrap; overflow-wrap: anywhere; margin-top: .35rem; }
+.card.opens .long-value { position: relative; z-index: 1; }
+.variant { display: inline-flex; gap: .45rem; flex-wrap: wrap; align-items: baseline; overflow-wrap: anywhere; max-width: 100%; }
+.variant > b { color: var(--muted); font-weight: 500; }
 ul.plain { display: grid; gap: 0.2rem; }
 .content { max-width: 80ch; line-height: 1.6; }
 .content.md > * + * { margin-top: 0.75rem; }
@@ -512,6 +548,27 @@ button.title[aria-current=true], button.title[aria-pressed=true] { color: var(--
 .collection .group + .group { margin-top: 0.5rem; }
 .density-compact .entry { padding: 0.3rem 0.5rem; } .density-spacious .entry { padding: 1rem 0.75rem; }
 .table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 10px; }
+.value-table { container: values / inline-size; min-width: 0; }
+/* Treat a wide record as labelled values. Keep a single set of cells and
+   commands as the card or editor resizes. Each nested table sizes itself. */
+.value-table > table { display: block; overflow-wrap: anywhere; }
+.value-table > table > thead { display: none; }
+.value-table > table > tbody, .value-table > table > tbody > tr { display: block; }
+.value-table > table > tbody > tr { padding-block: .45rem; }
+.value-table > table > tbody > tr:not(:last-child) { border-bottom: 1px solid var(--line); }
+.value-table > table.data > tbody > tr > td { display: grid; grid-template-columns: minmax(6rem, min(25%, 11rem)) minmax(0, 1fr); gap: .15rem 1rem; padding: .25rem .85rem; border: 0; }
+.value-table > table.data > tbody > tr > td.missing { display: none; }
+.cell-label { color: var(--muted); }
+@container values (max-width: 24rem) {
+  .value-table > table.data > tbody > tr > td { grid-template-columns: minmax(0, 1fr); }
+}
+@container values (min-width: 42rem) {
+  .value-table > table:not(.many-columns), .value-table > table:not(.many-columns) > :is(thead,tbody),
+  .value-table > table:not(.many-columns) > tbody > tr { display: revert; }
+  .value-table > table.data:not(.many-columns) > tbody > tr > td { display: table-cell; padding: .55rem .85rem; }
+  .value-table > table:not(.many-columns) > tbody > tr > td > .cell-label { display: none; }
+  .value-table > table.data:not(.many-columns) > thead > tr > th { white-space: normal; }
+}
 table.data { width: 100%; border-collapse: collapse; }
 table.data th { text-align: left; font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); font-weight: 600; padding: 0.55rem 0.85rem; background: var(--bg-side); border-bottom: 1px solid var(--line); white-space: nowrap; position: sticky; top: 0; }
 table.data tr:has(> td > .nested[open]) > td { vertical-align: top; }
@@ -547,6 +604,14 @@ dialog.modal { border: 0; padding: 0; background: transparent; color: var(--text
 dialog.modal::backdrop { background: var(--scrim); backdrop-filter: blur(2px); animation: fade 0.15s; }
 @keyframes fade { from { opacity: 0; } }
 dialog.modal .panel { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow-lg); padding: 1.25rem; width: min(34rem, calc(100vw - 2rem)); max-height: calc(100dvh - 2rem); overflow: auto; animation: pop 0.16s ease-out; }
+dialog.modal .panel:has(> .presented) { scroll-padding-block-end: 5rem; }
+dialog.modal .presented > form > .buttons {
+  position: sticky; bottom: -1.25rem; z-index: 1;
+  background: var(--surface); padding: .8rem 0 1.25rem; margin-bottom: -1.25rem;
+  border-top: 1px solid var(--line);
+}
+.row:has(> .parameters:empty), .form > .out:empty { display: none; }
+.parameters > fieldset.group { grid-template-columns: repeat(auto-fit, minmax(min(12rem, 100%), 1fr)); align-items: start; }
 dialog.modal.wide .panel { width: min(60rem, calc(100vw - 2rem)); }
 @keyframes pop { from { opacity: 0; scale: 0.97; translate: 0 6px; } }
 dialog.modal.sheet { margin: 0 0 0 auto; height: 100dvh; }
