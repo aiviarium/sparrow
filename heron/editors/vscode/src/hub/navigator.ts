@@ -3,7 +3,7 @@
 // of its nodes, read while they're shown; what choosing a place opens; the trail of a location; and the places `Go to…`
 // finds. The tree, `Go to…` and the editors ask it; it holds no VS Code, so the tests ask it the same.
 import {
-  badgeCall, badgeOf, children, collectionOf, formatLocation, heldUnder, index, isWorkspace, opens, parseLocation, scope, titleOf, viewKey, walk,
+  badgeCall, badgeOf, children, collectionOf, formatLocation, heldUnder, index, isWorkspace, opens, parseLocation, scope, siblingPlaces, titleOf, viewKey, walk,
   type ChainEntry, type NavNode, type NavNodeJson, type Navigation as Index,
 } from "../../../../../go/cmd/sparrow/shell/nav.js";
 import { listed, lostAccess, namedFacet, navigationRoute, valueAt, type Entry, type Model, type SourceJson, type Typed, type ViewJson } from "../../../../../go/cmd/sparrow/shell/view.js";
@@ -479,9 +479,15 @@ export class Navigator {
       const before = steps.slice(0, i);
       const icon = codicon(c.node.icon);
       if (c.thing) {
-        const e = await this.thing(s, hereOf(chain, i), c.key);
-        const siblings = this.read(hereOf(chain, i)).map((x) => ({ title: x.title, icon, at: locationOf([...before, stepOf(c.node, x.id)]) }));
-        out.push({ title: e?.title ?? (typeof c.key === "string" ? c.key : JSON.stringify(c.key)), icon, at: locationOf(steps.slice(0, i + 1)), siblings });
+        const here = hereOf(chain, i);
+        const e = await this.thing(s, here, c.key);
+        const entries = this.read(here);
+        const project = c.node.destination === "project";
+        const siblings = project
+          ? siblingPlaces(s.m, c, entries).map(({ label, place }) => ({ title: label, icon, at: locationOf([...before, place]) }))
+          : entries.map((x) => ({ title: x.title, icon, at: locationOf([...before, stepOf(c.node, x.id)]) }));
+        const title = e?.title ?? (typeof c.key === "string" ? c.key : JSON.stringify(c.key));
+        out.push({ title, icon, at: locationOf(steps.slice(0, i + 1)), siblings, ...(project ? { project } : {}) });
       } else {
         const siblings = c.siblings.map((n) => ({ title: titleOf(s.m, n), icon: codicon(n.icon), at: locationOf([...before, stepOf(n)]) }));
         out.push({ title: titleOf(s.m, c.node), icon, at: locationOf(steps.slice(0, i + 1)), siblings });

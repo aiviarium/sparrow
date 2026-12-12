@@ -55,6 +55,8 @@ header .acts, .tools, .bulk .btn:last-child { margin-inline-start: auto; }
 .top .summary, .meta:not(:empty), .sub, .subtitle { margin-top: 3px; }
 .crumbs { margin-bottom: 14px; gap: 1px; overflow: auto; color: var(--muted); font-size: .93em; }
 .crumbs .btn { flex: none; padding: 2px 4px; color: inherit; }
+.crumbs .btn.project { font-weight: 600; outline-offset: -1px; }
+h1.title > .btn.quiet { font: inherit; text-align: start; letter-spacing: inherit; padding-block: 0; margin-inline-start: -7px; }
 .crumbs > .codicon { font-size: 12px; flex: none; }
 .foot:not(:empty) { margin-top: 12px; }
 button, input, select, textarea { font: inherit; color: inherit; }

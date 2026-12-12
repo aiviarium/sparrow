@@ -285,6 +285,12 @@ export function activateHubs(ctx: vscode.ExtensionContext): HubApi {
   );
   ctx.subscriptions.push(navigation.window.onDidChange(refresh));
   listed();
-  const trails: Trails = { trail: (hub, places) => navigators.trail(hub, places), go: navigation.go };
+  const trails: Trails = {
+    trail: (hub, places) => navigators.trail(hub, places),
+    go(hub, at) {
+      projects.selectAt(hub, at);
+      return navigation.go(hub, at);
+    },
+  };
   return { hubs: configured, hub: (url) => hubs.at(url), tree, destinationItems: projects.items, views: () => panels.list(), onDidOpenView: panels.onDidOpen.event, navigation, trails };
 }

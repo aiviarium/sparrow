@@ -140,6 +140,17 @@ export function scope(m, nav, chain) {
   return { at, nodes: at < 0 ? nav.roots : children(m, nav, chain[at].node, chain[at].thing) }
 }
 
+/** Other places at this step of the trail (workspace_scope). A thing switches only among keyed entries of its own list. */
+export function siblingPlaces(m, c, entries = []) {
+  if (c.thing) {
+    const current = JSON.stringify(c.key)
+    return entries.filter((e) => e.id != null && e.key !== current)
+      .map((e) => ({ label: e.title, place: { facet: c.facet, node: c.node.id, key: e.id } }))
+  }
+  return c.siblings.filter((n) => n !== c.node)
+    .map((n) => ({ label: titleOf(m, n), icon: n.icon, place: { facet: n.facet, node: n.id } }))
+}
+
 /** Nodes in sections by their `group`, those of one group together under it where the first of them stands (node_tree), the others with no heading. */
 export function grouped(nodes) {
   const out = []

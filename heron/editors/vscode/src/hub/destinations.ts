@@ -23,6 +23,15 @@ class Row extends vscode.TreeItem {
   }
 }
 
+function switcher(p: Project): Row {
+  const row = new Row(p.title, "arrow-swap", undefined, "Switch…");
+  row.id = p.id + "-active";
+  row.command = { command: "sparrow.switchProject", title: "Switch Project…" };
+  row.accessibilityInformation = { label: `${p.title}, active project, switch project` };
+  row.tooltip = `Switch Project…\n${p.here.thing?.subtitle ?? p.hub}`;
+  return row;
+}
+
 class Rows implements vscode.TreeDataProvider<Row> {
   readonly event = new vscode.EventEmitter<void>();
   readonly onDidChangeTreeData = this.event.event;
@@ -50,7 +59,7 @@ function group(d: Destination, host: Host, changed: (hub: string, facet: string)
   const binding = d.binding;
   const current = () => !!binding && d.binding === binding && binding.feed.status.state !== "error" && d.available;
   const page = (state?: Record<string, unknown>) => d.available && nav.open(here, state, "keep");
-  const row = new Row(title, codicon(here.node.icon), () => page(), d.error ?? p.title);
+  const row = new Row(title, codicon(here.node.icon), () => page(), d.error);
   if (!binding) return row;
   row.id = idOf(hub, here.steps);
   const { feed, calls } = binding;
@@ -110,7 +119,10 @@ class Section extends Rows {
   private project?: Project;
   constructor(id: string, readonly role: string, host: Host, changed: (hub: string, facet: string) => void, modules: ModuleCommands) {
     super(id);
-    this.draw = () => this.set(this.sources.map((d) => group(d, host, changed, modules)));
+    this.draw = () => {
+      const live = this.sources.filter((d) => d.available);
+      this.set(live.length ? [switcher(live[0].project), ...live.map((d) => group(d, host, changed, modules))] : []);
+    };
     this.view.onDidChangeVisibility(() => this.bind(this.project));
   }
   readonly draw: () => void;
@@ -121,7 +133,6 @@ class Section extends Rows {
     this.project = p;
     for (const d of this.sources) d.dispose();
     const places = p ? placesOf(p).filter((h) => h.node.destination === this.role && h.node.entries) : [];
-    this.view.description = p?.title;
     if (updateContext) void execute("setContext", "sparrow." + this.role, !!places.length);
     this.sources = p && this.view.visible ? places.map((h) => new Destination(p, h, this.draw)) : [];
     for (const d of this.sources) void d.start();
@@ -154,8 +165,14 @@ export function projectViews(ctx: vscode.ExtensionContext, navs: Navigators, url
   let disposed = false;
   const order = (p: Project) => [active, ...pins, ...recent].indexOf(p.id) >>> 0;
 
+  function current() {
+    if (active) return choices.find((p) => p.id === active);
+    const w = window.current();
+    return choices.find((p) => p.hub === w?.hub && p.at === w.at);
+  }
+
   function select(p: Project) {
-    if (!choices.includes(p) || p.nav.current !== p.snapshot) return;
+    if (active === p.id || !choices.includes(p) || p.nav.current !== p.snapshot) return;
     active = p.id;
     recent = [p.id, ...recent.filter((k) => k !== p.id)].slice(0, 30);
     void ctx.globalState.update("sparrow.projects.recent", recent);
@@ -164,24 +181,28 @@ export function projectViews(ctx: vscode.ExtensionContext, navs: Navigators, url
   }
 
   async function pick() {
+    const selected = current();
+    const several = urls().length > 1;
     const one = await vscode.window.showQuickPick(choices.map((p) => ({
-      label: p.title, description: p.hub, detail: p.here.thing?.subtitle, p,
+      label: p.title,
+      description: [p === selected ? "Current" : "", several ? p.hub : ""].filter(Boolean).join(" · "),
+      detail: p.here.thing?.subtitle, p,
     })), { title: "Switch Project", placeHolder: "Choose a project in this window" });
     if (one) select(one.p);
   }
 
   function draw() {
-    const w = window.current();
-    const selected = choices.find((p) => p.id === active) ?? (active ? undefined : choices.find((p) => p.hub === w?.hub && p.at === w.at));
-    list.view.description = selected?.title;
+    const selected = current();
+    const several = urls().length > 1;
     choices.sort((a, b) => order(a) - order(b));
     const rows = choices.map((p) => {
       const pinned = pins.has(p.id);
-      const row = new Row(p.title, pinned ? "pinned" : "project", () => select(p),
-        [p === selected ? "Active" : pinned ? "Pinned" : recent.includes(p.id) ? "Recent" : "", urls().length > 1 ? p.hub : ""].filter(Boolean).join(" · "));
+      const row = selected === p ? switcher(p) : new Row(p.title, pinned ? "pinned" : "project", () => select(p),
+        pinned ? "Pinned" : recent.includes(p.id) ? "Recent" : "");
+      if (several) row.description = [row.description, p.hub].filter(Boolean).join(" · ");
       row.project = p;
-      row.id = p.id + (selected === p ? "-active" : "");
-      row.tooltip = p.here.thing?.subtitle ?? p.hub;
+      row.id ??= p.id;
+      row.tooltip ??= p.here.thing?.subtitle ?? p.hub;
       row.contextValue = pinned ? "pinnedProject" : "project";
       if (selected === p) {
         row.collapsibleState = vscode.TreeItemCollapsibleState.Expanded;
@@ -231,7 +252,6 @@ export function projectViews(ctx: vscode.ExtensionContext, navs: Navigators, url
   function reset() {
     choices = [];
     extras = [];
-    list.view.description = undefined;
     list.set([]);
     for (const section of sections) section.bind();
     void refresh();
@@ -262,6 +282,10 @@ export function projectViews(ctx: vscode.ExtensionContext, navs: Navigators, url
   void refresh();
   return {
     reset,
+    selectAt(hub: string, at: string) {
+      const p = choices.find((p) => p.hub === hub && p.at === at);
+      if (p) select(p);
+    },
     items(id: string) {
       const rows = [list, ...sections].find((s) => s.id === id)?.roots ?? [];
       return rows.flatMap((r) => [r, ...(r.children ?? [])]);

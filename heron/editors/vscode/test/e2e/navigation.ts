@@ -5,7 +5,7 @@ import type { TreeNode } from "../../src/hub/items";
 import { projectsDoc, projectsHub } from "../projects";
 
 export function navigationTests(it: (name: string, f: () => Promise<void>) => void, getApi: () => HeronApi, until: <T>(what: string, f: () => T | undefined) => Promise<T>) {
-  it("the sidebar opens a project's board with the selected project's key", async () => {
+  it("a board's trail switches projects and keeps the original board with its key", async () => {
     const hub = await projectsHub();
     const settings = vscode.workspace.getConfiguration("sparrow");
     const previous = settings.inspect<string[]>("hubs")?.globalValue;
@@ -28,6 +28,23 @@ export function navigationTests(it: (name: string, f: () => Promise<void>) => vo
       await vscode.commands.executeCommand(command.command, ...(command.arguments ?? []));
       const view = await until("the board", () => api.views().find((v) => v.key?.view === "board"));
       assert.equal(view.key?.input?.value, "p_alpha");
+      const project = await until("the board's project", () => view.page.crumbs?.find((c) => c.project));
+      assert.equal(project.title, "Alpha");
+      assert.equal(view.page.crumbs?.at(-1)?.project, undefined);
+      const other = project.siblings.find((s) => s.title === "Beacon");
+      assert.ok(other);
+      assert.ok(!project.siblings.some((s) => s.at === project.at));
+      await until("the project choices", () => api.destinationItems("projects").find((r) => r.label === "Beacon"));
+      await view.receive({ t: "place", at: other.at + "?state.hidden=true" });
+      assert.ok(!api.views().some((v) => v.key?.input?.value === "p_beacon"));
+      await view.receive({ t: "place", at: other.at });
+      await until("Beacon selected", () => api.destinationItems("projects").find((r) => r.label === "Beacon" && r.command?.command === "sparrow.switchProject"));
+      await until("Beacon open", () => api.views().find((v) => v.key?.input?.value === "p_beacon"));
+      assert.ok(api.views().includes(view));
+      assert.equal(view.key?.input?.value, "p_alpha");
+      assert.equal(view.page.crumbs?.find((c) => c.project)?.title, "Alpha");
+      await view.receive({ t: "place", at: project.at });
+      await until("Alpha selected again", () => api.destinationItems("projects").find((r) => r.label === "Alpha" && r.command?.command === "sparrow.switchProject"));
     } finally {
       await vscode.commands.executeCommand("workbench.action.closeAllEditors");
       await settings.update("hubs", previous, vscode.ConfigurationTarget.Global);
@@ -50,6 +67,26 @@ export function navigationTests(it: (name: string, f: () => Promise<void>) => vo
       assert.ok(command);
       await vscode.commands.executeCommand(command.command, ...(command.arguments ?? []));
     };
+    const switchByName = async (view: string, current: string, next: string) => {
+      const active = await row(view, current);
+      assert.equal(active.command?.command, "sparrow.switchProject");
+      assert.match(String(active.description), /Switch/);
+      assert.match(active.accessibilityInformation?.label ?? "", /switch project/i);
+      if (view !== "projects") assert.equal(api.destinationItems(view)[0], active);
+      const w = vscode.window as unknown as { showQuickPick(items: vscode.QuickPickItem[], options: vscode.QuickPickOptions): Promise<vscode.QuickPickItem | undefined> };
+      const was = w.showQuickPick;
+      w.showQuickPick = async (items, options) => {
+        assert.equal(options.title, "Switch Project");
+        assert.deepEqual(items.filter((i) => i.description === "Current").map((i) => i.label), [current]);
+        return items.find((item) => item.label === next);
+      };
+      try {
+        await press(active);
+      } finally {
+        w.showQuickPick = was;
+      }
+      await until("active " + next, () => api.destinationItems(view).find((r) => r.label === next && r.command?.command === "sparrow.switchProject"));
+    };
     const calls = (suffix: string) => hub.requests.filter((r) => r.path.endsWith("/" + suffix)).map((r) => JSON.parse(r.body));
     try {
       await settings.update("hubs", [hub.url], vscode.ConfigurationTarget.Global);
@@ -69,9 +106,15 @@ export function navigationTests(it: (name: string, f: () => Promise<void>) => vo
       await until("the other article", () => JSON.stringify(edition.page).includes("Harvest time"));
       await api.trails.go(hub.url, "/acme.projects:projects@%22p_alpha%22/field.bulletins:letters?state.letter=%22birds%20%26%20bees%22");
       await until("the original article", () => JSON.stringify(edition.page).includes("Summer nests"));
-      await vscode.commands.executeCommand("sparrow.projects.focus");
+      await switchByName("messages", "Alpha", "Beacon");
+      await row("messages", "Interruptions");
+      assert.equal(calls("subscriptions").at(-1)?.site, "p_beacon");
+      await vscode.commands.executeCommand("sparrow.resources.focus");
       await until("the hidden Messages view to release its entries", () => !api.destinationItems("messages").length);
-      await press(await row("projects", "Beacon"));
+      await switchByName("resources", "Beacon", "Alpha");
+      await until("the selected project's builds", () => calls("listBuilds").find((i) => i.project === "p_alpha"));
+      await vscode.commands.executeCommand("sparrow.projects.focus");
+      await switchByName("projects", "Alpha", "Beacon");
       await vscode.commands.executeCommand("sparrow.messages.focus");
       await row("messages", "Interruptions");
       await press(fruit); // The old project's row has been retired.
@@ -79,6 +122,7 @@ export function navigationTests(it: (name: string, f: () => Promise<void>) => vo
       assert.deepEqual(calls("acknowledge"), []);
       assert.equal(calls("latest").length, 3);
       assert.ok(api.views().includes(edition));
+      assert.equal(edition.key?.input?.value, "p_alpha");
       assert.match(JSON.stringify(edition.page), /Summer nests/);
       assert.deepEqual(folders(), before);
       assert.ok(vscode.window.terminals.includes(terminal));

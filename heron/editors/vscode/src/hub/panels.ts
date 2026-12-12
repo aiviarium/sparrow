@@ -153,7 +153,10 @@ class Editor implements OpenView, vscode.Disposable {
     if (m.t !== "ready" && m.t !== "theme" && m.t !== "scroll") this.transient = false; // worked in, it is kept
     if (m.t === "reopen") return this.start(true);
     if (m.t === "signIn") return this.deps.signIn(this.hub);
-    if (m.t === "place") return this.deps.trails?.()?.go(this.hub, m.at);
+    if (m.t === "place") {
+      if (!this.session.crumbs?.some((c) => c.at === m.at || c.siblings.some((s) => s.at === m.at))) return;
+      return this.deps.trails?.()?.go(this.hub, m.at);
+    }
     if (m.t === "ready") void this.panel.webview.postMessage({ t: "target", target: this.target });
     return this.session.receive(m);
   }

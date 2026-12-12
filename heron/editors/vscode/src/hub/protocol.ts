@@ -7,6 +7,7 @@
 // does: the webview keeps the part it drew for an id, with what the person entered, chose and scrolled, and the host
 // names the element by it.
 import type { MdBlock, Tone, Tree } from "../../../../../go/cmd/sparrow/shell/view.js";
+import type { Crumb } from "./target";
 
 export type { MdBlock, Tone, Tree };
 export type Emphasis = "primary" | "secondary" | "quiet" | "danger";
@@ -262,12 +263,7 @@ export interface Overlay {
 }
 
 /** One place of the trail, with its siblings. */
-export interface CrumbV {
-  title: string;
-  icon?: string;
-  at: string;
-  siblings: { title: string; icon?: string; at: string }[];
-}
+export type CrumbV = Crumb;
 
 /** What a webview draws for a view. */
 export interface Page {

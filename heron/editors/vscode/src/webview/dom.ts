@@ -128,7 +128,7 @@ export function menu(from: HTMLElement, items: Cmd[] | { label: string; icon?: s
     }
   };
   const away = (ev: Event) => {
-    if (!list.contains(ev.target as Node)) close();
+    if (!list.contains(ev.target as Node) && !from.contains(ev.target as Node)) close();
   };
   list.addEventListener("keydown", keys);
   setTimeout(() => document.addEventListener("mousedown", away, true));

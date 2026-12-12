@@ -255,6 +255,7 @@ navigation: section {
 
     workspace_scope: rule(parts.renderer) {
       should {{ show, while a person is inside a workspace, its places in place of the root's, with the workspace in the trail and its siblings to switch to, and keep the tabs a person opened there apart from those of other workspaces }}
+      then {{ in the shell, choosing the workspace name, its mark or its switch icon opens the same menu of links to the current workspace and its siblings. A thing's siblings come from the same collection under the same parent. With no other choice the name links directly to the workspace }}
     }
 
     trail: rule(parts.renderer) {

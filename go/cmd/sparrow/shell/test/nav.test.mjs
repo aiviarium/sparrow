@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { describe, request } from '../view.js'
 import {
-  badgeCall, badgeOf, children, formatLocation, grouped, index, isThingLink, isWorkspace, kindOfNode, opens, parseLocation, place, plainTitle, rank, scope, titleOf, viewKey, walk,
+  badgeCall, badgeOf, children, formatLocation, grouped, index, isThingLink, isWorkspace, kindOfNode, opens, parseLocation, place, plainTitle, rank, scope, siblingPlaces, titleOf, viewKey, walk,
 } from '../nav.js'
 import { openapi } from './facet.mjs'
 
@@ -93,6 +93,20 @@ test('a place with a node to browse under it is a workspace, which scopes the pl
   assert.deepEqual([where[2].held.value, where[2].held.schema.$ref], ['h_1', '#/components/schemas/acme.hosts.HostId'])
   assert.equal(walk(hm, hnav, [{ facet: 'acme.hosts', node: 'logs' }]).length, 0)
   assert.equal(walk(hm, hnav, [{ facet: 'acme.hosts', node: 'main' }, { facet: 'acme.hosts', node: 'settings', key: 'x' }]).length, 1)
+})
+
+test('switching things keeps the collection and typed keys, with no fallback to nearby nodes', () => {
+  const parent = { facet: 'acme.hosts', node: 'main' }
+  const here = { facet: 'acme.hosts', node: 'hosts', key: 'h_1' }
+  const [, host] = walk(hm, hnav, [parent, here])
+  const entry = (id) => ({ id, key: JSON.stringify(id), title: 'North' })
+  assert.deepEqual(siblingPlaces(hm, host), [])
+  assert.deepEqual(siblingPlaces(hm, host, [entry('h_1'), entry(undefined), entry(null)]), [])
+  const [next] = siblingPlaces(hm, host, [entry('h_1'), entry('h/2')])
+  assert.deepEqual(next, { label: 'North', place: { ...here, key: 'h/2' } })
+  assert.deepEqual(parseLocation(formatLocation({ places: [parent, next.place] })).places, [parent, next.place])
+  const [, list] = walk(hm, hnav, [parent, { facet: 'acme.hosts', node: 'hosts' }])
+  assert.deepEqual(siblingPlaces(hm, list).map((s) => s.place.node), ['settings'])
 })
 
 test('a workspace puts its home first, its places to browse, and the others beside; the root has the settings apart', () => {

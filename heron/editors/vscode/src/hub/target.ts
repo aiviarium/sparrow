@@ -37,6 +37,8 @@ export function editorTitle(area: string | undefined, title: string): string {
 /** One place of a trail, with its siblings to switch to. */
 export interface Crumb {
   title: string;
+  /** A project choice. Its name opens the switcher with its own page first. */
+  project?: boolean;
   /** A codicon's name. */
   icon?: string;
   /** Its location text, which `go` opens. */

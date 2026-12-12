@@ -134,9 +134,13 @@ html[data-signed=in] #gate, html[data-signed=out] #app { display: none; }
 .nav-badge.has { display: inline-flex; }
 .nav-badge .badge { font-size: 0.72rem; padding: 0 0.4rem; }
 .aside { margin-top: 1rem; border-top: 1px solid var(--line); padding-top: 0.25rem; }
-.workspace { display: flex; align-items: center; gap: 0.5rem; padding: 0.4rem 0.4rem 0.6rem; border-bottom: 1px solid var(--line); margin-bottom: 0.4rem; }
-.workspace .back { display: grid; place-items: center; width: 1.75rem; height: 1.75rem; border-radius: 6px; color: var(--muted); }
+.workspace { display: flex; align-items: center; gap: 0.25rem; min-width: 0; padding-bottom: 0.6rem; border-bottom: 1px solid var(--line); margin-bottom: 0.4rem; }
+.workspace .back { display: grid; place-items: center; flex: none; width: 2rem; height: 2.5rem; border-radius: 6px; color: var(--muted); }
 .workspace .back:hover { background: var(--hover); color: var(--text); text-decoration: none; }
+.ws-switch { display: flex; align-items: center; flex: 1; min-width: 0; gap: 0.55rem; min-height: 2.5rem; padding: 0.35rem 0.55rem; border-radius: 7px; color: var(--text); text-align: left; cursor: pointer; }
+button.ws-switch { background: var(--surface); border: 1px solid var(--line-strong); }
+.ws-switch:hover, .ws-switch[aria-expanded=true] { background: var(--hover); border-color: var(--muted); text-decoration: none; }
+.ws-switch > .icon { color: var(--muted); }
 .ws-title { color: var(--text); flex: 1; min-width: 0; font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ws-mark { display: grid; color: var(--accent-ink); }
 
@@ -149,7 +153,8 @@ html[data-signed=in] #gate, html[data-signed=out] #app { display: none; }
 #crumbs li { display: flex; align-items: center; min-width: 0; }
 #crumbs li + li::before { content: '/'; color: var(--line-strong); margin: 0 0.4rem; }
 #crumbs li:last-child { min-width: 0; }
-#crumbs a, #crumbs span { overflow: hidden; text-overflow: ellipsis; color: var(--muted); }
+#crumbs :where(li > a:not(.ws-switch), li > span) { overflow: hidden; text-overflow: ellipsis; color: var(--muted); }
+#crumbs .ws-switch:focus-visible { outline-offset: -2px; }
 #crumbs a:hover { color: var(--text); text-decoration: none; }
 #crumbs [aria-current=page] { color: var(--text); font-weight: 600; }
 .finder { display: inline-flex; align-items: center; gap: .38rem; padding: .35rem; background: transparent; border: 0; border-radius: 6px; color: var(--muted); cursor: pointer; white-space: nowrap; }
@@ -564,9 +569,11 @@ dialog.palette .panel { width: min(40rem, calc(100vw - 1.5rem)); padding: 0; ove
 #pal-list li[role=option] kbd { font-size: 0.7rem; }
 .pal-foot { display: flex; gap: 1rem; padding: 0.5rem 1rem; border-top: 1px solid var(--line); color: var(--muted); font-size: 0.8rem; }
 .pal-foot kbd { margin-right: 0.2rem; }
-.menu { position: fixed; inset: auto; margin: 0; min-width: 12rem; max-width: 20rem; padding: 0.3rem; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--text); box-shadow: var(--shadow); }
-.menu button { display: flex; align-items: center; gap: 0.6rem; width: 100%; padding: 0.4rem 0.6rem; border: 0; background: none; border-radius: 6px; cursor: pointer; text-align: left; color: inherit; }
-.menu button:hover, .menu button:focus-visible { background: var(--hover); outline: none; }
+.menu { position: fixed; inset: auto; margin: 0; min-width: min(12rem, 100vw - 16px); max-width: min(20rem, 100vw - 16px); padding: 0.3rem; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--text); box-shadow: var(--shadow); }
+.menu [role=menuitem] { display: flex; align-items: center; gap: 0.6rem; width: 100%; padding: 0.4rem 0.6rem; border: 0; background: none; border-radius: 6px; cursor: pointer; text-align: left; color: inherit; overflow-wrap: anywhere; }
+.menu [role=menuitem]:is(:hover, :focus-visible) { background: var(--hover); outline: none; text-decoration: none; }
+.menu:has(a[aria-current]) { min-width: min(max(12rem, var(--trigger-width)), 100vw - 16px); }
+.menu a[aria-current] { flex-direction: row-reverse; justify-content: space-between; font-weight: 600; }
 .menu button.danger { color: var(--error); }
 .menu button:disabled { opacity: 0.5; cursor: not-allowed; }
 .menu hr { margin: 0.25rem 0; }
@@ -596,7 +603,8 @@ dialog.palette .panel { width: min(40rem, calc(100vw - 1.5rem)); padding: 0; ove
   .title-row h1 { font-size: 1.3rem; }
   dialog.modal .panel { width: calc(100vw - 1rem); }
   dialog.palette { margin-top: 4vh; }
-  #crumbs li:not(:nth-last-child(2)):not(:only-child) { display: none; }
+  #crumbs li:not(.on-small) { display: none; }
+  .menu a[role=menuitem] { min-height: 2.75rem; }
   #crumbs li + li::before { display: none; }
   .lane .row-acts, .entries.grid .row-acts { position: static; box-shadow: none; background: transparent; }
   .board { scroll-snap-type: x proximity; }

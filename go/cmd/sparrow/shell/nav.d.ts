@@ -1,6 +1,6 @@
 // The types of nav.js, written by hand: the hub's navigation as places to move through, what choosing one opens, the location text
 // and the palette's ranking (sparrow.views.navigation). Keep it exact: test/nav.test.mjs checks that it declares every export of nav.js.
-import type { State, CollectionNode, CollectionJson, LinkNode, Method, Model, Node, Path, Schema, SourceJson, Typed, ViewJson, ViewLinkJson, ViewNode } from './view.js'
+import type { State, CollectionNode, CollectionJson, Entry, LinkNode, Method, Model, Node, Path, Schema, SourceJson, Typed, ViewJson, ViewLinkJson, ViewNode } from './view.js'
 
 export type NodeKind = 'page' | 'area' | 'collection' | 'set'
 export type Purpose = 'home' | 'browse' | 'operate' | 'configure'
@@ -107,6 +107,7 @@ export const heldUnder: (m: Model, entry: ChainEntry) => Typed | undefined
 export function isWorkspace(m: Model, nav: Navigation, node: NavNode, thing?: boolean): boolean
 /** The places a person sees: those of the deepest workspace they're in, or the root's. */
 export function scope(m: Model, nav: Navigation, chain: ChainEntry[]): { at: number; nodes: NavNode[] }
+export function siblingPlaces(m: Model, c: ChainEntry, entries?: Entry[]): { label: string; icon?: string; place: PlaceRef }[]
 /** Nodes in sections by their `group`. */
 export function grouped(nodes: NavNode[]): { group?: string; nodes: NavNode[] }[]
 /** Nodes placed by their purpose. */

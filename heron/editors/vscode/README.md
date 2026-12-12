@@ -67,8 +67,11 @@ extension says so with a button that opens the setting, and stays stopped until 
   **Heron: Generate…** (pick the targets; none runs them all) run `heron` as a task in the
   terminal. **Heron: Restart Language Server** restarts the server.
 - **Projects.** Open **Projects** in the Activity Bar and use **Sparrow: Add Hub…**.
-  Sign in if the hub asks. Select a project or run **Sparrow: Switch Project…** even
-  with no folder open. Pin a project from its context menu to keep it near the top.
+  Sign in if the hub asks. Select a project even with no folder open. Click its name
+  in **Projects**, **Resources**, **Messages** or **Jobs** to switch, or run
+  **Sparrow: Switch Project…**. In an open view, click the project name above the
+  title to open its overview or switch to a sibling project.
+  Pin a project from its context menu to keep it near the top.
   Switching leaves workspace folders, terminals and unsaved editors in place. Open
   views stay with their original project.
 - **Resources and Messages.** When a project offers them, each has its own Activity

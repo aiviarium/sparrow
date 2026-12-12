@@ -1,4 +1,4 @@
-import type { FromWebview, Overlay, Page, ToWebview } from "../hub/protocol";
+import type { CrumbV, FromWebview, Overlay, Page, ToWebview } from "../hub/protocol";
 import { attrs, avatar, badge, commandBar, h, icon, menu, picture, plainButton, problem, say, skeleton, time, to } from "./dom";
 import { fill, idsIn, sweep } from "./draw";
 import { fillOptions } from "./form";
@@ -16,12 +16,24 @@ const body = h("div", "view");
 const foot = h("div", "foot");
 root.append(top, body, foot);
 
+function projectButton(c: CrumbV, heading = false) {
+  const open = () => send({ t: "place", at: c.at });
+  const mark = heading ? undefined : c.icon;
+  if (!c.siblings.length) return plainButton(c.title, mark, open, "btn quiet");
+  const pick = plainButton(c.title, mark, () => menu(pick, [
+    { label: `Open ${c.title}`, icon: "home", on: open },
+    ...c.siblings.map((s) => ({ label: s.title, icon: s.icon, on: () => send({ t: "place", at: s.at }) })),
+  ]), "btn quiet project", "Switch Project…");
+  pick.append(icon("chevron-down"));
+  return attrs(pick, { "aria-label": `Switch project from ${c.title}`, "aria-haspopup": "menu", "aria-expanded": "false" });
+}
+
 function header(p: Page) {
   const trail = attrs(h("nav", "crumbs"), { "aria-label": "Location" });
   const crumbs = p.crumbs ?? [];
   const current = crumbs.at(-1);
   const sameTitle = current?.title === p.title;
-  const choose = (c: NonNullable<Page["crumbs"]>[number]) => {
+  const choose = (c: CrumbV) => {
     const pick = plainButton("", "chevron-down", () => menu(pick, c.siblings.map((s) => ({
       label: s.title, icon: s.icon, current: s.at === c.at, on: () => send({ t: "place", at: s.at }),
     }))), "btn quiet icon-only", "Other places");
@@ -29,14 +41,19 @@ function header(p: Page) {
   };
   for (const c of sameTitle ? crumbs.slice(0, -1) : crumbs) {
     if (trail.children.length) trail.append(icon("chevron-right"));
+    if (c.project) {
+      trail.append(projectButton(c));
+      continue;
+    }
     trail.append(plainButton(c.title, c.icon, () => send({ t: "place", at: c.at }), "btn quiet"));
     if (c.siblings.length) trail.append(choose(c));
   }
   const hd = p.heading;
   const meta = hd && h("div", "meta", hd.status && badge(hd.status), ...(hd.badges ?? []).map(badge), hd.person, hd.time && time(hd.time));
   const subtitle = hd?.subtitle ?? p.subtitle;
+  const title = sameTitle && current?.project ? projectButton(current, true) : p.title;
   const head = h("header", "heading", hd?.image ? picture(hd.image) : hd?.person ? avatar(hd.person) : p.icon && icon(p.icon),
-    h("div", "titles", h("h1", "title", p.title, sameTitle && !!current?.siblings.length && choose(current)), subtitle && h("div", "subtitle", subtitle), meta),
+    h("div", "titles", h("h1", "title", title, sameTitle && !current?.project && !!current?.siblings.length && choose(current)), subtitle && h("div", "subtitle", subtitle), meta),
     commandBar(p.actions));
   top.replaceChildren(h("div", "", !!trail.children.length && trail, head, p.summary && h("p", "summary", p.summary), p.said && h("p", "said", p.said)));
 }

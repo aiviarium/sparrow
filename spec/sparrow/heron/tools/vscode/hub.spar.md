@@ -141,10 +141,12 @@ views, so the two draw one view each in their own way and make the same calls.
 
 <rule id="hub_projects" refs="system.editor_extension">
 <must>offer Projects even in an empty window, with sign-in, a switcher, recent and pinned projects from the current navigation. Remember choices by hub, account, facet, kind and key. Choosing one scopes the places shown in place, keeping folders, terminals and open editors with their original inputs. Opening another kind of thing leaves the choice alone. Keep explicit workspace and new window actions</must>
+<then>in the trail of an open view, the project name offers its own page and its sibling projects together. Choosing a project there opens it and selects it in the sidebar. The trail of the original editor still names its own project</then>
 </rule>
 
 <rule id="hub_containers" refs="system.editor_extension">
-<must>give Projects, Resources and Messages separate Activity Bar entries with distinct icons by default. Keep Hubs secondary under Projects and Jobs in the panel. Show the active project and offer the switcher in each place. Respect the person's arrangement and show a destination only when the project offers it</must>
+<must>give Projects, Resources and Messages separate Activity Bar entries with distinct icons by default. Keep Hubs secondary under Projects and Jobs in the panel. In each place, show the active project's name as a control that opens the switcher, with a visible cue. Keep the project's overview within reach. Respect the person's arrangement and show a destination only when the project offers it</must>
+<then>selecting the active name opens the choice of projects. Selecting another project in Projects still switches directly</then>
 </rule>
 
 <rule id="hub_destinations" refs="system.editor_extension">

@@ -1,6 +1,6 @@
 // The shell around a view: the sidebar of the hub's navigation, the trail of where a person is, the page of the hub's facets and the command
 // palette (sparrow.views.navigation). The places and what they open come from nav.js; this draws them.
-import { badgeCall, badgeOf, children, formatLocation, grouped, heldUnder, kindOfNode, nodeKey, place, rank, scope, titleOf } from './nav.js'
+import { badgeCall, badgeOf, children, formatLocation, grouped, heldUnder, kindOfNode, nodeKey, place, rank, scope, siblingPlaces, titleOf } from './nav.js'
 import { listed, lostAccess } from './view.js'
 import { $, chip, count, el, env, icon, menu, modal, mod, note, put, tile } from './dom.js'
 import { runCommand } from './draw.js'
@@ -86,21 +86,26 @@ export function drawSide() {
 
 function switches(c, prefix) {
   const before = prefix.slice(0, -1)
-  const to = (place) => () => env.go(hrefOfPlaces([...before, place]))
-  if (c.thing) return env.siblings(c).filter((e) => e.key !== JSON.stringify(c.key))
-    .map((e) => ({ label: e.title, run: to({ ...placeOf(c), key: e.id }) }))
-  return c.siblings.filter((n) => n !== c.node)
-    .map((n) => ({ label: titleOf(env.model, n), icon: n.icon, run: to({ facet: n.facet, node: n.id }) }))
+  return siblingPlaces(env.model, c, c.thing ? env.siblings(c) : undefined)
+    .map(({ label, icon, place }) => ({ label, icon, href: hrefOfPlaces([...before, place]) }))
 }
 
-// The workspace a person is in: its name, a way back to the places above it and a way to switch to a sibling.
-function workspaceHead(c, at, prefix) {
+// The same target in the sidebar and the trail. Keep the current workspace a link, too.
+function workspaceSwitch(c, prefix) {
   const title = titleOfPlace(c)
-  const above = at > 0 ? hrefOfPlaces(prefix.slice(0, -1)) : '#/'
-  const sw = el('button', { type: 'button', class: 'btn emph-quiet icon-only', 'aria-label': 'Switch workspace', title: 'Switch workspace' }, icon('chevrons-up-down'))
+  const href = hrefOfPlaces(prefix)
+  const name = [el('span', { class: 'ws-mark' }, c.thing ? tile(title) : mark(c.node)), el('span', { class: 'ws-title' }, title)]
   const others = switches(c, prefix)
-  if (others.length) menu(sw, others, { align: 'start' })
-  return el('div', { class: 'workspace' }, el('a', { class: 'back', href: above, 'aria-label': 'Up to ' + (at > 0 ? titleOfPlace(env.chain[at - 1]) : 'the hub') }, icon('arrow-left')), el('span', { class: 'ws-mark' }, c.thing ? tile(title) : mark(c.node)), el('a', { class: 'ws-title', href: hrefOfPlaces(prefix) }, title), others.length > 0 && sw)
+  if (!others.length) return el('a', { class: 'ws-switch', href, title }, name)
+  const label = 'Switch workspace from ' + title
+  const sw = el('button', { type: 'button', class: 'ws-switch', 'aria-label': label, title: label }, name, icon('chevrons-up-down'))
+  menu(sw, [{ label: title, icon: 'check', href, current: true }, { divider: true }, ...others], { align: 'start' })
+  return sw
+}
+
+function workspaceHead(c, at, prefix) {
+  const above = at > 0 ? hrefOfPlaces(prefix.slice(0, -1)) : '#/'
+  return el('div', { class: 'workspace' }, el('a', { class: 'back', href: above, 'aria-label': 'Up to ' + (at > 0 ? titleOfPlace(env.chain[at - 1]) : 'the hub') }, icon('arrow-left')), workspaceSwitch(c, prefix))
 }
 
 // -- The trail.
@@ -116,12 +121,16 @@ export function drawCrumbs(pageTitle) {
   const covered = workspace <= 0 && !env.loc.view && env.loc.api === undefined && !env.loc.bad &&
     chain.every((c, i) => !c.thing || i === workspace)
   $('top').classList.toggle('in-sidebar', covered)
+  const mobile = workspace >= 0 ? workspace + 1 : Math.max(0, crumbs.length - 2)
   const list = el('ol', {}, crumbs.map((c, i) => {
     const last = i === crumbs.length - 1
-    const sibs = c.c ? switches(c.c, chain.slice(0, c.i + 1).map(placeOf)) : []
+    const attrs = { class: i === mobile ? 'on-small' : '' }
+    const prefix = chain.slice(0, i).map(placeOf)
+    if (c.c && c.i === workspace) return el('li', attrs, workspaceSwitch(c.c, prefix))
+    const sibs = c.c ? switches(c.c, prefix) : []
     const sw = sibs.length > 0 && el('button', { type: 'button', class: 'btn emph-quiet icon-only small', 'aria-label': 'Switch from ' + c.text, title: 'Switch' }, icon('chevron-down'))
     if (sw) menu(sw, sibs, { align: 'start' })
-    return el('li', {}, c.href && !last ? el('a', { href: c.href }, c.text) : el('span', { 'aria-current': last ? 'page' : undefined }, c.text), sw)
+    return el('li', attrs, c.href && !last ? el('a', { href: c.href }, c.text) : el('span', { 'aria-current': last ? 'page' : undefined }, c.text), sw)
   }))
   put($('crumbs'), list)
 }

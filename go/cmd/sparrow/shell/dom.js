@@ -177,16 +177,19 @@ export function confirmCode(question) {
 
 // -- Menus.
 
-/** A menu of commands under a button, which closes on a choice, outside it and on Escape; Arrow keys move through it. `items` is [{label, icon, danger, run}] or `{divider}`. */
+/** A menu of commands and links under a button. It closes on a choice, outside it and on Escape. Arrow keys move through it. */
 export function menu(trigger, items, { align = 'end' } = {}) {
   const list = el('div', { class: 'menu', role: 'menu', popover: 'auto' })
-  const entries = items.map((it) => it.divider
-    ? el('hr', { role: 'separator' })
-    : el('button', { type: 'button', role: 'menuitem', class: it.danger ? 'danger' : '', disabled: it.disabled, onclick: () => { list.hidePopover(); it.run() } }, icon(it.icon), it.label))
+  const entries = items.map((it) => {
+    if (it.divider) return el('hr', { role: 'separator' })
+    if (it.href) return el('a', { href: it.href, role: 'menuitem', 'aria-current': it.current ? 'true' : undefined, onclick: () => list.hidePopover() }, icon(it.icon), it.label)
+    return el('button', { type: 'button', role: 'menuitem', class: it.danger ? 'danger' : '', disabled: it.disabled, onclick: () => { list.hidePopover(); it.run() } }, icon(it.icon), it.label)
+  })
   list.append(...entries)
-  const buttons = () => entries.filter((x) => x.tagName === 'BUTTON' && !x.disabled)
+  const enabled = () => entries.filter((x) => x.getAttribute('role') === 'menuitem' && !x.disabled)
   list.addEventListener('keydown', (ev) => {
-    const b = buttons()
+    if (ev.key === ' ' && ev.target.tagName === 'A') { ev.preventDefault(); ev.target.click(); return }
+    const b = enabled()
     const at = b.indexOf(document.activeElement)
     const to = { ArrowDown: b[(at + 1) % b.length], ArrowUp: b[(at + b.length - 1) % b.length], Home: b[0], End: b.at(-1) }[ev.key]
     if (to) { ev.preventDefault(); to.focus() }
@@ -195,20 +198,23 @@ export function menu(trigger, items, { align = 'end' } = {}) {
     trigger.setAttribute('aria-expanded', String(ev.newState === 'open'))
     if (ev.newState === 'open') {
       const r = trigger.getBoundingClientRect()
+      list.style.setProperty('--trigger-width', r.width + 'px')
       const left = align === 'end' ? r.right - list.offsetWidth : r.left
       list.style.left = Math.max(8, Math.min(left, innerWidth - list.offsetWidth - 8)) + 'px'
       const below = innerHeight - r.bottom
       const up = below < list.scrollHeight + 12 && below < r.top
       list.style.maxHeight = Math.max(0, (up ? r.top : below) - 12) + 'px'
       list.style.top = (up ? r.top - list.offsetHeight - 4 : r.bottom + 4) + 'px'
-      buttons()[0]?.focus()
+      enabled()[0]?.focus()
     } else trigger.focus({ preventScroll: true })
   })
   trigger.setAttribute('aria-haspopup', 'menu')
   trigger.setAttribute('aria-expanded', 'false')
+  // The browser must know which button owns the popover. Otherwise a second
+  // press dismisses it on pointer down and reopens it on click.
+  trigger.popoverTargetElement = list
   trigger.addEventListener('click', () => {
     if (!list.isConnected) document.body.append(list)
-    list.togglePopover()
   })
   list.addEventListener('toggle', (ev) => { if (ev.newState === 'closed') list.remove() })
   return { list, dispose: () => list.remove() }
