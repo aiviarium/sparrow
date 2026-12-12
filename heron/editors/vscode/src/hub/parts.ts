@@ -5,7 +5,7 @@
 import { bridge, type Bridge } from "../../../../../go/cmd/sparrow/shell/code.js";
 import {
   along, bulkOf, checkForm, choose, contentOf, eachOf, entryOf, groupCommands, groupEntries, isChosen, keyed, lanes, metricOf, nest, present, recordOf,
-  reloadable, searchEntries, sortEntries, sortWay, startValues,
+  progressRead, reloadable, searchEntries, sortEntries, sortWay, startValues,
   type At, type Body, type CollectionNode, type ContentNode, type DisplayJson, type EmbedNode, type Entry, type Facet, type FormEntry, type FormNode, type InputNode,
   type LinkNode, type MetricNode, type Model, type Node, type RecordNode, type RecordView, type Schema, type ShowNode,
 } from "../../../../../go/cmd/sparrow/shell/view.js";
@@ -84,7 +84,11 @@ export class CollectionPart extends Part<CollectionNode> {
     this.reverse = memo?.reverse ?? false;
     this.limit = memo?.limit ?? shown;
     this.chosen = new Set(memo?.chosen ?? []);
-    this.feed = new CollectionFeed(scope.calls, n, this.changed, memo?.filters ?? {});
+    this.feed = new CollectionFeed(scope.calls, n, this.changed, memo?.filters ?? {}, () => {
+      for (const p of scope.s.parts.values()) {
+        if (p.scope === scope && !id.startsWith(p.id + "/") && progressRead(p.n)) p.reload();
+      }
+    });
   }
   start() {
     void choicesFor(this, this.n.filters).then((o) => ((this.options = o), this.changed()));

@@ -2,11 +2,12 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { plan, type CollectionNode, type Model, type Progress } from "../../../../../go/cmd/sparrow/shell/view.js";
 import { CollectionFeed } from "../../src/hub/feed";
+import { Session } from "../../src/hub/session";
 import { Hub, readModel } from "../../src/hub/hub";
 import { tailText, Watches, type ShowLog } from "../../src/hub/watches";
 import { doc, path, row, work } from "../work";
 import { fakeHub } from "../fakehub";
-import { fakeCalls, feed, settle } from "../harness";
+import { fakeCalls, fakeHost, feed, settle } from "../harness";
 
 const secrets = { get: async () => undefined, store: async () => {}, delete: async () => {} };
 function log(model: Model, id = "build-3"): CollectionNode {
@@ -135,4 +136,37 @@ test("a single long line cannot overflow the Output tail", () => {
   const text = tailText([{ title: "x".repeat(90000) }, { title: "finished" }]);
   assert.equal(text.length, 65536);
   assert.ok(text.endsWith("\nfinished\n"));
+});
+
+test("progress refreshes a record once per burst without replaying a command or reopening the log", async () => {
+  const m = readModel(doc);
+  const methods = m.facets["acme.work"].methods;
+  methods[9] = { ...methods[8], id: 9, name: "get", path: "/get", idempotent: true, input: { type: "null" }, output: { type: "string" }, outStream: false };
+  methods[10] = { ...methods[9], id: 10, name: "start", path: "/start", effect: "run" };
+  const events = feed<unknown>();
+  const calls = fakeCalls(m, { get: () => "Running", events: () => events.items });
+  const session = new Session({ hub: "https://work.example", facet: "acme.work", host: fakeHost().host, delay: 0 }, () => {}, "Work");
+  const view = work("build-7");
+  view.body.unshift({ show: { call: { method: 9 } } }, { action: { call: { method: 10 }, label: "Start" } });
+  try {
+    session.update({ calls: { ...calls, watches: new Watches(session.env.hub) }, view });
+    await session.receive({ t: "ready" });
+    await settle();
+    const seen = () => calls.log.map((c) => c.method);
+    assert.deepEqual(seen(), ["get", "events"]);
+    events.push({ done: 1 });
+    events.push({ done: 2 });
+    events.push(row(1));
+    await settle(600);
+    assert.deepEqual(seen(), ["get", "events", "get"]);
+    events.push({}); // A state change with neither a line nor progress.
+    await settle(600);
+    assert.deepEqual(seen(), ["get", "events", "get", "get"]);
+    events.push({ done: 3 });
+    events.end();
+    await settle();
+    assert.deepEqual(seen(), ["get", "events", "get", "get", "get"]);
+  } finally {
+    session.dispose();
+  }
 });

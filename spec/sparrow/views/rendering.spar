@@ -248,6 +248,11 @@ rendering: section {
       may {{ share that read among the clients of the same view input on one hub for one caller. On reconnect set only the unbound optional input field at `after`, of the key's type, to the last sequence seen. Keep a bounded tail in order, ignoring repeated sequences. Read `done` and `total` as numbers and `note` as text from each stream item where present, including items without a log entry }}
       then {{ a client that does not follow logs still draws the ordinary collection. Ignore incompatible follow information on a read. Draw a note for a follow that names an operation of any other effect. A follow never starts or repeats an action, and ending the read never cancels the work }}
     }
+
+    follow_progress: rule(parts.renderer) {
+      when {{ a renderer follows a log beside a record }}
+      should {{ bring the record up to date on progress, on a stream item without a log entry and when the read ends. Group reports that come together. Read again only idempotent calls of effect `read` with a single result, without opening the log again }}
+    }
   }
 
   @display("Records")

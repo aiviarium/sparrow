@@ -1,6 +1,6 @@
 // One read of a log per hub, login and bound input. Only the read lives
 // here. Starting, retrying and cancelling work stay with the view's commands.
-import { inputOf, keep, progressOf, type CollectionNode, type Entry, type Model, type Progress } from "../../../../../go/cmd/sparrow/shell/view.js";
+import { inputOf, keep, progressOf, thingsOf, type progressUpdates, type CollectionNode, type Entry, type Model, type Progress } from "../../../../../go/cmd/sparrow/shell/view.js";
 import { problemV } from "./blocks";
 import type { Calls } from "./hub";
 import type { Status } from "./protocol";
@@ -12,7 +12,10 @@ export interface LogOutput {
 }
 
 export type ShowLog = (hub: string, facet: string, title: string) => LogOutput;
-type Reader = (status: Status, entries: Entry[]) => void;
+interface Reader {
+  draw(status: Status, entries: Entry[]): void;
+  updates?: ReturnType<typeof progressUpdates>;
+}
 
 // Two sets may fill the same input in different orders.
 function sorted(_name: string, v: unknown) {
@@ -35,12 +38,12 @@ class Watch {
 
   add(read: Reader) {
     this.readers.add(read);
-    read(this.status, this.entries);
+    read.draw(this.status, this.entries);
   }
 
   private send(status: Status) {
     this.status = status;
-    for (const read of this.readers) read(status, this.entries);
+    for (const read of this.readers) read.draw(status, this.entries);
   }
 
   async start(calls: Calls) {
@@ -61,9 +64,11 @@ class Watch {
           this.send(this.status);
         }
         if (changed || progress) this.output?.update(this.entries, progress);
+        if (progress || !thingsOf(model, node, x).length) for (const read of this.readers) read.updates?.report();
       }
       if (ac.signal.aborted) return;
       this.send({ state: "ended" });
+      for (const read of this.readers) read.updates?.finish();
       this.output?.end();
     } catch (e) {
       if (!ac.signal.aborted) this.stop({ state: "error", error: problemV(model, node.f, e) });
@@ -75,6 +80,10 @@ class Watch {
     this.output?.dispose();
     this.output = undefined;
     this.entries = [];
+    for (const read of this.readers) {
+      if (status.state === "error") read.updates?.finish();
+      else read.updates?.stop();
+    }
     this.send(status);
   }
 }
@@ -94,6 +103,7 @@ export class Watches {
     }
     watch.add(read);
     return () => {
+      read.updates?.stop();
       if (!watch.readers.delete(read) || watch.readers.size || this.byInput.get(key) !== watch) return;
       this.byInput.delete(key);
       watch.stop();

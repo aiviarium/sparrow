@@ -2,7 +2,7 @@
 // shape, empty in words and failing in its place with a way to try again (sparrow.views.rendering.collections, rendering.calls).
 import {
   along, bulkOf, choose, contentOf, eachOf, emptyFilters, entriesOf, follow, groupCommands, groupEntries, inputOf, isChosen, keep, keyed, lanes, metricOf, nest, nextToken, onReopen, present,
-  recordOf, reloadable, searchEntries, sortEntries, sortWay,
+  progressOf, progressRead, progressUpdates, recordOf, reloadable, searchEntries, sortEntries, sortWay, thingsOf,
 } from './view.js'
 import { add, chip, count, el, env, icon, note, put, skeleton, stamp, tile } from './dom.js'
 import { entry, row } from './forms.js'
@@ -37,7 +37,7 @@ function sourced(n, cx, ctx, cls, shape, one, many = async (box, items) => { for
     }
   }
   if (reloadable(n)) {
-    cx.reloaders.add(run)
+    cx.reloaders.set(run, { n, box })
     ctx.life.signal.addEventListener('abort', () => cx.reloaders.delete(run))
   }
   run()
@@ -137,7 +137,7 @@ function recordPart(n, cx, ctx) {
 // -- Collections.
 
 /** The entries of a collection: from its call (a stream's as they come, to `each`) or from the item at hand; `more` is the token of the next page. `start` holds those of the pages before. */
-export async function entriesFrom(n, signal, { ask, start = [], each, until } = {}) {
+export async function entriesFrom(n, signal, { ask, start = [], each, until, progress } = {}) {
   if (!n.me) return { entries: entriesOf(env.model, n) }
   let entries = start
   const resume = () => inputOf(env.model, n, { ...ask, after: entries.at(-1)?.id })
@@ -145,6 +145,7 @@ export async function entriesFrom(n, signal, { ask, start = [], each, until } = 
   if (!n.me.outStream) return { entries: keep(env.model, n, start, out), more: nextToken(env.model, n, out) }
   onReopen(out, () => { if (!n.key) entries = start }) // a stream that opens again says what there is anew
   for await (const x of out) {
+    if (progress && (progressOf(env.model, n, x) || !thingsOf(env.model, n, x).length)) progress.report()
     entries = keep(env.model, n, entries, x)
     each?.(entries)
     if (until?.(entries)) break
@@ -392,8 +393,11 @@ function collectionPart(n, cx, ctx) {
     more.disabled = true
     if (n.stream) status.replaceChildren(live())
     else if (!loaded) status.replaceChildren(skeleton(n.layout === 'grid' || n.layout === 'board' ? 'cards' : 'rows', 4))
+    const progress = n.follow && progressUpdates(() => { if (!signal.aborted) cx.reload(({ n, box }) => !box.contains(root) && progressRead(n)) })
+    if (progress) signal.addEventListener('abort', progress.stop, { once: true })
     try {
       const r = await entriesFrom(n, signal, {
+        progress,
         ask: { query, token: next, filters }, start: next !== undefined ? es : [],
         each: (x) => {
           if (mine !== gen) return
@@ -414,6 +418,7 @@ function collectionPart(n, cx, ctx) {
     } catch (e) {
       if (mine === gen && e.name !== 'AbortError') status.replaceChildren(failure(n.f, e, () => run(next)))
     } finally {
+      if (progress && !signal.aborted) progress.finish()
       if (mine === gen) more.disabled = false
     }
   }
@@ -449,7 +454,7 @@ function collectionPart(n, cx, ctx) {
   add(root, headForm, filters, el('div', { class: 'tools-wrap' }, tools), bulkBar, status, list, showMore, more)
   if (reloadable(n)) {
     const again = () => run()
-    cx.reloaders.add(again)
+    cx.reloaders.set(again, { n, box: root })
     ctx.life.signal.addEventListener('abort', () => cx.reloaders.delete(again))
   }
   run()

@@ -249,6 +249,16 @@ export class Panels implements vscode.Disposable {
     for (const e of this.list() as Editor[]) if (e.hub === hub && e.facet === facet && e !== except) e.session.reload();
   }
 
+  /** After a log ends, refresh queues opened separately from the work. */
+  reloadLists(hub: string, facet: string) {
+    for (const e of this.list() as Editor[]) if (e.hub === hub && e.facet === facet) {
+      for (const p of e.session.parts.values()) {
+        const n = p.n;
+        if (n.t === "collection" && n.me?.effect === "read" && n.me.idempotent) p.reload();
+      }
+    }
+  }
+
   private async panel(title: string, column: vscode.ViewColumn): Promise<vscode.WebviewPanel> {
     const dist = vscode.Uri.joinPath(this.extension, "dist");
     const panel = vscode.window.createWebviewPanel("sparrow.view", title, column, { enableScripts: true, localResourceRoots: [dist], retainContextWhenHidden: true });

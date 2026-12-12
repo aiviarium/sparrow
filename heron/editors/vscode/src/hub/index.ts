@@ -47,7 +47,10 @@ const configured = () => readHubs(settings().get("hubs"));
 const kindOf = (k: vscode.ColorThemeKind): ThemeV["kind"] => (k === vscode.ColorThemeKind.Light ? "light" : k === vscode.ColorThemeKind.Dark ? "dark" : "contrast");
 
 export function activateHubs(ctx: vscode.ExtensionContext): HubApi {
-  const hubs = new Hubs(ctx.secrets, fetch, undefined, jobOutput(ctx, (hub, facet) => changed(hub, facet)));
+  const hubs = new Hubs(ctx.secrets, fetch, undefined, jobOutput(ctx, (hub, facet) => {
+    projects.reload(hub, facet);
+    panels.reloadLists(hub, facet);
+  }));
   const navigators = new Navigators({ hubs, urls: configured, open: (to) => panels.open(to), opened: (hub, at) => rememberPlace(ctx, hub, at) });
   const log = vscode.window.createOutputChannel("Sparrow");
   // The files of a facet are a file system of the scheme `sparrow` from the start, so a window opened onto them works before a tree is shown.

@@ -1,7 +1,7 @@
 // The calls a view keeps running, the same for a tree and for a webview: a
 // result or the items of a stream read into what to show, with the state of
 // the call beside it.
-import { choicesOf, emptyFilters, entriesOf, entryOf, inputOf, keep, lookupIn, nextToken, onReopen, type CollectionNode, type Entry, type Facet, type Lookup, type LookupTarget, type Method, type ViewJson } from "../../../../../go/cmd/sparrow/shell/view.js";
+import { choicesOf, emptyFilters, entriesOf, entryOf, inputOf, keep, lookupIn, nextToken, onReopen, progressUpdates, type CollectionNode, type Entry, type Facet, type Lookup, type LookupTarget, type Method, type ViewJson } from "../../../../../go/cmd/sparrow/shell/view.js";
 import { problemV } from "./blocks";
 import type { Calls, Hub } from "./hub";
 import type { ChoiceV, Status } from "./protocol";
@@ -73,6 +73,7 @@ export class CollectionFeed {
     changed: () => void,
     /** The values of its filters by entry name, which a person's changes replace. */
     public filters: Record<string, unknown> = {},
+    private readonly refreshRecord?: () => void,
   ) {
     this.run = new Run(calls, node.f, changed);
   }
@@ -129,11 +130,14 @@ export class CollectionFeed {
       return this.run.set({ state: "done" });
     }
     if (node.follow && this.calls.watches) {
-      this.release = this.calls.watches.listen(this.calls, node, (status, entries) => {
-        // Share values alone. Each reader has its own actions, state and links.
-        const kept = new Map(this.entries.map((e) => [e.id, e]));
-        this.entries = entries.map((e, i) => kept.get(e.id) ?? entryOf(model, this.node, e.thing.value, i));
-        this.run.set(status);
+      this.release = this.calls.watches.listen(this.calls, node, {
+        updates: this.refreshRecord && progressUpdates(this.refreshRecord),
+        draw: (status, entries) => {
+          // Share values alone. Each reader has its own actions, state and links.
+          const kept = new Map(this.entries.map((e) => [e.id, e]));
+          this.entries = entries.map((e, i) => kept.get(e.id) ?? entryOf(model, this.node, e.thing.value, i));
+          this.run.set(status);
+        },
       });
       return;
     }

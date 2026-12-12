@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { inputOf, keep, plan, progressOf } from '../view.js'
+import { inputOf, keep, plan, progressOf, progressRead } from '../view.js'
 
 const text = { type: 'string' }
 const uint = { type: 'integer', minimum: 0 }
@@ -60,4 +60,13 @@ test('a follow cannot start or repeat an action', () => {
   const n = log({}, { effect: 'run' })
   assert.equal(n.t, 'note')
   assert.equal(n.me, undefined)
+})
+
+test('progress reads only a record, a metric or a shown value with a repeatable read', () => {
+  const me = { effect: 'read', idempotent: true }
+  for (const t of ['show', 'metric', 'record']) assert.ok(progressRead({ t, me }))
+  for (const t of ['action', 'form', 'collection', 'content']) assert.ok(!progressRead({ t, me }))
+  for (const change of [{ effect: 'run' }, { idempotent: false }, { download: 'text/plain' }, { outStream: true }]) {
+    assert.ok(!progressRead({ t: 'show', me: { ...me, ...change } }))
+  }
 })

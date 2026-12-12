@@ -563,7 +563,7 @@ export class Page {
     this.abort = new AbortController()
     this.signal = this.abort.signal
     this.live = new Set()
-    this.reloaders = new Set()
+    this.reloaders = new Map()
     this.memo = new Map()
     this.state = undefined
     this.title = el(embedded ? 'h2' : 'h1')
@@ -709,8 +709,8 @@ export class Page {
   }
 
   /** The calls of the view made again, where what they answer may have changed. */
-  reload() {
-    for (const run of [...this.reloaders]) run()
+  reload(include = () => true) {
+    for (const [run, node] of [...this.reloaders]) if (include(node)) run()
   }
 
   /** Content in place of the view, with a way back, for a form presented as a page. */

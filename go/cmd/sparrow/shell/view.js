@@ -1282,6 +1282,19 @@ export function formInput(m, node, entered) {
 /** Whether a node is a call made again after a form or action of the view succeeds (sparrow.views.rendering.calls.reload_shows). */
 export const reloadable = (n) => ['show', 'collection', 'record', 'content', 'metric'].includes(n.t) && !!n.me && !n.me.outStream
 
+/** The record beside a live log can change as the work progresses. Do
+ * not rerun an operation, a list, a download or the log itself. */
+export const progressRead = (n) => ['show', 'record', 'metric'].includes(n.t) && !!n.me?.idempotent && n.me.effect === 'read' && !n.me.outStream && !n.me.download
+
+/** Group progress reports that come together. A disposed reader has no
+ * pending reads and a final report need not wait for the next update. */
+export function progressUpdates(refresh) {
+  let timer
+  const stop = () => { clearTimeout(timer); timer = undefined }
+  const finish = () => { stop(); refresh() }
+  return { report: () => { timer ??= setTimeout(finish, 500) }, finish, stop }
+}
+
 /** The view a form's `then` opens with the result at hand: a link node, or a note. */
 export function thenLink(m, node, result) {
   return link(m, node.f, node.then, { ...node.at, item: { schema: node.me.output, value: result } })

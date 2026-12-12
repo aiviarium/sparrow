@@ -644,6 +644,8 @@ export function startValues(m: Model, node: FormNode, item?: Typed): { [name: st
 export function formInput(m: Model, node: FormNode, entered: { [name: string]: any }): any
 /** Whether a node's call is made again after a form or action of the view succeeds. */
 export function reloadable(n: Node): boolean
+export function progressRead(n: Node): boolean
+export function progressUpdates(refresh: () => void): { report(): void; finish(): void; stop(): void }
 /** The view a form's `then` opens with the result at hand; text where it names a facet the caller's schema doesn't list. */
 export function thenLink(m: Model, node: FormNode, result: any): LinkNode | NoteNode | TextNode
 
