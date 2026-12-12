@@ -61,7 +61,7 @@
 @media (prefers-contrast: more) {
   :root { --line: currentColor; --line-strong: currentColor; --muted: var(--text) }
 }
-html[data-signed=out] .theia-ApplicationShell { visibility:hidden }
+html:not([data-signed=in]) .theia-ApplicationShell { visibility:hidden }
 .theia-ApplicationShell { position:absolute; inset:0 10px 10px 2px; background:var(--frame); font-size:13px }
 body { background:var(--frame) }
 #theia-top-panel { min-height:46px; max-height:46px; background:var(--frame) }
@@ -91,12 +91,16 @@ body { background:var(--frame) }
 .theia-view-container-part-header { background:transparent !important; color:var(--text) !important }
 .theia-view-container-part-header:hover { background:var(--hover) !important }
 .theia-view-container-part-header .theia-ExpansionToggle { color:var(--muted) }
-.hub-section { overflow:auto; padding:4px 7px; background:var(--bg-side); flex:1 }
+.hub-section { height:100%; overflow:auto; padding:4px 7px; background:var(--bg-side) }
 .hub-section .hub-item { width:100%; min-height:28px; padding:4px 10px; text-align:left }
 .hub-section span,.hub-section small { overflow:hidden; white-space:nowrap; text-overflow:ellipsis }
 .hub-section small { flex-shrink:0; font-size:11px; max-width:48%; margin-left:auto; color:var(--muted) }
 .hub-section .icon { color:var(--muted); width:15px; height:15px }
 .hub-section .hub-item[aria-current] { background:var(--picked) }
+.hub-commands { display:flex; flex-wrap:wrap; gap:5px; padding:2px 6px 7px }
+.hub-commands .hub-item { width:auto; max-width:100%; gap:5px; padding:3px 8px; min-height:26px; font-size:12px; font-weight:600; background:var(--surface); border:1px solid var(--line-strong); color:var(--accent-ink) }
+.hub-commands .icon { color:inherit; width:14px; height:14px }
+.hub-commands .hub-item:hover { border-color:currentColor; color:var(--accent-ink); background:var(--accent-weak) }
 .hub-entry { display:flex; align-items:center; gap:2px }
 .hub-entry > :is(.hub-entry,.hub-item) { flex:1; min-width:0 }
 .hub-entry :is(.hub-more,.hub-toggle) { padding:3px; flex:none }

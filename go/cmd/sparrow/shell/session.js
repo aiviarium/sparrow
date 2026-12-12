@@ -210,14 +210,16 @@ async function signIn(t) {
     return
   }
   kept('token', token) // the one the hub took, which a renewal may have replaced
-  document.documentElement.dataset.signed = 'in'
+  document.documentElement.dataset.signed = 'pending'
   host.signedIn?.(model)
   say('')
   env.opened = kept('opened:' + location.origin) ?? []
   startNav()
   const current = navAbort
   await navReady
-  if (!current.signal.aborted) host.route()
+  if (current.signal.aborted) return
+  host.route()
+  document.documentElement.dataset.signed = 'in'
 }
 
 // Signing out forgets the tokens. After a sign-in with the issuer it ends the
@@ -288,7 +290,7 @@ async function begin() {
     }
   }
   const t = takeToken() || kept('token')
-  if (t) signIn(t)
+  if (t) return signIn(t)
 }
 
 // -- The hub's navigation (sparrow.views.navigation.open_navigation): kept open, and the latest drawn.
@@ -360,5 +362,8 @@ export function connect(adapter) {
   })
   Object.defineProperty(env, 'signal', { get: () => navAbort?.signal })
   listen()
-  return begin()
+  return begin().finally(() => {
+    const state = document.documentElement.dataset
+    if (state.signed === 'pending') state.signed = 'out'
+  })
 }

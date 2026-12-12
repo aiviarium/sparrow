@@ -1,3 +1,4 @@
+import { sectionUpdates } from './updates.js'
 import { BaseWidget } from '@theia/core/lib/browser/widgets'
 import { nav, model } from '../../../go/cmd/sparrow/shell/session.js'
 import { children, heldUnder, kindOfNode, opens, sectionEntry, titleOf } from '../../../go/cmd/sparrow/shell/nav.js'
@@ -28,7 +29,9 @@ export class Part extends BaseWidget {
   }
   onAfterShow(msg) { super.onAfterShow(msg); this.tree.start() }
   onAfterAttach(msg) { super.onAfterAttach(msg); if (this.isVisible) this.tree.start() }
-  onBeforeHide(msg) { this.tree.stop(); super.onBeforeHide(msg) }
+  // A hidden area still owns its expanded sections. Only an explicit
+  // fold or disposal ends their reads.
+  fold() { this.tree.stop(); this.node.replaceChildren() }
   draw(snapshot) { this.tree.draw(snapshot) }
   reload(options) { this.tree.reload(options) }
 }
@@ -60,7 +63,7 @@ class Branch {
     const catalog = this.host.catalogs.get(node.key)
     if (catalog) this.draw(catalog.snapshot)
     else if (!node.open && !node.collection) this.draw({ current: () => true, entries: [], actions: [] })
-    else this.feed = this.host.feed(node, this.held, snapshot => this.draw(snapshot))
+    else this.feed = sectionUpdates(emit => this.host.feed(node, this.held, emit), snapshot => this.draw(snapshot))
   }
 
   reload(options) {
@@ -97,6 +100,7 @@ class Branch {
     }
     const focus = this.node.contains(document.activeElement) ? document.activeElement?.dataset.key : undefined
     const rows = []
+    const commands = []
     const link = (label, name, run, key) => {
       const row = button(label, name, () => { if (current()) run() })
       row.dataset.key = key
@@ -106,9 +110,9 @@ class Branch {
     }
     this.clearMenus()
     const nested = children(model, nav, node)
-    if (node.open && (!collection || error || !entries.length && !actions.length)) rows.push(link('Open ' + titleOf(model, node), node.icon, () => open(node, held), 'page'))
+    if (node.open && (!collection || error || !entries.length && !actions.length)) commands.push(link('Open ' + titleOf(model, node), node.icon, () => open(node, held), 'page'))
     for (const a of actions) {
-      rows.push(link(a.label, a.icon ?? 'plus', () => activate(a), 'action:' + a.slot))
+      commands.push(link(a.label, a.icon ?? 'plus', () => activate(a), 'action:' + a.slot))
     }
 
     // Only the visible branches of this exact place survive a refresh.
@@ -126,10 +130,11 @@ class Branch {
       arrow.setAttribute('aria-expanded', String(expanded))
       return el('div', {}, el('div', { class: 'hub-entry' }, arrow, row), expanded && contents())
     }
+    const leaf = n => !n.collection && !n.entries && !children(model, nav, n).length
     const child = (n, item) => {
       const title = titleOf(model, n)
       const key = JSON.stringify([n.key, item?.value])
-      if (!n.collection && !n.entries && !children(model, nav, n).length) return link(title, n.icon, () => open(n, item), key)
+      if (leaf(n)) return link(title, n.icon, () => open(n, item), key)
       return folder(key, title, link(title, n.icon, () => toggle(key), key), () => {
         const branch = this.branches.get(key) ?? new Branch(n, item, this.host)
         next.set(key, branch)
@@ -137,7 +142,15 @@ class Branch {
         return branch.node
       })
     }
-    for (const n of nested) rows.push(child(n, held))
+    // A direct leaf can be the sole route to a page command after the
+    // planner merges duplicate links. Keep it with the other buttons.
+    for (const n of nested) {
+      const row = child(n, held)
+      if (collection && leaf(n)) commands.push(row)
+      else rows.push(row)
+    }
+    const buttons = items => el('div', { class: 'hub-commands', role: 'group', 'aria-label': 'Actions' }, items)
+    if (commands.length) rows.unshift(buttons(commands))
 
     const follow = (e) => {
       const to = sectionEntry(collection, entries, e)
@@ -175,11 +188,11 @@ class Branch {
     }
     for (const [key, branch] of this.branches) if (!next.has(key)) branch.stop()
     this.branches = next
-    if (more) rows.push(link('Load more…', 'ellipsis', more, 'more'))
+    if (more) rows.push(buttons(link('Load more…', 'ellipsis', more, 'more')))
     if (error) {
       const retry = link('Retry', 'refresh-cw', () => { this.stop(); this.start() }, 'retry')
       retry.title = error.message
-      rows.push(retry)
+      rows.push(buttons(retry))
     }
     put(this.node, rows)
     if (focus) Array.from(this.node.querySelectorAll('[data-key]')).find(r => r.dataset.key === focus)?.focus({ preventScroll: true })

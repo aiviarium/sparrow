@@ -210,7 +210,8 @@ reference_server: section {
   @display("5d. The shell's sign-in (implementation)")
   shell_sign_in: section {
     | The built-in shell signs a person in with a token they paste, or with the hub's issuer as
-    | any web client of an OpenID Connect provider does. The issuer must register the shell's
+    | any web client of an OpenID Connect provider does. While restoring a session or completing a redirect, wait for the
+    | result before offering manual sign-in. The issuer must register the shell's
     | address, with its path, as a redirect of the client `GET /sparrow/auth` names.
 
     shell_issuer: rule(parts.renderer) {

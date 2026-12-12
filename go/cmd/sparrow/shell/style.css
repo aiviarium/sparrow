@@ -100,7 +100,9 @@ ul.error { list-style: disc; padding-left: 2rem; display: block; }
 .icon.tile { display: inline-grid; place-items: center; width: 1.5rem; height: 1.5rem; border-radius: 6px; font-size: 0.78rem; font-weight: 650; color: #fff; background: hsl(var(--hue) 55% 42%); vertical-align: middle; }
 
 /* -- Sign in. */
-html[data-signed=in] #gate, html[data-signed=out] #app { display: none; }
+#connecting { display: grid; min-height: 100dvh; place-items: center; color: var(--muted); }
+html:not([data-signed=pending]) #connecting, html:not([data-signed=out]) #gate,
+html:not([data-signed=in]) :is(#app,.skip) { display: none; }
 #gate { min-height: 100%; display: grid; place-items: center; padding: 1.5rem; background: radial-gradient(60rem 30rem at 50% -10%, var(--accent-weak), transparent), var(--bg); }
 .gate-card { width: min(24rem, 100%); background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 2rem; box-shadow: var(--shadow); display: grid; gap: 1rem; }
 .gate-card h1 { font-size: 1.5rem; letter-spacing: -0.02em; }

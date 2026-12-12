@@ -29,6 +29,20 @@ Widget.attach(shell, document.body)
 window.addEventListener('resize', () => shell.update())
 // A scope can disappear between showing a part and Theia's next layout frame.
 class Area extends ViewContainer {
+  get enableAnimation() { return false }
+
+  addSection(widget, options) {
+    this.addWidget(widget, options)
+    const part = this.getPartFor(widget)
+    part.onCollapsed(collapsed => {
+      if (collapsed) widget.fold()
+      // SplitLayout remembers absolute heights, including a temporarily
+      // stretched pane. Share the next split once, then allow manual resizing.
+      this.containerLayout.setRelativeSizes(this.getParts().map(p => p.collapsed || p.isHidden ? 0 : 1))
+    })
+    return part.headerElement
+  }
+
   applyPendingPartSizes() {
     if (!this.isDisposed) super.applyPendingPartSizes()
   }

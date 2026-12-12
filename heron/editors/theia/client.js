@@ -152,7 +152,7 @@ async function layout(home) {
     const parts = area.nodes.map(node => new Part(node, area.scoped ? selected.held : undefined, { button, catalogs, editor, feed, open, select }))
     side.set(area.id, { widget, parts })
     for (const [i, part] of parts.entries()) {
-      widget.addWidget(part, { order: i, initiallyCollapsed: i > 1, canHide: false })
+      const header = widget.addSection(part, { order: i, initiallyCollapsed: i > 1, canHide: false })
       // Keep the full page within reach for filters, paging and bulk edits.
       const place = part.place
       if (parts.length === 1 || !(place.open || place.collection)) continue
@@ -165,7 +165,7 @@ async function layout(home) {
           if (mine === generation) open(place, area.scoped ? selected.held : undefined)
         },
       }, icon('arrow-up-right'))
-      widget.getPartFor(part).headerElement.append(launch)
+      header.append(launch)
     }
     await shell.addWidget(widget, { area: 'left', rank: side.size })
   }
