@@ -7,7 +7,7 @@
 
 <rule id="editor_tabs" refs="system.editor_extension">
 <must>give each main editor tab a context menu by pointer and keyboard. Act on the tab addressed, in its group's current order. Offer to close it, the others, those to its right or all tabs in that group. Ask before discarding edited forms and let cancellation keep the entire group. Offer Copy Link when the addressed tab has a location the client can reopen. Use that tab's own target and typed input, without form drafts or credentials</must>
-<then>moving a tab changes which tabs are to its right. Opening a menu on a background tab neither replaces the active editor nor copies its address</then>
+<then>keep the selected tab and its close button in view when opening an editor or resizing the group. Moving a tab changes which tabs are to its right. Opening a menu on a background tab neither replaces the active editor nor copies its address</then>
 </rule>
 
 <rule id="sidebar" refs="system.editor_extension">
