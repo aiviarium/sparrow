@@ -3,8 +3,8 @@
 The Sparrow language and Heron in VS Code and the editors built on it, such as Cursor and
 VSCodium: the language server's diagnostics, completion, hover, navigation, rename,
 formatting and fixes, instant highlighting, and a live preview of the docs page of the node
-under the cursor. It is also a client of Sparrow hubs: it lists their facets in the side bar
-and draws their views in VS Code's own widgets and theme.
+under the cursor. It is also a client of Sparrow hubs. Choose a project in the Activity Bar
+and open its resources, conversations and jobs in VS Code.
 
 The language features are a client of `heron lsp`, so they never disagree with `heron check`
 and `heron lint`. The extension carries that server as WebAssembly, so nothing else needs
@@ -37,7 +37,7 @@ npm run package   # writes heron.vsix
 | Setting      | Default | What it does                                                                 |
 | ------------ | ------- | ---------------------------------------------------------------------------- |
 | `heron.path` | empty   | A `heron` binary to run as the language server in place of the one the extension carries, and for the commands; empty runs the carried server, and `heron` from `PATH` for the commands. Changing it restarts the server. |
-| `sparrow.hubs` | none  | The web addresses of the hubs the Sparrow side bar lists, in your user settings. `Sparrow: Add Hub…` and `Sparrow: Remove Hub` change it. |
+| `sparrow.hubs` | none  | The hub addresses listed under **Hubs** in **Projects**. `Sparrow: Add Hub…` and `Sparrow: Remove Hub` change this user setting. |
 | `sparrow.code.approve` | `ask` | Whether to run the code facets bring: `ask` before each new build, `always`, or `never`. |
 | `sparrow.window` | none  | Set in the workspace file of a window that was opened on a place of a hub (`{ "hub": "…", "at": "…" }`): the hub and location the window belongs to. The extension writes it; **Sparrow: Open Files in New Window** makes such a window. |
 
@@ -66,8 +66,19 @@ extension says so with a button that opens the setting, and stays stopped until 
 - **Commands.** **Heron: Check**, **Heron: Lint**, **Heron: Generate Docs** and
   **Heron: Generate…** (pick the targets; none runs them all) run `heron` as a task in the
   terminal. **Heron: Restart Language Server** restarts the server.
-- **Hubs.** Use **Sparrow: Add Hub…** to add a hub to the Sparrow sidebar. Expand its
-  navigation to browse places and collections. **Facets** lists the services you can open,
+- **Projects.** Open **Projects** in the Activity Bar and use **Sparrow: Add Hub…**.
+  Sign in if the hub asks. Select a project or run **Sparrow: Switch Project…** even
+  with no folder open. Pin a project from its context menu to keep it near the top.
+  Switching leaves workspace folders, terminals and unsaved editors in place. Open
+  views stay with their original project.
+- **Resources and Messages.** When a project offers them, each has its own Activity
+  Bar icon. Choose an entry to open its view. Opening a channel or following a link
+  leaves its unread count alone. Use **Mark read** to acknowledge the messages shown.
+- **Jobs.** Open **Jobs** in the panel to see the project's queue. Open a job to
+  follow its progress. For jobs with a live log, **Show Job Output** follows the
+  same log in **Output**. Closing a view leaves the job running.
+- **Hubs.** Expand **Hubs** under **Projects** to browse the full navigation and
+  collections. **Facets** lists the services you can open,
   grouped by interface. The entries under an expanded collection update as its data changes.
   Use an entry's inline buttons or **Actions…** to act on it. Open a place to see its views
   in an editor, with the trail at the top and the view's commands beside the title. A simple
@@ -82,9 +93,13 @@ extension says so with a button that opens the setting, and stays stopped until 
 - **Files.** A facet that implements `sparrow.files` is a file system, `sparrow://<hub>/<facet>/<path>`,
   and VS Code opens it as any folder: the explorer, search, editors, saving, creating, renaming
   and deleting, and watching, so an open file follows a change made elsewhere. A facet's files
-  are in the Sparrow view too: **Open Files in New Window** opens a window on them with the
+  are in **Hubs** too. **Open Files in New Window** opens a window on them with the
   facet's name, **Add Facet Files to Workspace** adds them to the folders you have. A hub that
   needs a login asks to sign in on the first use, and one you haven't added asks to be added.
+  For a text download linked to a versioned file, choose **Open Current File** to edit,
+  **Open Read-Only Revision** to inspect the download or **Compare with Current File**
+  to see the differences. With revision checks, a conflicting save leaves the draft
+  open and the newer file untouched.
 - **Links and windows.** **Open as Workspace** opens a workspace with its own sidebar and folders.
   **Switch Workspace…** moves between sibling workspaces in the same window.
   **Sparrow: Go to…** finds a place or a loaded collection entry.
