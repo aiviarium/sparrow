@@ -388,11 +388,15 @@ func TestCancelAndDeadline(t *testing.T) {
 	st.Close()
 	testutil.Eventually(t, 5*time.Second, ended.Load, "the node's call ends")
 
-	// A deadline is the caller's, and it answers deadline_exceeded.
-	ctx, cancel = context.WithTimeout(context.Background(), 300*time.Millisecond)
+	// Give the host a deadline on the wire (sparrow.bridges.grpc.host.grpc_calls).
+	// A matching local timeout can close the stream before its status arrives.
+	ctx, cancel = context.WithCancel(context.Background())
 	defer cancel()
+	stop := time.AfterFunc(5*time.Second, cancel)
+	defer stop.Stop()
 	req = connect.NewRequest(message(t, md.Input(), `{"id": "`+parcels.SlowID+`"}`))
 	authorized(req.Header())
+	req.Header().Set("Grpc-Timeout", "300m")
 	st, err = dynamic(e, md, connect.WithGRPC()).CallServerStream(ctx, req)
 	if err != nil {
 		t.Fatal(err)
