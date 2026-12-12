@@ -373,7 +373,10 @@ export class ShowState {
   ) {}
 
   clear() {
+    const hadItems = this.items.size > 0;
     this.items.clear();
+    this.seq = 0;
+    return hadItems;
   }
   /** A stream opened again: with no key, what it drew is drawn anew by its first item, so no item shows twice. */
   reopened() {
@@ -405,13 +408,14 @@ export class ShowState {
 export class ShowPart extends Part<ShowNode> {
   private run: Run;
   private state: ShowState;
+  private refreshed = false;
   constructor(id: string, n: ShowNode, scope: Scope) {
     super(id, n, scope);
     this.run = new Run(scope.calls, n.f, this.changed, () => { this.state.clear(); });
     this.state = new ShowState(() => this.model, n.f, n.schema, n.display, n.at);
   }
   private take = (v: unknown) => {
-    if (!this.n.me?.outStream) this.state.clear();
+    if (!this.n.me?.outStream) this.refreshed = this.state.clear();
     this.state.add(v);
   };
   start() {
@@ -434,6 +438,10 @@ export class ShowPart extends Part<ShowNode> {
     if (m.t === "retry") this.start();
   }
   block(r: Render): Block {
+    if (this.refreshed) {
+      r.refreshed.add(this.id + "/");
+      this.refreshed = false;
+    }
     return this.state.block(this.id, this.run.status, r, this.scope);
   }
 }

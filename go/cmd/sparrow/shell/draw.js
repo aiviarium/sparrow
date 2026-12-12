@@ -377,11 +377,15 @@ export function openLink(n, cx, from) {
 function linkPart(n, cx, ctx) {
   const inline = n.present === 'inline' && !ctx.command
   if (inline) {
-    const p = new Page({ facet: n.facet ?? cx.facet, parent: cx })
+    const p = new Page({ facet: n.facet ?? cx.facet, parent: cx, inline: true })
     // Inline links contribute their body and commands without another page heading (link_presented).
     p.head.replaceChildren(p.cmds)
     p.open({ facet: n.facet ?? cx.facet, view: n.view, input: n.input })
-    return { el: p.el, dispose: () => p.dispose() }
+    // Let a containing display check that the link still exists before
+    // reloading the inline view. A sheet has its own independent lifetime.
+    const reload = () => p.reload()
+    cx.reloaders.set(reload, { n, box: p.el })
+    return { el: p.el, dispose: () => { cx.reloaders.delete(reload); p.dispose() } }
   }
   const { attrs, content } = commandFace(n, ctx, n.label)
   const a = el('a', { ...attrs, href: n.url ?? env.href(n),
@@ -588,9 +592,10 @@ const PARTS = {
  * again, `takeover` shows something in place of the view.
  */
 export class Page {
-  constructor({ facet, parent, onhead, onstate } = {}) {
+  constructor({ facet, parent, inline, onhead, onstate } = {}) {
     const embedded = !!parent
     this.parent = parent
+    this.inline = inline
     this.facet = facet
     this.embedded = embedded
     this.onhead = onhead
@@ -767,7 +772,7 @@ export class Page {
   /** After changing a thing, refresh the list or record that opened it too. */
   afterCall() {
     if (this.signal.aborted) return
-    this.reload()
+    if (!this.inline) this.reload()
     this.parent?.afterCall()
   }
 

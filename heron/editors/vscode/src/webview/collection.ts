@@ -90,7 +90,7 @@ export function collectionPart(b: Collection): Omit<Part, "t" | "json"> {
     const left = old?.scrollLeft ?? 0;
     const pinned = results.scrollTop + results.clientHeight >= results.scrollHeight - 4;
     const list = (items: EntryV[]): HTMLElement => x.layout === "table" ? table(x, items) :
-      h("ul", "entries", ...items.map((e) => row(x, e)));
+      h("ul", items.every((e) => e.body) ? "entries stories" : "entries", ...items.map((e) => row(x, e)));
     const groups = x.lanes ?? x.groups;
     const content = groups?.length
       ? h("div", x.lanes ? "lanes" : "groups", ...groups.map((g) =>

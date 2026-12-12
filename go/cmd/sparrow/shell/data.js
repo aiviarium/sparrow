@@ -16,17 +16,26 @@ function sourced(n, cx, ctx, cls, shape, one, many = async (box, items) => { for
   const box = el('div', { class: 'box' })
   const status = el('div', { class: 'status', 'aria-live': 'polite' })
   let gen = 0
+  let shown
   const run = async () => {
     const mine = ++gen
     if (!box.hasChildNodes()) status.replaceChildren(skeleton(shape))
     try {
       const out = n.me ? await env.call(n.me, n.input, ctx.life.signal, true) : n.value
       if (mine !== gen || ctx.life.signal.aborted) return
+      // When the same result still offers its children, keep their drafts
+      // and refresh their reads in place instead of opening the links again.
+      const key = n.t === 'show' && !n.me?.outStream && n.display?.each?.length ? JSON.stringify(out) : undefined
+      if (key !== undefined && key === shown) {
+        cx.reload((child) => child.box !== box && box.contains(child.box))
+        return status.replaceChildren()
+      }
       release(ctx.kids, cx)
       if (!n.me?.outStream) {
         const next = el('div')
         one(next, out)
         box.replaceChildren(...next.childNodes)
+        shown = key
         return status.replaceChildren()
       }
       box.replaceChildren()
@@ -36,6 +45,7 @@ function sourced(n, cx, ctx, cls, shape, one, many = async (box, items) => { for
     } catch (e) {
       if (mine !== gen || ctx.life.signal.aborted || e.name === 'AbortError') return
       if (lostAccess(e.problem)) {
+        shown = undefined
         release(ctx.kids, cx)
         put(box)
       }

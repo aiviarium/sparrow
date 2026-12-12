@@ -171,9 +171,10 @@ dialog.page { width: 100%; max-width: 100%; background: var(--vscode-editor-back
 .nested { margin-inline-start: 12px; padding-inline-start: 8px; border-inline-start: 1px solid var(--line); flex-basis: 100%; }
 .layout-grid .entries { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr)); gap: var(--gap); }
 .layout-grid .entry, .lane .entry { border: 1px solid var(--line); padding: 12px; }
-.layout-timeline .entries { border-left: 1px solid var(--line); margin-left: 5px; }
-.layout-timeline .entry { position: relative; border: 0; padding-left: 18px; }
-.layout-timeline .entry::before { content: ""; position: absolute; width: 7px; height: 7px; left: -4px; top: calc(var(--gap) * .75 + 6px); border-radius: 50%; background: var(--accent); }
+.layout-timeline .entry { border: 0; }
+.layout-timeline .entries:not(.stories) { border-left: 1px solid var(--line); margin-left: 5px; }
+.layout-timeline .entries:not(.stories) > .entry { position: relative; padding-left: 18px; }
+.layout-timeline .entries:not(.stories) > .entry::before { content: ""; position: absolute; width: 7px; height: 7px; left: -4px; top: calc(var(--gap) * .75 + 6px); border-radius: 50%; background: var(--accent); }
 .layout-log .entry { font-family: var(--vscode-editor-font-family); padding: 2px 5px; border: 0; }
 .layout-log .results { max-height: 60vh; overflow: auto; }
 .stream-state:empty { display: none; }

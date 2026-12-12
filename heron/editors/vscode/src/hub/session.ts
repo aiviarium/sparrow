@@ -192,10 +192,13 @@ export class Scope {
   }
 }
 
+const linkTarget = (n: LinkNode) => [n.facet, n.view, n.input?.type, n.input?.value, n.url];
+
 /** One drawing of the page: the blocks of its nodes, the parts that stand for the nodes that make calls, and the commands it drew. */
 export class Render {
   readonly seen = new Set<string>();
   readonly fresh: Part[] = [];
+  readonly refreshed = new Set<string>();
   constructor(readonly s: Session) {}
 
   cmds(scope: Scope, nodes: Node[], prefix: string): Cmd[] {
@@ -218,7 +221,11 @@ export class Render {
   /** The part of a node: the one drawn for the same slot where it is the same node, else a new one. */
   private part<N extends Node>(scope: Scope, n: N, id: string, make: (memo: unknown) => Part<N>): Part<N> {
     const s = this.s;
-    const sig = n.sig ?? JSON.stringify([n.t, (n as { me?: { id: number } }).me?.id, (n as { input?: unknown }).input, (n as { value?: unknown }).value]);
+    // A parent record can change without changing an inline view's target
+    // or a pending create. Keep that view, its drafts and its send receipt.
+    const sig = n.t === "link" ? JSON.stringify(linkTarget(n)) :
+      n.t === "form" && n.clearOnCreate ? n.entries[0].name :
+      n.sig ?? JSON.stringify([n.t, (n as { me?: { id: number } }).me?.id, (n as { input?: unknown }).input, (n as { value?: unknown }).value]);
     let p = s.parts.get(id) as (Part<N> & { sig?: string }) | undefined;
     if (p && p.n.t === n.t && p.sig === sig && p.scope === scope) p.update(n);
     else {
@@ -356,7 +363,7 @@ export class Session {
   /** The same slot can now act on a different thing. Keep its input on this
    * side of the webview and give the replacement a fresh id (hub_bound_commands). */
   controlId(scope: Scope, n: FormNode | LinkNode, slot: string): string {
-    const to = n.t === "link" ? [n.facet, n.view, n.input?.type, n.input?.value, n.url] :
+    const to = n.t === "link" ? linkTarget(n) :
       n.me ? [n.me.id, n.base, n.load?.input, n.each?.map((e) => e.base)] : [n.write, n.at.item?.value];
     const target = JSON.stringify([scope.facet, scope.input, n.t, to]);
     const old = this.controls.get(slot);
@@ -398,6 +405,7 @@ export class Session {
     for (const o of this.overlays.splice(0)) o.part.dispose();
     for (const p of [...this.parts.values()]) this.retire(p);
     this.cmds.clear();
+    this.controls.clear();
     this.tabs.clear();
     this.crumbs = this.found = this.said = undefined;
     this.title = this.root.f?.title ?? this.env.facet;
@@ -428,10 +436,18 @@ export class Session {
 
   /** Reads again what may have changed. */
   reload() {
-    // A display's next result will start its own children. The previous
-    // result might be gone or inaccessible by then.
-    const displays = [...this.parts.values()].filter((p) => p.n.t === "show" && reloadable(p.n)).map((p) => p.id + "/");
-    for (const p of this.parts.values()) if (!displays.some((prefix) => p.id.startsWith(prefix))) p.reload();
+    this.reloadBelow(new Set([""]));
+  }
+
+  /** A read waits for its nearest enclosing display. Only the children
+   * still offered after that display answers can be read again. */
+  private reloadBelow(roots: Set<string>, fresh: Part[] = []) {
+    const parents = [...this.parts.values()].filter((p) => p.n.t === "show" && reloadable(p.n))
+      .map((p) => p.id + "/").sort((a, b) => b.length - a.length);
+    for (const p of this.parts.values()) {
+      const parent = parents.find((prefix) => p.id.startsWith(prefix)) ?? "";
+      if (roots.has(parent) && !fresh.includes(p)) p.reload();
+    }
   }
 
   /** The title of the editor: the thing's where the view is a thing's, else the view's. */
@@ -472,6 +488,7 @@ export class Session {
     });
     for (const [id, part] of [...this.parts]) if (!r.seen.has(id)) this.retire(part);
     for (const [slot, c] of this.controls) if (!this.cmds.has(c.id) && !r.seen.has(c.id)) this.controls.delete(slot);
+    if (r.refreshed.size) this.reloadBelow(r.refreshed, r.fresh);
     for (const part of r.fresh) part.start();
     const head = root.headId ? (this.parts.get(root.headId) as RecordPart | undefined) : undefined;
     const title = this.titleOf(head);

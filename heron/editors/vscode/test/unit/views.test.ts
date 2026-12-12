@@ -76,6 +76,87 @@ test("the editor acknowledges each successful inline creation once and keeps the
   v.session.dispose();
 });
 
+test("refreshing a single result keeps its inline draft and rereads its collection", async (t) => {
+  let note = n7;
+  const v = await openView(nm, "acme.notes", { body: [{ show: {
+    call: { method: 1, set: [{ to: [0], from: { value: { text: n7.id } } }] },
+    display: { fields: [], each: [
+      { collection: { call: { method: 0 } } },
+      { form: {
+        call: { method: 2, set: [{ to: [0], from: { value: { text: "Report" } } }] },
+        label: "Write a note", submit: "Send", present: "inline", fields: [{ path: [1], control: "multiline", placeholder: "Write a note" }],
+      } },
+    ] },
+  } }] }, { getNote: () => note, listNotes: () => [note], createNote: () => { note = { ...n7, title: "Posted" }; return n8; } });
+  t.after(() => v.session.dispose());
+  const form = () => only(only(v.session.page.body[0], "show").items[0].each[1], "form");
+  const id = form().id;
+  await v.session.receive({ t: "submit", id, entered: { body: "Ready" } });
+  await settle();
+  assert.equal(form().id, id);
+  assert.equal(form().created, 1);
+  assert.equal(v.calls.log.filter((c) => c.method === "listNotes").length, 2);
+  note = { ...n7, title: "Revised" };
+  v.session.reload();
+  await settle();
+  assert.equal(form().id, id);
+  assert.equal(v.calls.log.filter((c) => c.method === "listNotes").length, 3);
+});
+
+test("nested reads keep the same draft, once the refreshed parent still offers the linked view", async (t) => {
+  let allowed = true;
+  let title = "Before";
+  const calls = fakeCalls(nm, {
+    getNote: ({ id }) => {
+      if (id === n8.id && !allowed) throw new Problem({ status: 403, code: "permission_denied" });
+      return id === n8.id ? { ...n7, title } : n7;
+    },
+    listNotes: () => [n7], createNote: () => n8,
+  });
+  const s = new Session({
+    host: fakeHost().host, delay: 0, hub: "https://notes.example", facet: "acme.notes",
+    async *views() {
+      yield { calls, view: { input: 64, body: [{ show: {
+        call: { method: 1, set: [{ to: [0], from: { input: [] } }] },
+        display: { fields: [], each: [
+          { collection: { call: { method: 0 } } },
+          { form: {
+            call: { method: 2, set: [{ to: [0], from: { value: { text: "Report" } } }] },
+            label: "Write a note", submit: "Send", present: "inline", fields: [{ path: [1], control: "multiline", placeholder: "Write a note" }],
+          } },
+        ] },
+      } }] } };
+    },
+  }, () => {}, "Notes");
+  t.after(() => s.dispose());
+  s.update({ calls, view: { body: [{ show: {
+    call: { method: 1, set: [{ to: [0], from: { value: { text: n8.id } } }] },
+    display: { fields: [], each: [{ link: {
+      view: "note", present: "inline", input: { type: 64, set: [{ to: [], from: { item: [0] } }] },
+    } }] },
+  } }] } });
+  await s.receive({ t: "ready" });
+  await settle(20);
+  const form = () => {
+    const view = only(only(s.page.body[0], "show").items[0].each[0], "view");
+    return only(only(view.body[0], "show").items[0].each[1], "form");
+  };
+  const id = form().id;
+  calls.log.length = 0;
+  title = "After";
+  await s.receive({ t: "submit", id, entered: { body: "Ready" } });
+  await settle(20);
+  assert.equal(form().id, id);
+  assert.equal(form().created, 1);
+  assert.deepEqual(calls.log.map((c) => c.method), ["createNote", "getNote", "getNote", "listNotes"]);
+  allowed = false;
+  calls.log.length = 0;
+  s.reload();
+  await settle(20);
+  assert.deepEqual(calls.log, [{ method: "getNote", input: { id: n8.id } }]);
+  assert.equal(only(s.page.body[0], "show").items.length, 0);
+});
+
 test("an inline form rejects a draft from a previous selection", async (t) => {
   const calls = fakeCalls(nm, { updateNote: () => n8 });
   const s = new Session({
