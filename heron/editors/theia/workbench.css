@@ -26,6 +26,11 @@
   --theia-tab-border: var(--line);
   --theia-panel-border: var(--line);
   --theia-focusBorder: var(--accent);
+  --theia-ui-padding: 7px;
+  --theia-editorHoverWidget-foreground: var(--text);
+  --theia-editorHoverWidget-background: var(--surface);
+  --theia-editorHoverWidget-border: var(--line-strong);
+  --theia-editorHoverWidgetInternalBorder: var(--line);
   --theia-list-hoverBackground: var(--hover);
   --theia-ui-font-family: var(--font);
   --theia-ui-font-size1: 13px;
@@ -61,6 +66,7 @@ html[data-signed=out] .theia-ApplicationShell { visibility:hidden }
 body { background:var(--frame) }
 #theia-top-panel { min-height:46px; max-height:46px; background:var(--frame) }
 #theia-statusBar { display:none }
+.theia-hover { border-radius:7px; box-shadow:var(--shadow) }
 .hub-toolbar { width:100% }
 .hub-bar { height:46px; display:flex; align-items:center; gap:5px; padding:0 3px 0 8px; background:var(--frame); font-size:13px }
 .hub-picker { position:relative; display:flex; align-items:center; padding:0 6px; border-radius:7px }
@@ -113,7 +119,8 @@ body { background:var(--frame) }
 .theia-app-main .lm-TabBar-content { gap:3px; padding:2px 6px }
 .theia-app-main .lm-TabBar-tab { border:none !important; border-radius:7px; margin:2px 0; height:28px !important }
 .theia-app-main .lm-TabBar-tab.lm-mod-current { background:var(--hover) !important }
-.theia-ApplicationShell :focus:not(:focus-visible), .hub-page:focus { outline:none }
+/* Theia focuses the section container before its first read. Keep focus rings on interactive controls. */
+.theia-ApplicationShell :focus:not(:focus-visible), .theia-ApplicationShell :is(.hub-section,.hub-page):focus { outline:none !important }
 @media (max-width:640px) {
   .hub-bar button span, .hub-title { display:none }
   .hub-picker { margin-right:auto }
@@ -122,7 +129,8 @@ body { background:var(--frame) }
 /* A checkbox controls the presence of its optional group. */
 .row .bare.unset, .row .bare.unset + .help { display:none }
 .row .head:has(input[type=checkbox]) { min-height:24px }
-.hub-page dl { grid-template-columns:fit-content(40%) minmax(0,1fr) }
+.hub-page dl { grid-template-columns:fit-content(45%) minmax(0,1fr) }
+.hub-page .card dl { gap:.4rem .8rem }
 .hub-page :is(dt,dd,.meta,.idv) { min-width:0; max-width:100%; overflow-wrap:anywhere }
 .hub-page .each { display:grid; gap:1rem }
 .hub-launch { display:grid; place-items:center; padding:2px; margin:0 6px 0 auto; border:0; border-radius:4px; background:none; color:var(--muted); cursor:pointer }
