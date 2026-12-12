@@ -162,7 +162,7 @@ export function activateHubs(ctx: vscode.ExtensionContext): HubApi {
     projects.reload(hub, facet);
   };
 
-  const projects = projectViews(ctx, navigators, configured, navigation.window, host, changed, commands);
+  const projects = projectViews(ctx, navigators, configured, navigation, host, changed, commands);
   const refresh = () => { tree.refresh(); projects.reset(); };
   let known = configured();
   const forget = async (url: string) => {
@@ -288,9 +288,8 @@ export function activateHubs(ctx: vscode.ExtensionContext): HubApi {
   listed();
   const trails: Trails = {
     trail: (hub, places) => navigators.trail(hub, places),
-    go(hub, at) {
-      projects.selectAt(hub, at);
-      return navigation.go(hub, at);
+    async go(hub, at) {
+      if (!await projects.selectAt(hub, at)) await navigation.go(hub, at);
     },
   };
   return { hubs: configured, hub: (url) => hubs.at(url), tree, destinationItems: projects.items, projectStatus: projects.projectStatus, views: () => panels.list(), onDidOpenView: panels.onDidOpen.event, navigation, trails };

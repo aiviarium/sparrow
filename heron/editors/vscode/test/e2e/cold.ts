@@ -25,7 +25,34 @@ const fs = vscode.workspace.fs;
 /** What the runner does to the facet's files from outside, as another client would. */
 const outside = (hub: string, change: "put" | "delete", path: string, text = "") => fetch(`${hub}/e2e/${change}`, { method: "POST", body: JSON.stringify({ path, text }) });
 
+/** Capture the workbench request before it restarts the running suite. */
+async function openRequest(choose: () => Thenable<unknown>) {
+  const execute = vscode.commands.executeCommand;
+  const opens: { file: vscode.Uri; fresh: boolean }[] = [];
+  try {
+    vscode.commands.executeCommand = (id, ...args) => {
+      if (id !== "vscode.openFolder") return execute(id, ...args);
+      opens.push({ file: args[0], fresh: args[1].forceNewWindow });
+      return Promise.resolve(undefined as never);
+    };
+    await choose();
+    ok(opens.length === 1, `expected one workspace request, got ${opens.length}`);
+    return opens[0];
+  } finally {
+    vscode.commands.executeCommand = execute;
+  }
+}
+
 export async function cold(kind: string, hub: string): Promise<void> {
+  if (kind === "empty") {
+    const { hubs } = await vscode.extensions.getExtension<HeronApi>("aiviarium.heron")!.activate();
+    const row = await until("Alpha", () => hubs.destinationItems("projects").find((r) => r.label === "Alpha")?.command);
+    const { file, fresh } = await openRequest(() => vscode.commands.executeCommand(row.command, ...(row.arguments ?? [])));
+    ok(!fresh && file.path.endsWith("/Alpha.code-workspace"), "open Alpha in the empty window");
+    await fs.writeFile(vscode.Uri.file(process.env.SPARROW_E2E_SELECTED!), bytes(file.fsPath));
+    console.log("ok   cold empty: a file-backed project opens its workspace by default");
+    return;
+  }
   const tests: [string, () => Promise<void>][] = [];
   const it = (name: string, f: () => Promise<void>) => tests.push([name, f]);
   const authority = new URL(hub).host;
@@ -49,8 +76,9 @@ export async function cold(kind: string, hub: string): Promise<void> {
   it("the extension is there, and the window knows the hub and the place it belongs to", async () => {
     api = await vscode.extensions.getExtension<HeronApi>("aiviarium.heron")!.activate();
     const w = api.hubs.navigation.window.current();
-    const want = kind === "workspace" ? { hub, at: "/acme.projects:main", title: "Alpha" } : { hub, at: "" };
-    ok(JSON.stringify(w) === JSON.stringify(want), `the window is ${JSON.stringify(w)}, not ${JSON.stringify(want)}`);
+    const want = kind === "workspace" ? { hub, at: "/acme.projects:projects@%22p_alpha%22", title: "Alpha" } : { hub, at: "" };
+    ok(w?.hub === want.hub && w.at === want.at && w.title === want.title, `the window is ${JSON.stringify(w)}`);
+    if (kind === "workspace") ok(w.projectId, "the project key survived the restart");
   });
 
   it("files are read and written, as an editor does: a document is opened, edited and saved, and what is saved is the facet's", async () => {
@@ -120,6 +148,42 @@ export async function cold(kind: string, hub: string): Promise<void> {
 
   // A window that is a workspace already takes more folders with no restart of its extension host, which a window of one folder does.
   if (kind === "workspace") {
+    it("the workspace restores its project without a second indicator and switches safely from the Remote menu", async () => {
+      const { hubs } = api;
+      const board = () => hubs.destinationItems("projects").find((r) => r.label === "Board");
+      await until("Alpha's pages", board);
+      ok(!hubs.projectStatus(), "no detached name in a project workspace");
+      const w = vscode.window as unknown as { showQuickPick(items: vscode.QuickPickItem[]): Promise<vscode.QuickPickItem | undefined> };
+      const pick = w.showQuickPick;
+      const choose = () => vscode.commands.executeCommand("sparrow.switchProject");
+      let terminal: vscode.Terminal | undefined;
+      const write = new vscode.EventEmitter<string>();
+      try {
+        w.showQuickPick = async (items) => {
+          ok(items.find((p) => p.label === "Alpha")?.description?.includes("Current"), "Alpha is current");
+          return items.find((p) => p.label === "Beacon");
+        };
+        const { file, fresh } = await openRequest(choose);
+        ok(!fresh, "reuse the idle project window");
+        const next = JSON.parse(text(await fs.readFile(file)));
+        const context = next.settings["sparrow.window"];
+        ok(context.title === "Beacon" && context.at === "/acme.projects:projects@%22p_beacon%22" && context.projectId, "Beacon's key and location");
+        ok(next.folders.map((f: { uri: string }) => f.uri).join() === folders.map((f) => f.uri.toString(true)).join(), "the declared folders");
+        next.settings["editor.tabSize"] = 3;
+        await fs.writeFile(file, bytes(JSON.stringify(next)));
+        terminal = vscode.window.createTerminal({ name: "Build", pty: { onDidWrite: write.event, open() {}, close() {} } });
+        await until("running terminal", () => vscode.window.terminals.find((t) => t === terminal));
+        const again = await openRequest(choose);
+        ok(again.fresh && again.file.toString() === file.toString(), "protect the terminal in Alpha");
+        ok(JSON.parse(text(await fs.readFile(file))).settings["editor.tabSize"] === 3, "keep Beacon's settings");
+        ok(board() && hubs.navigation.window.current()?.title === "Alpha", "switching never retargets the old window");
+      } finally {
+        terminal?.dispose();
+        write.dispose();
+        w.showQuickPick = pick;
+      }
+    });
+
     it("Add Facet Files to Workspace adds the top folder of a facet that keeps files to the window, which then reads it", async () => {
       let listed: vscode.QuickPickItem[] = [];
       const w = vscode.window as unknown as { showQuickPick(items: vscode.QuickPickItem[]): Promise<vscode.QuickPickItem | undefined> };

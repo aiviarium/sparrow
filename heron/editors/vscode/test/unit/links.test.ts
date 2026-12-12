@@ -8,7 +8,7 @@ import { formatLocation, linkOf, LocationError, parseLocation, readLink, type Lo
 import { readModel } from "../../src/hub/hub";
 import { itemOf } from "../../src/hub/items";
 import { facetPlaces, findPlaces, locationOfView, remember, type Place } from "../../src/hub/places";
-import { folderUri, inferWindow, readWindow, workspaceOf } from "../../src/hub/windows";
+import { folderUri, inferWindow, projectMode, readWindow, workspaceOf } from "../../src/hub/windows";
 import { filesDoc } from "../fileshub";
 
 const manifest = JSON.parse(readFileSync(join(__dirname, "../../package.json"), "utf8"));
@@ -120,6 +120,22 @@ test("a place's window is a workspace file with a folder for each root, named by
   assert.equal(workspaceOf({ ...place, roots: undefined }).path, workspaceOf({ ...place, roots: [] }).path);
   assert.throws(() => workspaceOf({ ...place, hub: "nonsense" }), /no hub's address/);
   assert.equal(folderUri("127.0.0.1:9000", "acme.docs", "/a/b#c"), "sparrow://127.0.0.1:9000/acme.docs/a/b%23c");
+});
+
+test("only empty windows and project windows can take a project's folders by default", () => {
+  const place = { hub: "https://hub.example.com", at: "/garden:sites@1", title: "Apple", projectId: "a".repeat(64) };
+  const folder = { scheme: "sparrow", authority: "hub.example.com" };
+  const local = { scheme: "file", authority: "" };
+  assert.equal(projectMode(undefined, [], false), "empty");
+  assert.equal(projectMode(undefined, [], true), "local");
+  assert.equal(projectMode(undefined, [local], false), "local");
+  assert.equal(projectMode(place, [folder], true), "project");
+  assert.equal(projectMode(place, [folder, local], true), "local");
+  assert.equal(projectMode(place, [{ ...folder, authority: "other.example.com" }], true), "local");
+  assert.equal(projectMode(inferWindow([folder], [place.hub]), [folder], false), "local");
+  const w = workspaceOf(place);
+  assert.deepEqual(readWindow(JSON.parse(w.content).settings["sparrow.window"]), place);
+  assert.notEqual(w.path, workspaceOf({ ...place, projectId: "b".repeat(64) }).path);
 });
 
 test("a window knows its hub and place from its workspace file, and its hub from folders of its files", () => {

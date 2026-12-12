@@ -2,8 +2,7 @@ import * as vscode from "vscode";
 import { strict as assert } from "node:assert";
 import type { HeronApi } from "../../src/extension";
 import type { TreeNode } from "../../src/hub/items";
-import { fakeHub } from "../fakehub";
-import { projectsAnswer, projectsDoc, projectsHub, projectsNavigation, projectsStore } from "../projects";
+import { pagedProjectsHub, projectsDoc, projectsHub } from "../projects";
 
 export function navigationTests(it: (name: string, f: () => Promise<void>) => void, getApi: () => HeronApi, until: <T>(what: string, f: () => T | undefined) => Promise<T>) {
   const activeProject = async (name: string) => {
@@ -72,15 +71,7 @@ export function navigationTests(it: (name: string, f: () => Promise<void>) => vo
   });
 
   it("a paged project picker offers the next page without another visit to the tree", async () => {
-    // Use the example's paged collection as an independent project source.
-    const store = projectsStore();
-    store.builds[0].ref = "June release";
-    const nav = projectsNavigation();
-    const builds = nav.nodes.find((n: { id: string }) => n.id === "project-builds");
-    delete builds.for;
-    builds.destination = "project";
-    builds.collection.call.set = [{ to: [0], from: { value: { text: "p_alpha" } } }];
-    const hub = await fakeHub({ openapi: projectsDoc(), call: projectsAnswer(store, () => nav) });
+    const hub = await pagedProjectsHub();
     const settings = vscode.workspace.getConfiguration("sparrow");
     const previous = settings.inspect<string[]>("hubs")?.globalValue;
     const api = getApi().hubs;

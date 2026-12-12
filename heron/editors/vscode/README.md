@@ -67,13 +67,15 @@ extension says so with a button that opens the setting, and stays stopped until 
   **Heron: Generate…** (pick the targets; none runs them all) run `heron` as a task in the
   terminal. **Heron: Restart Language Server** restarts the server.
 - **Projects.** Open **Projects** in the Activity Bar and use **Sparrow: Add Hub…**.
-  Sign in if the hub asks. Select a project even with no folder open. Its places
-  appear directly in **Projects**. Click the project name at the lower left of the
-  status bar to switch, or run **Sparrow: Switch Project…**. In an open view, click
-  the name above the title to open its overview or switch to a sibling project.
-  The **Projects** menu lets you pin the current project or open it as a workspace.
-  Switching leaves workspace folders, terminals and unsaved editors in place. Open
-  views stay with their original project.
+  Sign in if the hub asks. In an empty window, choose a project with files to
+  open its virtual workspace. Its folders appear in Explorer and its pages in
+  **Projects**. Click **Sparrow** at the lower left and choose **Switch Project…**,
+  or use the swap arrows in **Projects**. A switch reuses an idle window. With
+  a terminal, unsaved changes or an open webview, it opens a separate window.
+  In a local workspace or when starting with a project without files, the
+  sidebar switches in place. Click the project name in the status bar to switch.
+  The **Projects** menu lets you pin a project or open its own workspace.
+  In a view, click the name above the title for its overview or sibling projects.
 - **Resources and Messages.** When a project offers them, each has its own Activity
   Bar icon. Choose an entry to open its view. Opening a channel or following a link
   leaves its unread count alone. Use **Mark read** to acknowledge the messages shown.

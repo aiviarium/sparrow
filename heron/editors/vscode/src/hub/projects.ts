@@ -1,15 +1,15 @@
-// Project choices are independent of workspace folders. A saved key can only
+// Project keys are independent of workspace folders. A saved key can only
 // select a thing the current caller actually sees (hub_projects).
 import { createHash } from "node:crypto";
-import { children, destination, kindOfNode, projects } from "../../../../../go/cmd/sparrow/shell/nav.js";
+import { children, destination, kindOfNode, parseLocation, projects } from "../../../../../go/cmd/sparrow/shell/nav.js";
 import { patchView, type Node, type State, type ViewJson } from "../../../../../go/cmd/sparrow/shell/view.js";
 import { CollectionFeed } from "./feed";
 import { unauthenticated, type Calls } from "./hub";
-import { idOf, nodeHere, thingHere, type Here, type Navigator, type Snapshot, type Things } from "./navigator";
+import { idOf, locationOf, nodeHere, thingHere, type Here, type Navigator, type Snapshot, type Things } from "./navigator";
 import type { Place } from "./places";
 
 export interface Project extends Place {
-  id: string;
+  projectId: string;
   here: Here;
   nav: Navigator;
   snapshot: Snapshot;
@@ -26,7 +26,7 @@ export function projectId(hub: string, account: string, facet: string, kind: str
   return createHash("sha256").update(JSON.stringify([hub, account, facet, kind, key])).digest("hex");
 }
 
-export async function catalog(nav: Navigator): Promise<Catalog> {
+export async function catalog(nav: Navigator, at?: string): Promise<Catalog> {
   const out: Catalog = { signIn: false, choices: [], more: [], collections: [] };
   try {
     const [snapshot, account, signIn] = await Promise.all([nav.snapshot(), nav.hub.login.partition(), nav.hub.offersSignIn()]);
@@ -39,7 +39,9 @@ export async function catalog(nav: Navigator): Promise<Catalog> {
       const t = nav.things(snapshot, parent);
       if ("note" in t) continue;
       out.collections.push(idOf(nav.url, parent.steps));
-      await t.open();
+      const key = at && parseLocation(at).places.at(-1)?.key;
+      if (key != null && locationOf([...parent.steps.slice(0, -1), { ...parent.steps.at(-1)!, key }]) === at) await nav.thing(snapshot, parent, key);
+      else await t.open();
       if (nav.current !== snapshot) continue;
       if (t.feed.status.state === "error") {
         out.signIn ||= !!t.feed.status.error?.signIn;
@@ -50,7 +52,7 @@ export async function catalog(nav: Navigator): Promise<Catalog> {
         if (e.id == null) continue;
         const here = thingHere(parent, e);
         const id = projectId(nav.url, account, node.facet, kindOfNode(m, node)!, e.id);
-        if (!out.choices.some((p) => p.id === id)) out.choices.push({ ...nav.placeOf(snapshot, here, []), id, here, nav, snapshot });
+        if (!out.choices.some((p) => p.projectId === id)) out.choices.push({ ...nav.placeOf(snapshot, here, []), projectId: id, here, nav, snapshot });
       }
       if (t.feed.next !== undefined) out.more.push(t);
     }

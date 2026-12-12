@@ -8,7 +8,7 @@ import { codicon } from "./icons";
 import type { EntryAction, ModuleCommands } from "./modulecommands";
 import { idOf, type Here, type Navigators, type Snapshot } from "./navigator";
 import { catalog, Destination, placesOf, type Project } from "./projects";
-import type { WindowScope } from "./navigate";
+import type { Navigation } from "./navigate";
 
 const execute = vscode.commands.executeCommand;
 interface ProjectAction {
@@ -145,7 +145,7 @@ class Section extends Rows {
   }
 }
 
-export function projectViews(ctx: vscode.ExtensionContext, navs: Navigators, urls: () => string[], window: WindowScope, host: Host, changed: (hub: string, facet: string) => void, modules: ModuleCommands) {
+export function projectViews(ctx: vscode.ExtensionContext, navs: Navigators, urls: () => string[], navigation: Navigation, host: Host, changed: (hub: string, facet: string) => void, modules: ModuleCommands) {
   const list = new Rows("projects");
   // Keep the switcher beside the window controls, ahead of diagnostics and progress.
   const status = vscode.window.createStatusBarItem("sparrow.project", vscode.StatusBarAlignment.Left, 10001);
@@ -163,17 +163,20 @@ export function projectViews(ctx: vscode.ExtensionContext, navs: Navigators, url
   let extras: ProjectAction[] = [];
   let epoch = 0;
   let disposed = false;
-  const order = (p: Project) => [active, ...pins, ...recent].indexOf(p.id) >>> 0;
+  const { window, windows } = navigation;
+  const mounted = () => window.mode === "project" && !!vscode.workspace.workspaceFolders?.length;
+  const opensWorkspace = (p: Project) => window.mode === "project" || (window.mode === "empty" && !!p.roots?.length);
 
   function current() {
-    if (active) return choices.find((p) => p.id === active);
     const w = window.current();
-    return choices.find((p) => p.hub === w?.hub && p.at === w.at);
+    if (window.mode !== "project" && active) return choices.find((p) => p.projectId === active && !opensWorkspace(p));
+    return choices.find((p) => p.hub === w?.hub && p.at === w.at && (!w.projectId || p.projectId === w.projectId));
   }
 
   function showProject(p?: Project) {
+    void execute("setContext", "sparrow.hasProjects", !!(choices.length || extras.length));
     void execute("setContext", "sparrow.projectActive", !!p);
-    if (!p) return status.hide();
+    if (!p || mounted()) return status.hide();
     const name = p.title.replace(/\s+/g, " ").trim();
     const chars = Array.from(name);
     const short = chars.length > 32 ? chars.slice(0, 31).join("") + "…" : name;
@@ -183,17 +186,30 @@ export function projectViews(ctx: vscode.ExtensionContext, navs: Navigators, url
     status.show();
   }
 
-  function select(p: Project) {
-    if (active === p.id || !choices.includes(p) || p.nav.current !== p.snapshot) return;
-    active = p.id;
-    recent = [p.id, ...recent.filter((k) => k !== p.id)].slice(0, 30);
-    void ctx.globalState.update("sparrow.projects.recent", recent);
+  /** True when a workspace takes over the navigation, including a failed
+   * switch. Never follow it by opening the target in the old window. */
+  async function select(p: Project): Promise<boolean> {
+    if (!choices.includes(p) || p.nav.current !== p.snapshot) return true;
+    if (p === current()) return false;
+    recent = [p.projectId, ...recent.filter((k) => k !== p.projectId)].slice(0, 30);
+    await ctx.globalState.update("sparrow.projects.recent", recent);
+    if (disposed || !choices.includes(p) || p.nav.current !== p.snapshot) return true;
+    if (opensWorkspace(p)) {
+      try {
+        await windows.open(p, true);
+      } catch (e) {
+        void vscode.window.showErrorMessage(`Sparrow: can't open the workspace: ${e instanceof Error ? e.message : e}`);
+      }
+      return true;
+    }
+    active = p.projectId;
     void ctx.workspaceState.update("sparrow.project", active);
     draw();
+    return false;
   }
 
   function description(p: Project, selected?: Project) {
-    const tag = pins.has(p.id) ? "Pinned" : p !== selected && recent.includes(p.id) ? "Recent" : "";
+    const tag = pins.has(p.projectId) ? "Pinned" : p !== selected && recent.includes(p.projectId) ? "Recent" : "";
     return [p === selected ? "Current" : "", tag, releases.size > 1 ? p.hub : ""].filter(Boolean).join(" · ");
   }
 
@@ -204,22 +220,26 @@ export function projectViews(ctx: vscode.ExtensionContext, navs: Navigators, url
     }));
     if (extras.length) items.push({ label: "", kind: vscode.QuickPickItemKind.Separator });
     for (const action of extras) items.push({ label: action.label, description: action.hub, action });
-    const one = await vscode.window.showQuickPick(items, { title: "Switch Project", placeHolder: "Choose a project in this window" });
-    if (one?.project) return select(one.project);
+    const placeHolder = window.mode === "project" && windows.busy ? "Open a project in another window" : "Choose a project";
+    const one = await vscode.window.showQuickPick(items, { title: "Switch Project", placeHolder });
+    if (one?.project) {
+      await select(one.project);
+      return;
+    }
     const action = one?.action;
     if (!action || !extras.includes(action)) return;
     await action.run();
     if (action.more && !disposed) {
       await refresh();
-      if (!disposed && current()?.id === selected?.id) await pick();
+      if (!disposed && current()?.projectId === selected?.projectId) await pick();
     }
   }
 
   function projectRow(p: Project) {
-    const pinned = pins.has(p.id);
+    const pinned = pins.has(p.projectId);
     const row = new Row(p.title, pinned ? "pinned" : "project", () => select(p), description(p));
     row.project = p;
-    row.id = p.id;
+    row.id = p.projectId;
     row.tooltip = p.here.thing?.subtitle ?? p.hub;
     row.contextValue = pinned ? "pinnedProject" : "project";
     return row;
@@ -227,6 +247,7 @@ export function projectViews(ctx: vscode.ExtensionContext, navs: Navigators, url
 
   function draw() {
     const selected = current();
+    const order = (p: Project) => [selected?.projectId, ...pins, ...recent].indexOf(p.projectId) >>> 0;
     choices.sort((a, b) => order(a) - order(b));
     showProject(selected);
     if (selected) {
@@ -258,7 +279,11 @@ export function projectViews(ctx: vscode.ExtensionContext, navs: Navigators, url
       const nav = navs.of(url);
       if (!releases.has(url)) releases.set(url, nav.attach());
       try {
-        const c = await catalog(nav);
+        const w = window.current();
+        // Fetch later pages on restore only. Their own notifications must
+        // not recursively start a second search for the same project.
+        const restore = w?.hub === url && window.mode === "project" && !collections.size;
+        const c = await catalog(nav, restore ? w.at : undefined);
         if (generation !== epoch) return;
         snapshots.set(url, nav.current);
         for (const id of c.collections) ids.add(id);
@@ -278,6 +303,7 @@ export function projectViews(ctx: vscode.ExtensionContext, navs: Navigators, url
   }
 
   function reset() {
+    collections.clear();
     choices = [];
     extras = [];
     showProject();
@@ -308,7 +334,7 @@ export function projectViews(ctx: vscode.ExtensionContext, navs: Navigators, url
       if (p) return execute("sparrow.openAsWorkspace", p);
     }),
     register("sparrow.project.pin", (r?: Row) => {
-      const id = projectOf(r)?.id;
+      const id = projectOf(r)?.projectId;
       if (!id) return;
       if (!pins.delete(id)) pins.add(id);
       void ctx.globalState.update("sparrow.projects.pins", [...pins]);
@@ -318,10 +344,10 @@ export function projectViews(ctx: vscode.ExtensionContext, navs: Navigators, url
   void refresh();
   return {
     reset,
-    projectStatus: () => current() ? status : undefined,
+    projectStatus: () => current() && !mounted() ? status : undefined,
     selectAt(hub: string, at: string) {
       const p = choices.find((p) => p.hub === hub && p.at === at);
-      if (p) select(p);
+      return p && select(p);
     },
     items(id: string) {
       const rows = [list, ...sections].find((s) => s.id === id)?.roots ?? [];

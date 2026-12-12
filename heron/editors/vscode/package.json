@@ -266,7 +266,24 @@
         "category": "Sparrow"
       }
     ],
+    "resourceLabelFormatters": [
+      {
+        "scheme": "sparrow",
+        "formatting": {
+          "label": "${path}",
+          "separator": "/",
+          "workspaceSuffix": "Sparrow"
+        }
+      }
+    ],
     "menus": {
+      "statusBar/remoteIndicator": [
+        {
+          "command": "sparrow.switchProject",
+          "when": "!isWeb && sparrow.hasProjects",
+          "group": "virtualfs_01_sparrow_projects"
+        }
+      ],
       "editor/title": [
         {
           "command": "sparrow.facetCommands",
@@ -598,6 +615,10 @@
               "title": {
                 "type": "string",
                 "description": "The place's title."
+              },
+              "projectId": {
+                "type": "string",
+                "description": "The project key for the account that opened this workspace."
               }
             },
             "markdownDescription": "The hub and the place of it this window belongs to, so the Sparrow side bar shows that place's own things. `Sparrow: Open Files in New Window` writes it into the window's workspace file; it isn't meant to be set by hand."

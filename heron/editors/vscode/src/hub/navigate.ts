@@ -11,7 +11,7 @@ import { codicon } from "./icons";
 import { authorityOf } from "./mount";
 import type { Panels } from "./panels";
 import { facetPlaces, findPlaces, locationOfView, remember, type Place, type Places, type Recent } from "./places";
-import { folderUri, inferWindow, readWindow, workspaceOf, WINDOW_SETTING, type WindowContext } from "./windows";
+import { folderUri, inferWindow, projectMode, readWindow, workspaceOf, WINDOW_SETTING, type WindowContext } from "./windows";
 
 export type { Place, Places, Root } from "./places";
 export type { WindowContext } from "./windows";
@@ -19,6 +19,7 @@ export type { WindowContext } from "./windows";
 /** Which hub and place a window belongs to, and when that changes. */
 export class WindowScope implements vscode.Disposable {
   private value?: WindowContext;
+  mode: ReturnType<typeof projectMode> = "empty";
   private readonly changed = new vscode.EventEmitter<WindowContext | undefined>();
   /** Fires with the window's context, or undefined where it has none. */
   readonly onDidChange = this.changed.event;
@@ -40,8 +41,11 @@ export class WindowScope implements vscode.Disposable {
 
   private read() {
     const setting = vscode.workspace.getConfiguration("sparrow").inspect(WINDOW_SETTING)?.workspaceValue;
-    const next = readWindow(setting) ?? inferWindow(vscode.workspace.workspaceFolders?.map((f) => f.uri) ?? [], this.urls());
-    if (JSON.stringify(next) === JSON.stringify(this.value)) return;
+    const folders = vscode.workspace.workspaceFolders?.map((f) => f.uri) ?? [];
+    const next = readWindow(setting) ?? inferWindow(folders, this.urls());
+    const mode = projectMode(next, folders, !!vscode.workspace.workspaceFile || !!vscode.env.remoteName);
+    if (mode === this.mode && JSON.stringify(next) === JSON.stringify(this.value)) return;
+    this.mode = mode;
     this.value = next;
     void vscode.commands.executeCommand("setContext", "sparrow.window", !!next);
     void vscode.commands.executeCommand("setContext", "sparrow.window.hub", next?.hub ?? "");
@@ -58,21 +62,34 @@ export class WindowScope implements vscode.Disposable {
 export class Windows {
   constructor(private readonly dir: vscode.Uri) {}
 
-  /** The workspace file of a place, written where it isn't as it should be. */
+  /** Seed each project once. VS Code also saves the user's settings here. */
   async fileOf(p: Place): Promise<vscode.Uri> {
     const w = workspaceOf(p);
     const uri = vscode.Uri.joinPath(this.dir, "windows", w.path);
-    const was = await vscode.workspace.fs.readFile(uri).then((b) => Buffer.from(b).toString(), () => undefined);
-    if (was !== w.content) {
+    let was: Uint8Array | undefined;
+    try {
+      was = await vscode.workspace.fs.readFile(uri);
+    } catch (e) {
+      if (!(e instanceof vscode.FileSystemError && e.code === "FileNotFound")) throw e;
+    }
+    if (!was || (!p.projectId && Buffer.from(was).toString() !== w.content)) {
       await vscode.workspace.fs.createDirectory(vscode.Uri.joinPath(uri, ".."));
       await vscode.workspace.fs.writeFile(uri, Buffer.from(w.content));
     }
     return uri;
   }
 
-  /** Opens a place's files as the folders of a new window. */
-  async open(p: Place): Promise<void> {
-    await vscode.commands.executeCommand("vscode.openFolder", await this.fileOf(p), { forceNewWindow: true });
+  /** Reusing a window restarts the extension host. Webviews can have
+   * drafts that VS Code doesn't track as dirty documents. */
+  get busy() {
+    return vscode.window.terminals.length > 0
+      || vscode.workspace.textDocuments.some((d) => d.isDirty)
+      || vscode.window.tabGroups.all.some((g) => g.tabs.some((t) => t.isDirty || t.input instanceof vscode.TabInputWebview));
+  }
+
+  async open(p: Place, reuse = false): Promise<void> {
+    const file = await this.fileOf(p);
+    await vscode.commands.executeCommand("vscode.openFolder", file, { forceNewWindow: !reuse || this.busy });
   }
 }
 
@@ -249,7 +266,7 @@ export function activateNavigation(d: NavigateDeps): Navigation {
         others.map((place) => ({ label: `$(${codicon(place.icon)}) ${place.title}`, place })),
         { title: "Switch Workspace", placeHolder: "A workspace beside this one" },
       );
-      if (pick) await vscode.commands.executeCommand("vscode.openFolder", await windows.fileOf(pick.place), { forceNewWindow: false });
+      if (pick) await windows.open(pick.place, true);
     } catch (e) {
       if (unauthenticated(e)) await d.offerSignIn(hub(w.hub), "Can't list the workspaces");
       else void vscode.window.showErrorMessage(`Sparrow: can't switch the workspace: ${e instanceof Error ? e.message : e}`);

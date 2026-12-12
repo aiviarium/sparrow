@@ -172,3 +172,15 @@ export async function projectsHub(store = projectsStore(), openapi = projectsDoc
   const hub = await fakeHub({ openapi, call: projectsAnswer(store) });
   return Object.assign(hub, { store });
 }
+
+/** Use the example's paged collection as an independent project source. */
+export function pagedProjectsHub() {
+  const store = projectsStore();
+  store.builds[0].ref = "June release";
+  const nav = projectsNavigation();
+  const builds = nav.nodes.find((n: { id: string }) => n.id === "project-builds");
+  delete builds.for;
+  builds.destination = "project";
+  builds.collection.call.set = [{ to: [0], from: { value: { text: "p_alpha" } } }];
+  return fakeHub({ openapi: projectsDoc(), call: projectsAnswer(store, () => nav) });
+}

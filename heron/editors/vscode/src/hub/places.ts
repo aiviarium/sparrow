@@ -28,6 +28,8 @@ export interface Place {
   parents?: string[];
   /** The folders of files that belong to it, where its node names `files`, as its window opens them. */
   roots?: Root[];
+  /** The account-specific key when opened from Projects. */
+  projectId?: string;
 }
 
 /** What the extension asks of the navigation. */

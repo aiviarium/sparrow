@@ -4,7 +4,7 @@ import { rootsOf } from "../../src/hub/navigator";
 import { catalog, Destination, placesOf, projectId } from "../../src/hub/projects";
 import { editorTitle } from "../../src/hub/target";
 import { child, treeOf } from "../navtree";
-import { projectsDoc, projectsHub, projectsStore, projectViews } from "../projects";
+import { pagedProjectsHub, projectsDoc, projectsHub, projectsStore, projectViews } from "../projects";
 import { fakeCalls, fakeHost, modelOf, settle } from "../harness";
 import { Session } from "../../src/hub/session";
 import { Problem } from "../../src/hub/transport";
@@ -52,6 +52,19 @@ test("a workspace scopes the sidebar, passes its key to other facets and opens f
 test("the project key separates hubs, accounts, kinds and wire values", () => {
   const id = (url = "a", account = "one", kind = "p", key: unknown = 1) => projectId(url, account, "demo", kind, key);
   assert.equal(new Set([id(), id("b"), id("a", "two"), id("a", "one", "q"), id("a", "one", "p", "1")]).size, 5);
+});
+
+test("a workspace opened on a later project page restores its exact key", async (t) => {
+  const hub = await pagedProjectsHub();
+  const tree = treeOf([hub.url]);
+  const nav = tree.navs.of(hub.url);
+  const release = nav.attach();
+  t.after(async () => { release(); tree.dispose(); await hub.close(); });
+  const at = "/acme.builds:project-builds@%22b_12%22";
+  const first = await catalog(nav);
+  assert.ok(first.more.length && !first.choices.some((p) => p.at === at));
+  const restored = await catalog(nav, at);
+  assert.equal(restored.choices.find((p) => p.at === at)?.title, "June release");
 });
 
 test("in-place projects share the filtered pipeline page and its scoped paging, without opening editors", async (t) => {

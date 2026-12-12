@@ -140,12 +140,12 @@ views, so the two draw one view each in their own way and make the same calls.
 </rule>
 
 <rule id="hub_projects" refs="system.editor_extension">
-<must>offer Projects even in an empty window, with sign-in, a switcher, recent and pinned projects from the current navigation. Remember choices by hub, account, facet, kind and key. Choosing one scopes the places shown in place, keeping folders, terminals and open editors with their original inputs. Opening another kind of thing leaves the choice alone. Keep explicit workspace and new window actions</must>
-<then>in the trail of an open view, the project name offers its own page and its sibling projects together. Choosing a project there opens it and selects it in the sidebar. The trail of the original editor still names its own project</then>
+<must>offer Projects even in an empty window, with sign-in, a switcher, recent and pinned projects from the current navigation. Remember choices by hub, account, facet, kind and key. In an empty window, open a project with file roots as a virtual workspace. In a project workspace, switch the workspace with the project. In a window with unrelated folders, or for a project without files in an empty window, scope the views in place. Keep explicit workspace and new window actions</must>
+<then>in the trail of an open view, the project name offers its own page and its sibling projects together. Follow the same project choice there. Opening another kind of thing leaves the choice alone. Keep open editors with their original inputs. When switching would interrupt work in a terminal or lose a draft, open the workspace in another window</then>
 </rule>
 
 <rule id="hub_containers" refs="system.editor_extension">
-<must>give Projects, Resources and Messages separate Activity Bar entries with distinct icons by default. Keep Hubs available under Projects and Jobs in the panel. Put the active project's name at the left of the status bar with a visible cue to switch. Choosing the name opens the project picker from any view. Respect the person's arrangement and show a destination only when the project offers it</must>
+<must>give Projects, Resources and Messages separate Activity Bar entries with distinct icons by default. Keep Hubs available under Projects and Jobs in the panel. Identify a Sparrow virtual workspace in the native Remote indicator and offer the project picker in its menu. Where a project scopes the views in place, put its name at the left of the status bar to open the picker. Respect the person's arrangement and show a destination only when the project offers it</must>
 <then>before a choice, Projects lists the projects. With a project chosen, its places stand directly at the root of Projects. The scoped views have no extra project row or group. Keep recent and pinned choices, sign-in, paging and workspace actions within reach. Clear the active name when the project leaves the caller's navigation</then>
 </rule>
 
@@ -200,7 +200,7 @@ views, so the two draw one view each in their own way and make the same calls.
 
 <rule id="hub_window_context" refs="system.editor_extension">
 <must>write into the workspace file `Open Files in New Window` and `Open as Workspace` make the setting `sparrow.window`, holding the hub's URL, the place's location text and its title, and answer, for the extension's parts that scope themselves to a place, which hub and which place the window belongs to, from that setting, or else the hub whose files all of the window's folders are, and again when either changes</must>
-<then>a window opened for a project shows that project's things, and stays that project's after a restart</then>
+<then>a window opened for a project shows that project's things, and stays that project's after a restart. A project choice records its account-specific key in the workspace. Restore it only from the caller's current navigation, including a project on a later page. The workspace takes precedence over an earlier choice made in place. Reopening the same project with the same roots keeps the person's workspace settings</then>
 </rule>
 
 <rule id="hub_open_workspace" refs="system.editor_extension">
@@ -209,6 +209,6 @@ views, so the two draw one view each in their own way and make the same calls.
 </rule>
 
 <rule id="hub_workspace_scope" refs="system.editor_extension">
-<must>show, in a window whose `sparrow.window` names a place that is a workspace, that workspace's places in the Hubs tree in place of the hub's whole tree and its title beside the tree's name: its `home` first, its `browse` nodes, its `operate` nodes under `Operate` and its `configure` nodes under `Settings`; and offer `Switch Workspace…`, which lists its siblings, the other things of its collection or the sibling workspaces, and opens the one chosen in the same window; both following the window's context as it changes</must>
-<then>a window opened for a project shows only that project's places, and moves to another project without a window for each</then>
+<must>show, in a window whose `sparrow.window` names a place that is a workspace, that workspace's places in the Hubs tree in place of the hub's whole tree and its title beside the tree's name: its `home` first, its `browse` nodes, its `operate` nodes under `Operate` and its `configure` nodes under `Settings`; and offer `Switch Workspace…`, which lists its siblings, the other things of its collection or the sibling workspaces, and opens the one chosen with the same protection for work in progress as switching projects. Both follow the window's context as it changes</must>
+<then>a window opened for a project shows only that project's places. An idle window moves to another project without a window for each</then>
 </rule>
