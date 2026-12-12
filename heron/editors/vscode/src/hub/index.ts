@@ -55,7 +55,7 @@ export function activateHubs(ctx: vscode.ExtensionContext): HubApi {
   }));
   const navigators: Navigators = new Navigators({
     hubs, urls: configured, open: (to) => panels.open(to), opened: (hub, at) => rememberPlace(ctx, hub, at),
-    recheck: (url) => { panels.recheck(url); listed(); },
+    recheck: (url) => { panels.recheck(url, !!navigators.of(url).current); listed(); },
   });
   const log = vscode.window.createOutputChannel("Sparrow");
   // The files of a facet are a file system of the scheme `sparrow` from the start, so a window opened onto them works before a tree is shown.
@@ -162,7 +162,7 @@ export function activateHubs(ctx: vscode.ExtensionContext): HubApi {
     projects.reload(hub, facet);
   };
 
-  const projects = projectViews(ctx, navigators, configured, navigation, host, changed, commands);
+  const projects = projectViews(ctx, navigators, tree, configured, navigation, host, changed, commands);
   const refresh = () => { tree.refresh(); projects.reset(); };
   let known = configured();
   const forget = async (url: string) => {
@@ -240,7 +240,8 @@ export function activateHubs(ctx: vscode.ExtensionContext): HubApi {
     }),
     vscode.commands.registerCommand("sparrow.refresh", () => {
       for (const h of configured()) hubs.at(h).reload();
-      refresh();
+      tree.refresh();
+      projects.recheck();
       for (const h of configured()) panels.recheck(h);
       listed();
     }),

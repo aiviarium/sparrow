@@ -18,8 +18,8 @@ const why = (e: unknown) => (e instanceof Problem || e instanceof Error ? e.mess
 /** What a failure of a stream or call offers: to sign in where the hub refused the caller, and else to try again, which reads it all again. */
 const answer = (hub: string, signedOut: boolean) => (signedOut ? { command: "sparrow.signIn", title: "Sign In", arguments: [hub] } : { command: "sparrow.refresh", title: "Retry", arguments: [] });
 
-const message = (id: string, text: string, icon: string, command?: { command: string; title: string; arguments: unknown[] }): TreeNode => ({ kind: "message", id, text, icon, command });
-const signIn = (hub: string) => message(`message:${hub}|signin`, "Sign In", "sign-in", answer(hub, true));
+const message = (id: string, icon: string, command: { command: string; title: string; arguments: unknown[] }, tooltip?: string): TreeNode => ({ kind: "message", id, icon, command, tooltip });
+const signIn = (hub: string) => message(`message:${hub}|signin`, "sign-in", answer(hub, true));
 
 export class Outline {
   private readonly nodes = new Map<string, TreeNode>();
@@ -97,7 +97,7 @@ export class Outline {
   private failure(hub: string, e: unknown): TreeNode {
     return unauthenticated(e)
       ? signIn(hub)
-      : message(`message:${hub}|failed`, `Can't use the hub: ${why(e)}`, "warning", answer(hub, false));
+      : message(`message:${hub}|failed`, "warning", answer(hub, false), why(e));
   }
 
   private async hubNodes(url: string): Promise<TreeNode[]> {
@@ -124,7 +124,7 @@ export class Outline {
         }),
         ...listed(m).filter((f) => !grouped.has(f.name)).map((facet) => ({ label: facet.title, node: this.keep({ kind: "facet" as const, hub: url, facet }) })),
       ];
-      return nodes.length ? nodes.sort((a, b) => a.label.localeCompare(b.label)).map((x) => x.node) : [message(`message:${url}|none`, "The hub lists no facets.", "info")];
+      return nodes.sort((a, b) => a.label.localeCompare(b.label)).map((x) => x.node);
     } catch (e) {
       return [this.failure(url, e)];
     }
@@ -141,11 +141,24 @@ export class Outline {
     });
   }
 
+  /** Before a project is chosen, Resources shows the hubs' own navigation.
+   * Keep the places shared with Hubs, including their live badges and paging. */
+  management(hubs: ReadonlyMap<string, Snapshot>): TreeNode[] {
+    const rows: TreeNode[] = [];
+    for (const [hub, s] of hubs) {
+      const children = this.under(hub, s, undefined, true);
+      if (!children.length) continue;
+      if (hubs.size === 1) return children;
+      rows.push(this.keep({ kind: "heading", id: "resources:" + hub, label: hub.replace(/^https?:\/\//, ""), children }));
+    }
+    return rows;
+  }
+
   /** The nodes under a place or at the root, in the order and under the headings the purposes and groups give (purposes, node_tree). */
-  private under(hub: string, s: Snapshot, here?: Here): TreeNode[] {
-    const nodes = children(s.m, s.nav, here?.node, here ? isThing(here) : false);
+  private under(hub: string, s: Snapshot, here?: Here, management = false): TreeNode[] {
+    const nodes = management ? s.nav.roots.filter((n) => n.destination !== "project") : children(s.m, s.nav, here?.node, here ? isThing(here) : false);
     const item = (n: NavNode) => this.placeItem(hub, s, here, n);
-    const heading = (label: string, ns: NavNode[]): TreeNode => this.keep({ kind: "heading", id: `${here ? idOf(hub, here.steps) : hub + "|"}#${label}`, label, children: ns.map(item) });
+    const heading = (label: string, ns: NavNode[]): TreeNode => this.keep({ kind: "heading", id: `${here ? idOf(hub, here.steps) : hub + (management ? "|resources" : "|")}#${label}`, label, children: ns.map(item) });
     const sections = (ns: NavNode[]) => grouped(ns).flatMap((g): TreeNode[] => (g.group ? [heading(g.group, g.nodes)] : g.nodes.map(item)));
     if (!here) {
       const p = placed(nodes, true);
@@ -173,18 +186,14 @@ export class Outline {
   /** The things of a collection node, the first of them, read when the node is first expanded. */
   private async thingNodes(p: PlaceNode, s: Snapshot): Promise<TreeNode[]> {
     const t = this.navs.of(p.hub).things(s, p.here);
-    if ("note" in t) return [message(p.id + "|note", t.note, "warning")];
+    if ("note" in t) return [message(p.id + "|note", "warning", answer(p.hub, false), t.note)];
     await t.open();
     const f = t.feed;
-    if (f.missing.length) return [message(p.id + "|filters", `Set ${f.missing.map((e) => e.label).join(", ")} to list`, "filter", { command: "sparrow.place.open", title: "Open", arguments: [p] })];
-    switch (f.status.state) {
-      case "error": {
-        const e = f.status.error;
-        return [message(p.id + "|failed", e ? `${e.title}: ${e.detail}` : "Failed", e?.signIn ? "key" : "warning", answer(p.hub, !!e?.signIn))];
-      }
-      case "loading": return [message(p.id + "|loading", "Loading…", "loading~spin")];
+    if (f.missing.length) return [message(p.id + "|filters", "filter", { command: "sparrow.place.open", title: "Set filters…", arguments: [p] }, f.missing.map((e) => e.label).join(", "))];
+    if (f.status.state === "error") {
+      const e = f.status.error;
+      return [message(p.id + "|failed", e?.signIn ? "key" : "warning", answer(p.hub, !!e?.signIn), e && `${e.title}: ${e.detail}`)];
     }
-    if (!f.entries.length) return [message(p.id + "|empty", f.node.empty ?? "Nothing here yet.", "info")];
     const thing = (e: Entry): PlaceNode => {
       const here = thingHere(p.here, e);
       return this.keep({

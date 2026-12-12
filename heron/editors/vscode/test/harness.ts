@@ -123,10 +123,15 @@ export async function openView(model: Model, facet: string, view: ViewJson, answ
   const { host, seen } = fakeHost(say);
   const sent: ToWebview[] = [];
   const f: Facet = model.facets[facet];
-  const session = new Session({ hub: "https://hub.example", facet, host, view: name, delay: 0, embeds }, (m) => sent.push(m), name ? name[0].toUpperCase() + name.slice(1) : f.title, input);
+  let painted!: () => void;
+  const firstPaint = new Promise<void>((resolve) => { painted = resolve; });
+  const session = new Session({ hub: "https://hub.example", facet, host, view: name, delay: 0, embeds }, (m) => {
+    sent.push(m);
+    if (m.t === "page") painted();
+  }, name ? name[0].toUpperCase() + name.slice(1) : f.title, input);
   session.update({ calls, view });
   await session.receive({ t: "ready" });
-  await settle();
+  await firstPaint;
   const first = sent.splice(0).filter((m) => m.t === "page").at(-1)!;
   return {
     session, calls, host, seen, sent, page: first.page, calls_: calls.log,

@@ -4,7 +4,8 @@ import { rootsOf } from "../../src/hub/navigator";
 import { catalog, Destination, placesOf, projectId } from "../../src/hub/projects";
 import { editorTitle } from "../../src/hub/target";
 import { child, treeOf } from "../navtree";
-import { pagedProjectsHub, projectsDoc, projectsHub, projectsStore, projectViews } from "../projects";
+import { fakeHub } from "../fakehub";
+import { pagedProjectsHub, projectsAnswer, projectsDoc, projectsHub, projectsNavigation, projectsStore, projectViews } from "../projects";
 import { fakeCalls, fakeHost, modelOf, settle } from "../harness";
 import { Session } from "../../src/hub/session";
 import { Problem } from "../../src/hub/transport";
@@ -47,6 +48,38 @@ test("a workspace scopes the sidebar, passes its key to other facets and opens f
   const thing = { ...entry, thing: { ...entry.thing, value: { id: "p_alpha", name: "/alpha" } } };
   assert.deepEqual(rootsOf(s.m, { ...h, node, thing }), [{ facet: "acme.projects", path: "/alpha" }]);
   assert.equal(rootsOf(s.m, { ...h, node, thing: undefined }), undefined);
+});
+
+test("hub resources expose an area and a paged collection without a project, with no row for an empty list", async (t) => {
+  const store = projectsStore();
+  const nav = projectsNavigation();
+  const builds = nav.nodes.find((n: { id: string }) => n.id === "project-builds");
+  delete builds.for;
+  builds.group = "Operations";
+  builds.collection.call.set = [{ to: [0], from: { value: { text: "p_alpha" } } }];
+  builds.collection.empty = "Start a build to see it here.";
+  nav.nodes.push({ facet: "acme.projects", id: "area", kind: "area", title: "Teams", group: "Operations", open: { view: "overview" } });
+  const a = await fakeHub({ openapi: projectsDoc(), call: projectsAnswer(store, () => nav) });
+  const b = await projectsHub();
+  const tree = treeOf([a.url, b.url]);
+  t.after(async () => { tree.dispose(); await a.close(); await b.close(); });
+  const first = await tree.navs.of(a.url).snapshot();
+  const hubs = new Map([[a.url, first]]);
+  const rows = tree.outline.management(hubs);
+  assert.ok(!rows.some((n) => tree.item(n).label === "Projects"));
+  const ops = rows.find((n) => tree.item(n).label === "Operations")!;
+  const teams = await child(tree, ops, "Teams");
+  assert.equal(teams.kind, "place");
+  await tree.navs.of(a.url).open(teams.here);
+  assert.equal(tree.opened[0].view, "overview");
+  const list = await child(tree, ops, "Builds");
+  assert.deepEqual(await tree.labels(list), ["main", "feature/beds", "Load more…"]);
+  store.builds.length = 0;
+  tree.outline.collapsed(list);
+  assert.deepEqual(await tree.labels(list), []);
+  hubs.set(b.url, await tree.navs.of(b.url).snapshot());
+  const titles = tree.outline.management(hubs).map((n) => tree.item(n).label);
+  assert.deepEqual(titles, [new URL(a.url).host, new URL(b.url).host]);
 });
 
 test("the project key separates hubs, accounts, kinds and wire values", () => {

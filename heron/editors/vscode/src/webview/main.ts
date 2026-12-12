@@ -1,5 +1,5 @@
 import type { CrumbV, FromWebview, Overlay, Page, ToWebview } from "../hub/protocol";
-import { attrs, avatar, badge, commandBar, h, icon, menu, picture, plainButton, problem, say, skeleton, time, to } from "./dom";
+import { attrs, avatar, badge, checkMenu, commandBar, h, icon, menu, picture, plainButton, problem, say, skeleton, time, to } from "./dom";
 import { fill, idsIn, sweep } from "./draw";
 import { fillOptions } from "./form";
 import { embedOf, resize, toFrame, watchTheme } from "./frames";
@@ -106,6 +106,7 @@ function page(p: Page) {
   }
   overlays.forEach(overlay);
   sweep(idsIn(p));
+  checkMenu();
 }
 
 let scroll: ReturnType<typeof setTimeout>;

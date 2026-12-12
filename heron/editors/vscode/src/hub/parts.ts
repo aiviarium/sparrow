@@ -493,6 +493,7 @@ export class FormPart extends Part<FormNode> {
   private status: Status;
   private created = 0;
   private start0: Record<string, unknown>;
+  private reading?: AbortController;
   private options: Record<string, ChoiceV[]> = {};
   private step = 0;
   private out?: Outcome;
@@ -522,19 +523,22 @@ export class FormPart extends Part<FormNode> {
   private async load() {
     const { n } = this;
     if (!n.load) return;
-    this.status = { state: "loading" };
-    this.changed();
+    this.reading?.abort();
+    this.reading = new AbortController();
+    const { signal } = this.reading;
     try {
-      const r = await this.scope.calls.call(n.load.me, n.load.input, this.ac.signal);
+      const r = await this.scope.calls.call(n.load.me, n.load.input, signal);
+      if (signal.aborted) return;
       this.start0 = { ...startValues(this.model, n, { schema: n.load.me.output, value: r }), ...(this.o.entered ?? {}) };
       this.status = done;
     } catch (e) {
-      if (this.ac.signal.aborted) return;
+      if (signal.aborted) return;
       this.status = { state: "error", error: problemV(this.model, n.f, e) };
     }
     this.changed();
   }
   dispose() {
+    this.reading?.abort();
     this.ac.abort();
   }
   reload() {
@@ -623,6 +627,9 @@ export class FormPart extends Part<FormNode> {
 
 /** A web asset of the facet in a frame, with the bridge its code asks the host through, or what the view draws where it doesn't run (sparrow.views.code.running). */
 export class EmbedPart extends Part<EmbedNode> {
+  // A new bridge needs a new frame, even for the same asset in the same slot.
+  private static sequence = 0;
+  readonly frameId = this.id + "/~frame" + ++EmbedPart.sequence;
   private status: Status = { state: "loading" };
   private src?: string;
   private height?: number;
@@ -661,13 +668,13 @@ export class EmbedPart extends Part<EmbedNode> {
   block(r: Render): Block {
     const { n } = this;
     return {
-      t: "embed", id: this.id, status: this.status, title: n.web, ...(this.src ? { src: this.src } : {}), ...(this.height === undefined ? {} : { height: this.height }),
+      t: "embed", id: this.frameId, status: this.status, title: n.web, ...(this.src ? { src: this.src } : {}), ...(this.height === undefined ? {} : { height: this.height }),
       fill: this.scope.fills === n || (this.scope.fills?.slot !== undefined && this.scope.fills.slot === (n as Node).slot), fallback: this.src || this.status.state === "loading" ? [] : r.nodes(this.scope, n.fallback, this.id + "/or"),
     };
   }
   /** A bridge for the frame as it is now, with its code's calls made as the person. */
   private connect(): Bridge {
-    const { n, id, scope } = this;
+    const { n, frameId: id, scope } = this;
     const s = scope.s;
     this.link?.close();
     return (this.link = bridge(

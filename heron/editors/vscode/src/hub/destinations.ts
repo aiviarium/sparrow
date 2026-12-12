@@ -5,10 +5,12 @@ import { titleOf } from "../../../../../go/cmd/sparrow/shell/nav.js";
 import { applyWrites, choose, type Node } from "../../../../../go/cmd/sparrow/shell/view.js";
 import { runCommand, targetOf, type Host } from "./commands";
 import { codicon } from "./icons";
+import type { TreeNode } from "./items";
 import type { EntryAction, ModuleCommands } from "./modulecommands";
 import { idOf, type Here, type Navigators, type Snapshot } from "./navigator";
 import { catalog, Destination, placesOf, type Project } from "./projects";
 import type { Navigation } from "./navigate";
+import type { HubTree } from "./tree";
 
 const execute = vscode.commands.executeCommand;
 interface ProjectAction {
@@ -31,19 +33,29 @@ class Row extends vscode.TreeItem {
   }
 }
 
-class Rows implements vscode.TreeDataProvider<Row> {
-  readonly event = new vscode.EventEmitter<void>();
+const hasManagement = (hubs: ReadonlyMap<string, Snapshot>) => [...hubs.values()].some((s) => s.nav.roots.some((n) => n.destination !== "project"));
+
+type Item = Row | TreeNode;
+
+class Rows implements vscode.TreeDataProvider<Item> {
+  readonly event = new vscode.EventEmitter<Item | Item[] | undefined>();
   readonly onDidChangeTreeData = this.event.event;
-  readonly view: vscode.TreeView<Row>;
-  roots: Row[] = [];
-  constructor(readonly id: string) {
+  readonly view: vscode.TreeView<Item>;
+  roots: Item[] = [];
+  constructor(readonly id: string, readonly tree: HubTree) {
     this.view = vscode.window.createTreeView("sparrow." + id, { treeDataProvider: this });
   }
-  getTreeItem(row: Row) { return row; }
-  getChildren(row?: Row) { return row ? row.children ?? [] : this.roots; }
-  set(rows: Row[]) {
+  getTreeItem(row: Item) { return row instanceof Row ? row : this.tree.getTreeItem(row); }
+  getChildren(row?: Item) {
+    if (!row) return this.roots;
+    return row instanceof Row ? row.children ?? [] : this.tree.getChildren(row);
+  }
+  set(rows: Item[]) {
     this.roots = rows;
-    this.event.fire();
+    this.event.fire(undefined);
+  }
+  items() {
+    return this.roots.flatMap((r) => [r, ...("children" in r ? r.children ?? [] : [])]).map((r) => this.getTreeItem(r));
   }
   dispose() {
     this.event.dispose();
@@ -58,9 +70,10 @@ function group(d: Destination, host: Host, changed: (hub: string, facet: string)
   const binding = d.binding;
   const current = () => !!binding && d.binding === binding && binding.feed.status.state !== "error" && d.available;
   const page = (state?: Record<string, unknown>) => d.available && nav.open(here, state, "keep");
-  const row = new Row(title, codicon(here.node.icon), () => page(), d.error);
-  if (!binding) return row;
+  const row = new Row(title, codicon(here.node.icon), () => page());
   row.id = idOf(hub, here.steps);
+  row.tooltip = d.error;
+  if (!binding) return row;
   const { feed, calls } = binding;
   const facet = feed.node.f.name;
   const command = async (n: Node) => {
@@ -75,8 +88,11 @@ function group(d: Destination, host: Host, changed: (hub: string, facet: string)
     await runCommand({ hub, facet, calls, host, changed: () => changed(hub, facet), current, write }, n);
   };
   const rows: Row[] = [];
-  if (feed.status.state === "error") rows.push(new Row(feed.status.error?.title ?? "Unavailable", "warning", () => d.available && d.binding === binding && feed.load()));
-  else {
+  if (feed.status.state === "error") {
+    const retry = new Row("Retry", "warning", () => d.available && d.binding === binding && feed.load());
+    retry.tooltip = feed.status.error?.detail ?? feed.status.error?.title;
+    rows.push(retry);
+  } else {
     for (const e of feed.entries) {
       if (e.id == null) continue;
       const item = new Row(e.title, codicon(here.node.icon), () => {
@@ -86,6 +102,7 @@ function group(d: Destination, host: Host, changed: (hub: string, facet: string)
         if (e.open?.t === "link") return command(e.open);
         return page();
       }, [e.status?.text, ...e.badges?.map((b) => b.text) ?? [], e.subtitle].filter(Boolean).join(" · "));
+      item.id = row.id + "|" + e.key;
       item.tooltip = e.summary;
       const actions: EntryAction[] = [];
       for (const n of e.actions) {
@@ -103,56 +120,88 @@ function group(d: Destination, host: Host, changed: (hub: string, facet: string)
       rows.push(item);
     }
     if (feed.next !== undefined) rows.push(new Row("Load more…", "ellipsis", () => current() && feed.more()));
-    if (!rows.length) rows.push(new Row(feed.status.state === "loading" ? "Loading…" : feed.node.empty || "No entries", "info"));
   }
   if (feed.status.state !== "error") for (const n of binding.actions) {
     if (n.t === "link" || ((n.t === "form" || n.t === "action") && n.enabled)) rows.push(new Row(n.label, codicon(n.icon), () => command(n)));
   }
   row.children = rows;
-  row.collapsibleState = vscode.TreeItemCollapsibleState.Expanded;
+  if (rows.length) row.collapsibleState = vscode.TreeItemCollapsibleState.Expanded;
   return row;
 }
 
 class Section extends Rows {
   private sources: Destination[] = [];
   private project?: Project;
-  constructor(id: string, readonly role: string, host: Host, changed: (hub: string, facet: string) => void, modules: ModuleCommands) {
-    super(id);
-    this.draw = () => this.set(this.sources.filter((d) => d.available).map((d) => group(d, host, changed, modules)));
+  private readonly watch?: vscode.Disposable;
+  constructor(id: string, readonly role: string, host: Host, changed: (hub: string, facet: string) => void, modules: ModuleCommands, tree: HubTree, readonly hubs?: ReadonlyMap<string, Snapshot>) {
+    super(id, tree);
+    this.draw = () => {
+      if (!this.project && this.hubs) {
+        this.set(this.view.visible ? tree.outline.management(this.hubs) : []);
+        return;
+      }
+      const rows = this.sources.filter((d) => d.available).map((d) => {
+        const row = group(d, host, changed, modules);
+        // Keep the last rows of this exact place during a refresh. Their old
+        // commands are inert once the previous binding has been retired.
+        if (d.pending) {
+          // VS Code keeps the first expansion state it sees for an id.
+          row.collapsibleState = vscode.TreeItemCollapsibleState.Expanded;
+          return this.roots.find((r) => r instanceof Row && r.id === row.id) ?? row;
+        }
+        return row;
+      });
+      if (rows.length !== this.roots.length || rows.some((r, i) => r !== this.roots[i])) this.set(rows);
+    };
     this.view.onDidChangeVisibility(() => this.bind(this.project));
+    if (this.hubs) {
+      this.view.onDidCollapseElement(({ element }) => {
+        if (!(element instanceof Row)) tree.outline.collapsed(element);
+      });
+      this.watch = tree.onDidChangeTreeData((nodes) => {
+        if (!this.project && this.view.visible && nodes) this.event.fire(nodes);
+      });
+    }
   }
   readonly draw: () => void;
 
   // Keep the container in place through a refresh. Hiding a whole Activity
   // Bar container switches the person out of it, even if it returns at once.
   bind(p?: Project, updateContext = false) {
+    if (updateContext && p && p.projectId === this.project?.projectId && p.at === this.project.at && p.snapshot === this.project.snapshot) return;
     this.project = p;
     for (const d of this.sources) d.dispose();
     const places = p ? placesOf(p).filter((h) => h.node.destination === this.role && h.node.entries) : [];
-    if (updateContext) void execute("setContext", "sparrow." + this.role, !!places.length);
+    const management = !p && this.hubs && hasManagement(this.hubs);
+    if (updateContext) void execute("setContext", "sparrow." + this.role, !!(places.length || management));
     this.sources = p && this.view.visible ? places.map((h) => new Destination(p, h, this.draw)) : [];
     for (const d of this.sources) void d.start();
     this.draw();
   }
 
   reload(hub: string, facet: string) {
-    for (const d of this.sources) if (d.project.hub === hub && d.binding?.feed.node.f.name === facet) void d.binding.feed.load();
+    for (const d of this.sources) if (d.project.hub === hub && d.binding?.feed.node.f.name === facet) void d.binding.feed.load(false);
   }
 
   dispose() {
-    this.bind(undefined, true);
+    this.watch?.dispose();
+    for (const d of this.sources) d.dispose();
     super.dispose();
   }
 }
 
-export function projectViews(ctx: vscode.ExtensionContext, navs: Navigators, urls: () => string[], navigation: Navigation, host: Host, changed: (hub: string, facet: string) => void, modules: ModuleCommands) {
-  const list = new Rows("projects");
+export function projectViews(ctx: vscode.ExtensionContext, navs: Navigators, tree: HubTree, urls: () => string[], navigation: Navigation, host: Host, changed: (hub: string, facet: string) => void, modules: ModuleCommands) {
+  const list = new Rows("projects", tree);
   // Keep the switcher beside the window controls, ahead of diagnostics and progress.
   const status = vscode.window.createStatusBarItem("sparrow.project", vscode.StatusBarAlignment.Left, 10001);
   status.name = "Sparrow Project";
   status.command = "sparrow.switchProject";
-  const sections = [new Section("resources", "resource", host, changed, modules), new Section("messages", "channel", host, changed, modules), new Section("jobs", "job", host, changed, modules)];
-  const snapshots = new Map<string, Snapshot | undefined>();
+  const snapshots = new Map<string, Snapshot>();
+  const sections = [
+    new Section("resources", "resource", host, changed, modules, tree, snapshots),
+    new Section("messages", "channel", host, changed, modules, tree),
+    new Section("jobs", "job", host, changed, modules, tree),
+  ];
   const collections = new Set<string>();
   const releases = new Map<string, () => void>();
   const saved = (name: string) => ctx.globalState.get<string[]>("sparrow.projects." + name, []);
@@ -218,12 +267,21 @@ export function projectViews(ctx: vscode.ExtensionContext, navs: Navigators, url
     const items: (vscode.QuickPickItem & { project?: Project; action?: ProjectAction })[] = choices.map((p) => ({
       label: p.title, description: description(p, selected), detail: p.here.thing?.subtitle, project: p,
     }));
-    if (extras.length) items.push({ label: "", kind: vscode.QuickPickItemKind.Separator });
+    const manage = selected && window.mode !== "project" && hasManagement(snapshots) ? { label: "All resources" } : undefined;
+    if (extras.length || manage) items.push({ label: "", kind: vscode.QuickPickItemKind.Separator });
+    if (manage) items.push(manage);
     for (const action of extras) items.push({ label: action.label, description: action.hub, action });
     const placeHolder = window.mode === "project" && windows.busy ? "Open a project in another window" : "Choose a project";
     const one = await vscode.window.showQuickPick(items, { title: "Switch Project", placeHolder });
     if (one?.project) {
       await select(one.project);
+      return;
+    }
+    if (manage && one === manage && current() === selected) {
+      active = undefined;
+      void ctx.workspaceState.update("sparrow.project", active);
+      draw();
+      await execute("sparrow.resources.focus");
       return;
     }
     const action = one?.action;
@@ -270,8 +328,8 @@ export function projectViews(ctx: vscode.ExtensionContext, navs: Navigators, url
     for (const [url, release] of releases) if (!all.includes(url)) {
       release();
       releases.delete(url);
-      snapshots.delete(url);
     }
+    const available = new Map<string, Snapshot>();
     const ids = new Set<string>();
     const next: Project[] = [];
     const other: ProjectAction[] = [];
@@ -282,10 +340,11 @@ export function projectViews(ctx: vscode.ExtensionContext, navs: Navigators, url
         const w = window.current();
         // Fetch later pages on restore only. Their own notifications must
         // not recursively start a second search for the same project.
-        const restore = w?.hub === url && window.mode === "project" && !collections.size;
-        const c = await catalog(nav, restore ? w.at : undefined);
+        const selected = current();
+        const restore = w?.hub === url && window.mode === "project" ? w.at : selected?.hub === url ? selected.at : undefined;
+        const c = await catalog(nav, collections.size ? undefined : restore);
         if (generation !== epoch) return;
-        snapshots.set(url, nav.current);
+        if (nav.current) available.set(url, nav.current);
         for (const id of c.collections) ids.add(id);
         if (c.signIn) other.push({ label: "Sign In", icon: "sign-in", hub: url, run: () => execute("sparrow.signIn", url) });
         next.push(...c.choices);
@@ -295,6 +354,8 @@ export function projectViews(ctx: vscode.ExtensionContext, navs: Navigators, url
       }
     }));
     if (disposed || generation !== epoch) return;
+    snapshots.clear();
+    for (const url of all) if (available.has(url)) snapshots.set(url, available.get(url)!);
     collections.clear();
     for (const id of ids) collections.add(id);
     choices = next;
@@ -303,6 +364,7 @@ export function projectViews(ctx: vscode.ExtensionContext, navs: Navigators, url
   }
 
   function reset() {
+    snapshots.clear();
     collections.clear();
     choices = [];
     extras = [];
@@ -315,7 +377,9 @@ export function projectViews(ctx: vscode.ExtensionContext, navs: Navigators, url
   const off = navs.listen((url, id) => {
     if (disposed || !releases.has(url)) return;
     if (!id) {
-      if (snapshots.get(url) !== navs.of(url).current) reset();
+      const snapshot = navs.of(url).current;
+      if (!snapshot) reset();
+      else if (snapshots.get(url) !== snapshot) void refresh();
     } else if (collections.has(id)) void refresh();
   });
   const register = vscode.commands.registerCommand;
@@ -344,14 +408,14 @@ export function projectViews(ctx: vscode.ExtensionContext, navs: Navigators, url
   void refresh();
   return {
     reset,
+    recheck() { collections.clear(); void refresh(); },
     projectStatus: () => current() && !mounted() ? status : undefined,
     selectAt(hub: string, at: string) {
       const p = choices.find((p) => p.hub === hub && p.at === at);
       return p && select(p);
     },
     items(id: string) {
-      const rows = [list, ...sections].find((s) => s.id === id)?.roots ?? [];
-      return rows.flatMap((r) => [r, ...(r.children ?? [])]);
+      return [list, ...sections].find((s) => s.id === id)?.items() ?? [];
     },
     redraw() { if (!disposed) for (const section of sections) section.draw(); },
     reload(hub: string, facet: string) { for (const section of sections) section.reload(hub, facet); },

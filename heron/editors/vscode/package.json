@@ -375,52 +375,52 @@
         },
         {
           "command": "sparrow.entry.primary",
-          "when": "view == sparrow.hubs && viewItem =~ /\\bprimary\\b/",
+          "when": "(view == sparrow.hubs || view == sparrow.resources) && viewItem =~ /\\bprimary\\b/",
           "group": "inline@1"
         },
         {
           "command": "sparrow.entry.destructive",
-          "when": "view == sparrow.hubs && viewItem =~ /\\bdestructive\\b/",
+          "when": "(view == sparrow.hubs || view == sparrow.resources) && viewItem =~ /\\bdestructive\\b/",
           "group": "inline@2"
         },
         {
           "command": "sparrow.collection.add",
-          "when": "view == sparrow.hubs && viewItem =~ /\\badd\\b/",
+          "when": "(view == sparrow.hubs || view == sparrow.resources) && viewItem =~ /\\badd\\b/",
           "group": "inline@1"
         },
         {
           "command": "sparrow.entry.actions",
-          "when": "view == sparrow.hubs && viewItem =~ /\\bactions\\b/",
+          "when": "(view == sparrow.hubs || view == sparrow.resources) && viewItem =~ /\\bactions\\b/",
           "group": "1_actions"
         },
         {
           "command": "sparrow.place.open",
-          "when": "view == sparrow.hubs && viewItem =~ /^place\\b/",
+          "when": "(view == sparrow.hubs || view == sparrow.resources) && viewItem =~ /^place\\b/",
           "group": "0_open"
         },
         {
           "command": "sparrow.place.keep",
-          "when": "view == sparrow.hubs && viewItem =~ /^place\\b/",
+          "when": "(view == sparrow.hubs || view == sparrow.resources) && viewItem =~ /^place\\b/",
           "group": "0_open@2"
         },
         {
           "command": "sparrow.copyLink",
-          "when": "view == sparrow.hubs && viewItem =~ /^(facet|place)\\b/",
+          "when": "(view == sparrow.hubs || view == sparrow.resources) && viewItem =~ /^(facet|place)\\b/",
           "group": "2_share"
         },
         {
           "command": "sparrow.openAsWorkspace",
-          "when": "view == sparrow.hubs && viewItem =~ /\\bworkspace\\b/",
+          "when": "(view == sparrow.hubs || view == sparrow.resources) && viewItem =~ /\\bworkspace\\b/",
           "group": "inline@0"
         },
         {
           "command": "sparrow.openAsWorkspace",
-          "when": "view == sparrow.hubs && viewItem =~ /\\bworkspace\\b/",
+          "when": "(view == sparrow.hubs || view == sparrow.resources) && viewItem =~ /\\bworkspace\\b/",
           "group": "3_files@0"
         },
         {
           "command": "sparrow.openFilesInNewWindow",
-          "when": "view == sparrow.hubs && viewItem =~ /\\bfiles\\b/",
+          "when": "(view == sparrow.hubs || view == sparrow.resources) && viewItem =~ /\\bfiles\\b/",
           "group": "3_files@1"
         },
         {
@@ -708,11 +708,11 @@
     "viewsWelcome": [
       {
         "view": "sparrow.hubs",
-        "contents": "No hubs yet.\n[Add Hub…](command:sparrow.addHub)"
+        "contents": "[Add Hub…](command:sparrow.addHub)"
       },
       {
         "view": "sparrow.projects",
-        "contents": "No projects available.\n[Add Hub…](command:sparrow.addHub)"
+        "contents": "[Add Hub…](command:sparrow.addHub)"
       }
     ]
   },

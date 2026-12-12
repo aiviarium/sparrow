@@ -105,12 +105,19 @@ export class CollectionFeed {
 
   search(text: string): Promise<void> {
     this.query = text.trim() || undefined;
-    return this.load();
+    return this.refine();
   }
 
   filter(values: Record<string, unknown>): Promise<void> {
     this.filters = values;
-    return this.load();
+    return this.refine();
+  }
+
+  private refine() {
+    // Keep the page in place until the new query answers. A continuation
+    // belongs to the previous query and cannot be used with the new one.
+    this.next = undefined;
+    return this.load(this.node.stream || this.status.state !== "done");
   }
 
   stop() {
@@ -153,7 +160,7 @@ export class CollectionFeed {
       (x) => {
         if (node.stream) this.entries = keep(model, node, this.entries, x);
         else {
-          const got = entriesOf(model, node, x);
+          const got = entriesOf(model, this.node, x);
           this.entries = token !== undefined ? [...this.entries, ...got] : got;
           this.next = nextToken(model, node, x);
         }

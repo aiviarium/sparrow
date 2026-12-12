@@ -70,6 +70,43 @@ export function navigationTests(it: (name: string, f: () => Promise<void>) => vo
     }
   });
 
+  it("Resources opens a hub page before selecting a project and returns to it from an in-place selection", async () => {
+    const hub = await projectsHub();
+    const settings = vscode.workspace.getConfiguration("sparrow");
+    const previous = settings.inspect<string[]>("hubs")?.globalValue;
+    const api = getApi().hubs;
+    const w = vscode.window as unknown as { showQuickPick(items: vscode.QuickPickItem[]): Promise<vscode.QuickPickItem | undefined> };
+    const was = w.showQuickPick;
+    const open = async (id: string, label: string) => {
+      const c = await until(label, () => api.destinationItems(id).find((r) => r.label === label)?.command);
+      await vscode.commands.executeCommand(c.command, ...(c.arguments ?? []));
+    };
+    try {
+      await settings.update("hubs", [hub.url], vscode.ConfigurationTarget.Global);
+      await until("project choices", () => api.destinationItems("projects").find((r) => r.label === "Beacon"));
+      await vscode.commands.executeCommand("sparrow.resources.focus");
+      await open("resources", "Overview");
+      const overview = await until("hub page", () => api.views().find((v) => v.key?.view === "overview"));
+      assert.equal(overview.key?.input, undefined);
+      assert.equal(api.projectStatus(), undefined);
+      await open("projects", "Beacon");
+      await activeProject("Beacon");
+      await until("the empty pipeline", () => hub.requests.find((r) => r.path.endsWith("/listBuilds") && JSON.parse(r.body).project === "p_beacon"));
+      const resources = api.destinationItems("resources");
+      assert.ok(resources.length && resources.every((r) => r.command));
+      w.showQuickPick = async (items) => items.find((i) => i.label === "All resources");
+      await vscode.commands.executeCommand("sparrow.switchProject");
+      await until("hub resources", () => api.destinationItems("resources").find((r) => r.label === "Overview"));
+      assert.equal(api.projectStatus(), undefined);
+      assert.ok(api.views().includes(overview));
+    } finally {
+      w.showQuickPick = was;
+      await vscode.commands.executeCommand("workbench.action.closeAllEditors");
+      await settings.update("hubs", previous, vscode.ConfigurationTarget.Global);
+      await hub.close();
+    }
+  });
+
   it("a paged project picker offers the next page without another visit to the tree", async () => {
     const hub = await pagedProjectsHub();
     const settings = vscode.workspace.getConfiguration("sparrow");

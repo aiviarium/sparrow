@@ -139,18 +139,23 @@ views, so the two draw one view each in their own way and make the same calls.
 <then>a window opened straight onto a facet's folder works on a cold start, before any hub's tree is shown</then>
 </rule>
 
+<rule id="hub_steady" refs="system.editor_extension">
+<must>keep the last usable content of a view and its parts in place during an update, including reads after a write. Replace it when the new result is ready. Remove withdrawn content and commands immediately. For a brief load or a quick change of selection, avoid flashing intermediate placeholders or moving focus between controls. Preserve keyboard focus cues and the person's scroll and drafts</must>
+<then>sending a message leaves the conversation and composer in place. Following several choices quickly settles on the last one</then>
+</rule>
+
 <rule id="hub_projects" refs="system.editor_extension">
 <must>offer Projects even in an empty window, with sign-in, a switcher, recent and pinned projects from the current navigation. Remember choices by hub, account, facet, kind and key. In an empty window, open a project with file roots as a virtual workspace. In a project workspace, switch the workspace with the project. In a window with unrelated folders, or for a project without files in an empty window, scope the views in place. Keep explicit workspace and new window actions</must>
 <then>in the trail of an open view, the project name offers its own page and its sibling projects together. Follow the same project choice there. Opening another kind of thing leaves the choice alone. Keep open editors with their original inputs. When switching would interrupt work in a terminal or lose a draft, open the workspace in another window</then>
 </rule>
 
 <rule id="hub_containers" refs="system.editor_extension">
-<must>give Projects, Resources and Messages separate Activity Bar entries with distinct icons by default. Keep Hubs available under Projects and Jobs in the panel. Identify a Sparrow virtual workspace in the native Remote indicator and offer the project picker in its menu. Where a project scopes the views in place, put its name at the left of the status bar to open the picker. Respect the person's arrangement and show a destination only when the project offers it</must>
+<must>give Projects, Resources and Messages separate Activity Bar entries with distinct icons by default. Keep Hubs available under Projects and Jobs in the panel. Identify a Sparrow virtual workspace in the native Remote indicator and offer the project picker in its menu. Where a project scopes the views in place, put its name at the left of the status bar to open the picker. Respect the person's arrangement. In a project show its destinations. Outside a project offer the management places of the caller's hubs in Resources without requiring a workspace or a project choice. Distinguish hubs where needed</must>
 <then>before a choice, Projects lists the projects. With a project chosen, its places stand directly at the root of Projects. The scoped views have no extra project row or group. Keep recent and pinned choices, sign-in, paging and workspace actions within reach. Clear the active name when the project leaves the caller's navigation</then>
 </rule>
 
 <rule id="hub_destinations" refs="system.editor_extension">
-<must>offer the chosen project's [destinations](#sparrow.views.navigation) in movable Resources, Messages and Jobs views. Follow changes to the caller's navigation and views, preserve scoped paging and row commands, open a channel with its selection and leave unread state alone while listing. Keep the ordinary pages available</must>
+<must>offer the chosen project's [destinations](#sparrow.views.navigation) in movable Resources, Messages and Jobs views. Follow changes to the caller's navigation and views, preserve scoped paging and row commands, open a channel with its selection and leave unread state alone while listing. Keep the ordinary pages available. In navigation trees show places, things and commands. Never insert explanatory or loading messages as rows. Keep existing rows through a refresh while their scope and access hold</must>
 <then>choosing another channel changes the selection of that project's page, even while it opens. The link to the page keeps the selected key. Changing projects leaves the open conversation with its project</then>
 </rule>
 

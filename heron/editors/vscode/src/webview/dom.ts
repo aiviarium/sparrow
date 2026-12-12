@@ -131,7 +131,7 @@ export function menu(from: HTMLElement, items: Cmd[] | { label: string; icon?: s
     if (!list.contains(ev.target as Node) && !from.contains(ev.target as Node)) close();
   };
   list.addEventListener("keydown", keys);
-  setTimeout(() => document.addEventListener("mousedown", away, true));
+  document.addEventListener("mousedown", away, true);
   window.addEventListener("blur", close);
   function close() {
     list.remove();
@@ -141,6 +141,11 @@ export function menu(from: HTMLElement, items: Cmd[] | { label: string; icon?: s
     if (openMenu?.el === list) openMenu = undefined;
   }
   openMenu = { el: list, from, close };
+}
+
+/** Never leave a menu of commands behind when its row goes away. */
+export function checkMenu() {
+  if (openMenu && (!openMenu.from.isConnected || openMenu.from.closest("[hidden]"))) openMenu.close();
 }
 
 /** Grey shapes where what a call answers will be, in the shape it will have. */

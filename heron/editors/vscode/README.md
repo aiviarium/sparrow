@@ -76,9 +76,13 @@ extension says so with a button that opens the setting, and stays stopped until 
   sidebar switches in place. Click the project name in the status bar to switch.
   The **Projects** menu lets you pin a project or open its own workspace.
   In a view, click the name above the title for its overview or sibling projects.
-- **Resources and Messages.** When a project offers them, each has its own Activity
-  Bar icon. Choose an entry to open its view. Opening a channel or following a link
-  leaves its unread count alone. Use **Mark read** to acknowledge the messages shown.
+- **Resources.** In an empty window or a local folder, open **Resources** in the
+  Activity Bar to manage the hubs you added. Expand a collection or open its page.
+  Choosing a project scopes **Resources** to its entries. To leave an in-place
+  selection, click the project name in the status bar and choose **All resources**.
+- **Messages.** When a project offers channels, open **Messages** in the Activity
+  Bar. Opening a channel or following a link leaves its unread count alone.
+  Use **Mark read** to acknowledge the messages shown.
 - **Jobs.** Open **Jobs** in the panel to see the project's queue. Open a job to
   follow its progress. For jobs with a live log, **Show Job Output** follows the
   same log in **Output**. Closing a view leaves the job running.

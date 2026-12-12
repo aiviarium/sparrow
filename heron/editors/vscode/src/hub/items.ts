@@ -49,7 +49,7 @@ export type TreeNode =
   /** The facets of an interface several implement, under the interface's title (facets_by_interface). */
   | { kind: "iface"; hub: string; name: string; title: string; facets: Facet[] }
   | MoreNode
-  | { kind: "message"; id: string; text: string; icon: string; command?: ItemInfo["command"] };
+  | { kind: "message"; id: string; tooltip?: string; icon: string; command: NonNullable<ItemInfo["command"]> };
 
 export interface ItemInfo {
   id: string;
@@ -159,7 +159,7 @@ export function itemOf(n: TreeNode): ItemInfo {
       };
     }
     case "message":
-      return { id: n.id, label: n.text, icon: n.icon, collapsible: "none", contextValue: "message", command: n.command };
+      return { id: n.id, label: n.command.title, tooltip: n.tooltip, icon: n.icon, collapsible: "none", contextValue: "message", command: n.command };
   }
 }
 

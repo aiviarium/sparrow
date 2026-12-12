@@ -19,12 +19,38 @@ export interface Part {
 
 const parts = new Map<string, Part>();
 
+/** Compare a container by its own data and its children's slots. A change
+ * inside a slot must not detach its ancestors, losing focus or reloading
+ * frames. Each child checks its own contents independently. */
+function layout(b: Block, children: Block[]) {
+  const slot = (child: Block) => { children.push(child); return child.id; };
+  switch (b.t) {
+    case "card": case "section": case "view": case "stack": case "grid":
+      return { ...b, body: b.body.map(slot) };
+    case "tabs": return { ...b, tabs: b.tabs.map((t) => ({ ...t, body: t.body?.map(slot) })) };
+    case "split": return { ...b, panes: b.panes.map((p) => ({ ...p, body: p.body.map(slot) })) };
+    case "show": return { ...b, items: b.items.map((i) => ({ ...i, each: i.each.map(slot) })) };
+    case "record": return { ...b, groups: b.groups.map((g) => ({
+      ...g, fields: g.fields.map((f) => f.kind === "block" ? { ...f, block: slot(f.block) } : f),
+    })) };
+    case "form": return b.out?.kind === "result" ? { ...b, out: { kind: "result", block: slot(b.out.block) } } : b;
+    // The initial height is read when the frame mounts. Its own resize
+    // message updates it in place, before the next page echoes the height.
+    case "embed": return { ...b, height: undefined, fallback: b.fallback.map(slot) };
+    default: return b;
+  }
+}
+
 /** The element of a block: the part drawn for its id, told the block where it changed, or a new one. */
 export function kid(b: Block): HTMLElement {
-  const json = JSON.stringify(b);
+  const children: Block[] = [];
+  const json = JSON.stringify(layout(b, children));
   const p = parts.get(b.id);
   if (p && p.t === b.t) {
-    if (p.json === json) return p.el;
+    if (p.json === json) {
+      children.forEach(kid);
+      return p.el;
+    }
     p.json = json;
     if (p.update) {
       try {
@@ -47,18 +73,22 @@ export function kid(b: Block): HTMLElement {
 /** Puts an element in another's place, the focus where it was where the new one has the same control. */
 function swap(old: HTMLElement, el: HTMLElement) {
   const a = document.activeElement as HTMLElement | null;
-  const f = a && old.contains(a) ? a.dataset.f : undefined;
+  const f = a && old.contains(a) && a.matches(":focus-visible") ? a.dataset.f : undefined;
   old.replaceWith(el);
-  if (f) (el.querySelector(`[data-f="${CSS.escape(f)}"]`) as HTMLElement | null)?.focus();
+  if (f) el.querySelector<HTMLElement>(`[data-f="${CSS.escape(f)}"]`)?.focus({ preventScroll: true });
 }
 
 /** The blocks into a box that holds nothing else, each element moved only where it isn't in its place, so focus stays. */
 export function fill(box: HTMLElement, blocks: Block[]) {
-  const els = blocks.map(kid);
+  arrange(box, blocks.map(kid));
+}
+
+export function arrange(box: HTMLElement, els: HTMLElement[]) {
+  const keep = new Set<Element>(els);
+  for (const child of Array.from(box.children)) if (!keep.has(child)) child.remove();
   els.forEach((el, i) => {
     if (box.children[i] !== el) box.insertBefore(el, box.children[i] ?? null);
   });
-  while (box.children.length > els.length) box.lastElementChild!.remove();
 }
 
 /** Lets go of the parts of blocks a page no longer has. */
@@ -129,7 +159,7 @@ function part(b: Block): Omit<Part, "t" | "json"> {
         el.className = `card ${x.emphasis ?? ""}${x.open ? " opens" : ""}`;
         const title = x.title && (x.open ? linkish(x.title, x.open.id) : h("span", "", x.title));
         const head = (x.title || x.icon || x.actions.length) && h("header", "", x.icon && icon(x.icon), h("div", "titles", title && h("h3", "", title), x.summary && h("p", "sub", x.summary)), commandBar(x.actions, true));
-        el.replaceChildren(...[head, inner].filter((k): k is HTMLElement => !!k));
+        arrange(el, head ? [head, inner] : [inner]);
         fill(inner, x.body);
         inner.hidden = !x.body.length;
       };
@@ -154,8 +184,7 @@ function part(b: Block): Omit<Part, "t" | "json"> {
           fill(q.body, p.body);
           return q.el;
         });
-        els.forEach((e, i) => el.children[i] !== e && el.insertBefore(e, el.children[i] ?? null));
-        while (el.children.length > els.length) el.lastElementChild!.remove();
+        arrange(el, els);
       };
       draw(b);
       return { el, update: (x) => draw(x as typeof b) };
@@ -213,15 +242,13 @@ function section(b: Extract<Block, { t: "section" }>): Omit<Part, "t" | "json"> 
       t.addEventListener("click", () => say.send({ t: "fold", id: x.id, open: !x.open }));
       head = h("header", "", t, x.open && commandBar(x.actions, true));
     } else head = h("header", "", titles, commandBar(x.actions, true));
-    const had = document.activeElement && el.contains(document.activeElement) ? (document.activeElement as HTMLElement).dataset.f : undefined;
     const old = el.querySelector(":scope > header");
-    if (old) old.replaceWith(head);
+    if (old) swap(old as HTMLElement, head);
     else el.prepend(head);
     if (!body.isConnected) el.append(body);
     if (!(x.title || x.icon || x.summary || x.actions.length || x.folds)) head.remove();
     body.hidden = !x.open;
     fill(body, x.body);
-    if (had) (el.querySelector(`[data-f="${CSS.escape(had)}"]`) as HTMLElement | null)?.focus();
   };
   draw(b);
   return { el, update: (x) => draw(x as typeof b) };
@@ -235,9 +262,7 @@ function tabs(b: Extract<Block, { t: "tabs" }>): Omit<Part, "t" | "json"> {
   let cur = b;
   const choose = (i: number, focus = false) => {
     say.send({ t: "tab", id: cur.id, at: i });
-    // shown at once; the host's page says the same
-    Array.from(list.children).forEach((t, j) => attrs(t as HTMLElement, { "aria-selected": String(i === j), tabindex: i === j ? 0 : -1 }));
-    Array.from(panels.children).forEach((p, j) => ((p as HTMLElement).hidden = i !== j));
+    // Let the selected tab and its contents arrive together.
     if (focus) (list.children[i] as HTMLElement)?.focus();
   };
   const draw = (x: typeof b) => {
@@ -273,7 +298,7 @@ function subview(b: Extract<Block, { t: "view" }>): Omit<Part, "t" | "json"> {
   const el = h("div", "subview");
   const draw = (x: typeof b) => {
     const s = status(x.status, x.id, "lines");
-    el.replaceChildren(...[x.actions.length ? h("div", "subview-acts", commandBar(x.actions)) : undefined, s, body].filter((k): k is HTMLElement => !!k));
+    arrange(el, [x.actions.length ? h("div", "subview-acts", commandBar(x.actions)) : undefined, s, body].filter((k): k is HTMLElement => !!k));
     fill(body, x.body);
   };
   draw(b);

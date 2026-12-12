@@ -103,6 +103,48 @@ test("refreshing a single result keeps its inline draft and rereads its collecti
   assert.equal(v.calls.log.filter((c) => c.method === "listNotes").length, 3);
 });
 
+test("a slow nested list keeps its rows through a write, then replaces them without a loading page", async (t) => {
+  let posted = false;
+  let finish!: () => void;
+  const v = await openView(nm, "acme.notes", { body: [{ show: {
+    call: { method: 1, set: [{ to: [0], from: { value: { text: n7.id } } }] },
+    display: { fields: [], each: [{ collection: { call: { method: 0 } } }] },
+  } }], actions: [{ action: { call: { method: 4, set: [{ to: [0], from: { value: { text: n7.id } } }] } } }] }, {
+    getNote: () => posted ? { ...n7, title: "Revised" } : n7,
+    archiveNote: () => { posted = true; },
+    listNotes: () => posted ? new Promise((resolve) => { finish = () => resolve([n8]); }) : [n7],
+  });
+  t.after(() => v.session.dispose());
+  await v.session.run(v.page.actions[0].id);
+  await settle(20);
+  const rows = () => only(only(v.session.page.body[0], "show").items[0].each[0], "collection");
+  assert.equal(rows().entries[0].title, n7.title);
+  assert.equal(rows().status.state, "done");
+  finish();
+  await settle();
+  assert.equal(rows().entries[0].title, n8.title);
+  assert.doesNotMatch(JSON.stringify(v.sent), /"state":"loading"/);
+});
+
+test("rechecking a page retires commands immediately and keeps the drawing until success or withdrawal", async (t) => {
+  const v = await openView(nm, "acme.notes", notes.main, { listNotes: () => [n7] });
+  t.after(() => v.session.dispose());
+  const command = only(v.page.body[0], "collection").entries[0].actions[0].id;
+  v.session.withdraw(true);
+  await v.session.run(command);
+  v.session.flush();
+  assert.equal(v.sent.length, 0);
+  assert.equal(v.calls.log.length, 1);
+  v.session.update({ calls: v.calls, view: notes.main });
+  await settle(15);
+  assert.equal(only((await v.blocks())[v.page.body[0].id], "collection").entries[0].actions[0].id, command);
+  v.session.withdraw(true);
+  v.session.end("Removed", { title: "Denied", detail: "", status: 403 });
+  await settle();
+  assert.doesNotMatch(JSON.stringify(v.sent), /Plan the week|loading/);
+  assert.ok(v.sent.some((m) => m.t === "page" && m.page.failed?.status === 403));
+});
+
 test("nested reads keep the same draft, once the refreshed parent still offers the linked view", async (t) => {
   let allowed = true;
   let title = "Before";
@@ -184,6 +226,29 @@ test("an inline form rejects a draft from a previous selection", async (t) => {
   assert.deepEqual(calls.log, []);
   await s.receive({ t: "submit", id: now, entered: { body: "Right note" } });
   assert.deepEqual(calls.log, [{ method: "updateNote", input: { id: n8.id, body: "Right note" } }]);
+});
+
+test("quick changes of selection paint only the last answer, even when the previous call finishes late", async (t) => {
+  let late!: () => void;
+  const v = await openView(nm, "acme.notes", {
+    state: [{ name: "picked", type: 64 }],
+    body: [{ show: {
+      when: { holds: { state: { name: "picked" } } },
+      call: { method: 1, set: [{ to: [0], from: { state: { name: "picked" } } }] },
+    } }],
+  }, {
+    getNote: ({ id }) => id === n7.id ? new Promise((resolve) => { late = () => resolve(n7); }) : n8,
+  });
+  t.after(() => v.session.dispose());
+  v.session.root.set("picked", n7.id);
+  v.session.flush();
+  assert.equal(v.sent.length, 0);
+  v.session.root.set("picked", n8.id);
+  v.session.flush();
+  late();
+  await settle();
+  assert.match(JSON.stringify(v.sent), /Ideas/);
+  assert.doesNotMatch(JSON.stringify(v.sent), /Plan the week|loading/);
 });
 
 test("a search asks again with the text in the call's input, and an emptied box asks for all", async () => {

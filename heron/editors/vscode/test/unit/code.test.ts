@@ -178,6 +178,11 @@ test("an embed's frame is drawn where its asset is approved, filling the view it
   assert.deepEqual(v.sent.splice(0), [{ t: "resize", id: b.id, height: 420 }]);
   assert.equal(embed(v.session.page.body[0]).height, 420, "a view drawn again keeps the height it asked for");
   assert.equal((await ask(12, "initialize"))[0].error, undefined, "a frame that loads again is initialized again");
+  v.session.withdraw(true);
+  v.session.update({ calls: v.calls, view: embedView });
+  await settle();
+  assert.notEqual(embed(v.session.page.body[0]).id, b.id);
+  assert.deepEqual(await ask(13, "initialize"), [], "a late request from the old frame cannot reach its replacement");
   v.session.dispose();
 });
 

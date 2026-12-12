@@ -170,9 +170,9 @@ class Editor implements OpenView, vscode.Disposable {
   }
 
   /** Opens the view's calls, for the first time or again; and its trail. */
-  start(again = false) {
+  start(again = false, keepDrawing = true) {
     this.abort.abort();
-    if (again) this.session.withdraw();
+    if (again) this.session.withdraw(keepDrawing);
     const ac = (this.abort = new AbortController());
     void this.serve(ac.signal, again);
     const trails = this.deps.trails?.();
@@ -214,7 +214,7 @@ class Editor implements OpenView, vscode.Disposable {
   }
 
   reveal() {
-    this.panel.reveal();
+    if (!this.panel.active) this.panel.reveal();
   }
 
   dispose() {
@@ -262,8 +262,8 @@ export class Panels implements vscode.Disposable {
 
   /** A new navigation or an explicit refresh checks the same inputs again.
    * A detached form or result has no view of its own to ask the hub for. */
-  recheck(hub: string) {
-    for (const e of this.editors.values()) if (e.hub === hub) e.start(true);
+  recheck(hub: string, keepDrawing = true) {
+    for (const e of this.editors.values()) if (e.hub === hub) e.start(true, keepDrawing);
     for (const e of this.extra) if (e.hub === hub) e.panel.dispose();
   }
 

@@ -20,6 +20,8 @@ h2 { font-size: 1.2em; }
 h3 { font-size: 1.05em; }
 a { color: var(--vscode-textLink-foreground); text-decoration: none; }
 a:hover { color: var(--vscode-textLink-activeForeground); text-decoration: underline; }
+/* The editor supplies :focus outlines even for a pointer click. */
+:focus:not(:focus-visible) { outline: none; }
 :focus-visible { outline: 1px solid var(--accent); outline-offset: 2px; }
 .sr { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
 .sub, .subtitle, .meta, .help, .summary, .optional, .status, .note, .said, .count, .ended, .text-caption { color: var(--muted); }
@@ -75,7 +77,7 @@ button:disabled { opacity: .55; cursor: default; }
 .acts { gap: 4px; }
 .menu { position: fixed; z-index: 20; max-width: calc(100vw - 8px); max-height: min(65vh, 360px); overflow: auto; padding: 4px; border: 1px solid var(--vscode-menu-border, var(--line)); border-radius: 5px; background: var(--vscode-menu-background, var(--vscode-editorWidget-background)); color: var(--vscode-menu-foreground); box-shadow: 0 4px 14px var(--vscode-widget-shadow); }
 .menu .item { display: flex; width: 100%; justify-content: flex-start; text-align: left; }
-.menu .item:is(:focus,:hover) { color: var(--vscode-menu-selectionForeground); background: var(--vscode-menu-selectionBackground); outline-offset: -1px; }
+.menu .item:is(:focus-visible,:hover) { color: var(--vscode-menu-selectionForeground); background: var(--vscode-menu-selectionBackground); outline-offset: -1px; }
 
 /* Layout and navigation. */
 .d-compact { --gap: 6px; }
@@ -186,7 +188,7 @@ dialog.page { width: 100%; max-width: 100%; background: var(--vscode-editor-back
 .lanes { display: flex; gap: var(--gap); overflow-x: auto; padding-bottom: 10px; }
 .lane { flex: 1 0 214px; background: var(--soft); border-radius: 6px; padding: 9px; }
 .lane .entry { background: var(--vscode-editor-background); margin-top: 8px; }
-.lane .entry:focus-within { border-color: var(--accent); }
+.lane .entry:has(:focus-visible) { border-color: var(--accent); }
 .groups > .group + .group, .record > * + * { margin-top: 16px; }
 .group > header { margin-bottom: 6px; }
 .table-wrap { overflow: auto; }
@@ -254,12 +256,12 @@ fieldset.group > * + *, .many .item + .item, .pair + .pair { margin-top: 8px; }
 .seg:hover { background: var(--vscode-list-hoverBackground); }
 .seg input { position: absolute; opacity: 0; }
 .seg:has(:checked) { background: var(--vscode-button-secondaryBackground); color: var(--vscode-button-secondaryForeground); border-color: var(--line); }
-.seg:focus-within { outline: 1px solid var(--accent); }
+.seg:has(:focus-visible) { outline: 1px solid var(--accent); }
 .switch { display: inline-flex; cursor: pointer; position: relative; }
 .switch input { position: absolute; opacity: 0; }
 .track { width: 30px; border-radius: 14px; padding: 3px; background: var(--line); }
 .track::before { content: ""; display: block; width: 12px; height: 12px; background: var(--vscode-foreground); border-radius: 50%; }
-.switch:focus-within { outline: 1px solid var(--accent); outline-offset: 3px; border-radius: 14px; }
+.switch:has(:focus-visible) { outline: 1px solid var(--accent); outline-offset: 3px; border-radius: 14px; }
 .switch input:checked + .track { background: var(--vscode-button-background); }
 .switch input:checked + .track::before { margin-left: auto; background: var(--vscode-button-foreground); }
 .steps { list-style: none; padding: 0; margin: 0; color: var(--muted); gap: 12px; }

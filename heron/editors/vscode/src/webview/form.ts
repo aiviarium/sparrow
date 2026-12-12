@@ -123,7 +123,7 @@ export function formPart(b: Extract<Block, { t: "form" }>): Omit<Part, "t" | "js
     back.hidden = !x.steps || x.step === 0;
     cancel.hidden = !x.presented;
     cancel.querySelector(".label")!.textContent = x.out?.kind === "result" ? "Close" : "Cancel";
-    el.toggleAttribute("aria-busy", running);
+    el.setAttribute("aria-busy", String(running));
     out.replaceChildren(...outcome(x.out, x.id));
     buttons.hidden = !x.entries.length && !!x.out && x.out.kind === "result";
   };
@@ -152,7 +152,7 @@ export function formPart(b: Extract<Block, { t: "form" }>): Omit<Part, "t" | "js
 function outcome(o: Outcome | undefined, id: string): (HTMLElement | string)[] {
   if (!o) return [];
   switch (o.kind) {
-    case "running": return [h("p", "status", spinner(), " Working…")];
+    case "running": return []; // The submit button already shows progress.
     case "done": return [h("p", "ok", icon("pass-filled"), " ", o.text)];
     case "invalid": return [attrs(h("ul", "invalid", ...o.messages.map((m) => h("li", "", icon("error"), " ", m))), { role: "alert" })];
     case "error": return [problem(o.problem, () => say.send({ t: "signIn" }), () => say.send({ t: "retry", id }))];

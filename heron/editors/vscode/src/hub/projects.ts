@@ -69,11 +69,13 @@ export const placesOf = (p: Project) => children(p.snapshot.m, p.snapshot.nav, p
  * together with its rows before processing a replacement or a switch. */
 export class Destination {
   private readonly abort = new AbortController();
+  private opening = false;
   binding?: { feed: CollectionFeed; actions: Node[]; calls: Calls; state: State };
   error?: string;
 
   constructor(readonly project: Project, readonly here: Here, private readonly changed: () => void) {}
 
+  get pending() { return this.opening || this.binding?.feed.status.state === "loading"; }
   get available() { return !this.abort.signal.aborted && this.project.nav.current === this.project.snapshot; }
 
   async start() {
@@ -81,11 +83,13 @@ export class Destination {
     const to = nav.target(snapshot, this.here);
     const { signal } = this.abort;
     if ("note" in to || !to.input || to.built) return;
+    this.opening = true;
     let previous: ViewJson | undefined;
     let state: State | undefined;
     try {
       for await (const s of nav.hub.views(to.facet, to.view, to.input, signal)) {
         if (signal.aborted || nav.current !== snapshot) return;
+        this.opening = false;
         this.clear();
         const sets = previous && s.patch ? patchView(previous, s.patch).sets : [];
         previous = s.view;
@@ -103,6 +107,11 @@ export class Destination {
       this.clear();
       this.error = e instanceof Error ? e.message : String(e);
       this.changed();
+    } finally {
+      if (this.opening && this.available) {
+        this.opening = false;
+        this.changed();
+      }
     }
   }
 

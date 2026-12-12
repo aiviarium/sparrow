@@ -196,6 +196,8 @@ const linkTarget = (n: LinkNode) => [n.facet, n.view, n.input?.type, n.input?.va
 
 /** One drawing of the page: the blocks of its nodes, the parts that stand for the nodes that make calls, and the commands it drew. */
 export class Render {
+  loading = false;
+  failed = false;
   readonly seen = new Set<string>();
   readonly fresh: Part[] = [];
   readonly refreshed = new Set<string>();
@@ -212,7 +214,12 @@ export class Render {
   /** A node's block; one that can't be drawn is a note in its place, and the rest of the view stands (call_errors). */
   node(scope: Scope, n: Node, id: string): Block {
     try {
-      return this.draw(scope, n, id);
+      const block = this.draw(scope, n, id);
+      if ("status" in block) {
+        this.loading ||= block.status.state === "loading";
+        this.failed ||= block.status.state === "error";
+      }
+      return block;
     } catch (e) {
       return { t: "note", id, text: `This can't be drawn: ${e instanceof Error ? e.message : String(e)}` };
     }
@@ -221,9 +228,12 @@ export class Render {
   /** The part of a node: the one drawn for the same slot where it is the same node, else a new one. */
   private part<N extends Node>(scope: Scope, n: N, id: string, make: (memo: unknown) => Part<N>): Part<N> {
     const s = this.s;
-    // A parent record can change without changing an inline view's target
-    // or a pending create. Keep that view, its drafts and its send receipt.
-    const sig = n.t === "link" ? JSON.stringify(linkTarget(n)) :
+    // A parent can change without changing a read, an inline target or
+    // a pending create. Keep their results and drafts. CollectionPart
+    // replans the entries' actions against the new parent.
+    const sig = n.t === "collection" && n.me && !n.stream && !n.filters.length
+      ? JSON.stringify([n.t, n.f.name, n.me.id, n.input, n.path, n.key, n.query, n.page]) :
+      n.t === "link" ? JSON.stringify(linkTarget(n)) :
       n.t === "form" && n.clearOnCreate ? n.entries[0].name :
       n.sig ?? JSON.stringify([n.t, (n as { me?: { id: number } }).me?.id, (n as { input?: unknown }).input, (n as { value?: unknown }).value]);
     let p = s.parts.get(id) as (Part<N> & { sig?: string }) | undefined;
@@ -326,11 +336,15 @@ export class Session {
   /** The tabs drawn, by id, for a choice of one to write the state. */
   readonly tabs = new Map<string, { scope: Scope; n: Extract<Node, { t: "tabs" }> }>();
   private overlays: Over[] = [];
-  private seq = 0;
+  // A preview panel can outlive its session. Its old controls must never
+  // match those of the next target while that target is opening.
+  private static seq = 0;
   private timer?: ReturnType<typeof setTimeout>;
   private ready = false;
   private readonly lifetime = new AbortController();
   private drawn = false;
+  private checking = false;
+  private placeholder?: ReturnType<typeof setTimeout>;
   private said?: string;
   private ended?: string;
   private failed?: ProblemV;
@@ -369,7 +383,7 @@ export class Session {
     const old = this.controls.get(slot);
     if (old?.target === target) return old.id;
     const at = slot.lastIndexOf("/") + 1;
-    const id = slot.slice(0, at) + "~" + ++this.seq + "/" + slot.slice(at);
+    const id = slot.slice(0, at) + "~" + ++Session.seq + "/" + slot.slice(at);
     this.controls.set(slot, { target, id });
     return id;
   }
@@ -399,17 +413,21 @@ export class Session {
     this.touch(true);
   }
 
-  /** Retire the last view immediately. Preserve the input and state for the next one. */
-  withdraw() {
+  /** Stop the previous calls and commands before rechecking access. The
+   * webview can keep its drawing and drafts until the fresh reads arrive. */
+  withdraw(recheck = false) {
+    this.checking = recheck && this.drawn && (!!this.root.plan || this.checking);
     this.root.withdraw();
     for (const o of this.overlays.splice(0)) o.part.dispose();
     for (const p of [...this.parts.values()]) this.retire(p);
     this.cmds.clear();
-    this.controls.clear();
+    if (!this.checking) this.controls.clear();
     this.tabs.clear();
     this.crumbs = this.found = this.said = undefined;
-    this.title = this.root.f?.title ?? this.env.facet;
-    this.env.retitle?.(this.title);
+    if (!this.checking) {
+      this.title = this.root.f?.title ?? this.env.facet;
+      this.env.retitle?.(this.title);
+    }
     this.ended = this.failed = undefined;
     this.touch(true);
   }
@@ -431,7 +449,7 @@ export class Session {
   /** Something changed: the page is sent again once the changes that come together have. `now` where the plan changed. */
   touch(_now = false) {
     if (!this.ready) return;
-    this.timer ??= setTimeout(() => this.flush(), this.env.delay);
+    this.timer ??= setTimeout(() => this.flush(), this.placeholder || this.checking ? 0 : this.env.delay);
   }
 
   /** Reads again what may have changed. */
@@ -464,7 +482,10 @@ export class Session {
   }
 
   get page(): Page {
-    const r = new Render(this);
+    return this.render(new Render(this));
+  }
+
+  private render(r: Render): Page {
     this.cmds.clear();
     this.tabs.clear();
     const root = this.root;
@@ -487,7 +508,9 @@ export class Session {
       return { id: o.id, kind: o.kind, title: o.part instanceof SubviewPart ? o.part.title : o.title, ...(o.icon ? { icon: o.icon } : {}), block };
     });
     for (const [id, part] of [...this.parts]) if (!r.seen.has(id)) this.retire(part);
-    for (const [slot, c] of this.controls) if (!this.cmds.has(c.id) && !r.seen.has(c.id)) this.controls.delete(slot);
+    if (!this.checking || (p && !r.loading)) {
+      for (const [slot, c] of this.controls) if (!this.cmds.has(c.id) && !r.seen.has(c.id)) this.controls.delete(slot);
+    }
     if (r.refreshed.size) this.reloadBelow(r.refreshed, r.fresh);
     for (const part of r.fresh) part.start();
     const head = root.headId ? (this.parts.get(root.headId) as RecordPart | undefined) : undefined;
@@ -521,11 +544,24 @@ export class Session {
   }
 
   /** Sends the page as it is now. */
-  flush() {
+  flush(showLoading = false) {
     clearTimeout(this.timer);
     this.timer = undefined;
     if (!this.ready) return;
-    const page = this.page;
+    const r = new Render(this);
+    const page = this.render(r);
+    // Start dependent reads immediately, but paint a quick navigation in
+    // one pass. One deadline covers the entire chain of nested views.
+    if (!page.ended && !this.root.error && !r.failed && (page.loading || r.loading)) {
+      if (this.checking) return;
+      if (!showLoading) {
+        this.placeholder ??= setTimeout(() => this.flush(true), 160);
+        return;
+      }
+    }
+    clearTimeout(this.placeholder);
+    this.placeholder = undefined;
+    this.checking = false;
     const first = !this.drawn;
     this.drawn = true;
     this.out({ t: "page", page, ...(first && this.scroll !== undefined ? { scroll: this.scroll } : {}) });
@@ -535,7 +571,7 @@ export class Session {
 
   /** Opens an overlay over the view. */
   private overlay(kind: Over["kind"], title: string, make: (id: string) => Part, icon?: string): string {
-    const id = `~${++this.seq}`;
+    const id = `~${++Session.seq}`;
     const part = make(id);
     this.overlays.push({ id, kind, title, part, ...(icon ? { icon } : {}) });
     part.start();
@@ -727,6 +763,11 @@ export class Session {
         this.ready = true;
         this.drawn = false;
         return this.flush();
+      case "bridge": {
+        const part = this.parts.get(m.id.slice(0, m.id.lastIndexOf("/")));
+        if (part instanceof EmbedPart && part.frameId === m.id) await part.handle(m);
+        return;
+      }
       case "run": return this.run(m.id);
       case "external": return this.env.host.external(m.url);
       case "copy": return this.env.host.copy?.(m.text);
@@ -760,6 +801,7 @@ export class Session {
   dispose() {
     this.ready = false;
     this.lifetime.abort();
+    clearTimeout(this.placeholder);
     clearTimeout(this.timer);
     for (const o of this.overlays) o.part.dispose();
     for (const p of [...this.parts.values()]) this.retire(p);
