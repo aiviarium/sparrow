@@ -306,6 +306,7 @@ export interface Column { path: Path; schema: Schema; title: string }
 export interface Source { me?: Method; input?: any; schema: Schema; value?: any }
 
 export interface CollectionNode extends Source {
+  scopePath?: Path
   t: 'collection'
   f: Facet
   at: At

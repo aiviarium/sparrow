@@ -71,6 +71,8 @@
       "title": "Builds"
     },
     {
+      "destination": "resource",
+      "entries": "builds",
       "facet": "acme.builds",
       "for": {
         "facet": "acme.projects",
@@ -152,6 +154,7 @@
         ],
         "search": true
       },
+      "destination": "project",
       "facet": "acme.projects",
       "icon": "folder-kanban",
       "id": "projects",

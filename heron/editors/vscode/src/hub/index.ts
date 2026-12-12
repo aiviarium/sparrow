@@ -5,6 +5,7 @@ import { join } from "node:path";
 import * as vscode from "vscode";
 import { Code } from "./code";
 import { intended, pickCommand, runCommand } from "./commands";
+import { projectViews } from "./destinations";
 import { filesFacets } from "./files";
 import { SparrowFiles } from "./filesystem";
 import { FrameServer } from "./frameserver";
@@ -91,7 +92,7 @@ export function activateHubs(ctx: vscode.ExtensionContext): HubApi {
     code,
     frames,
     host: () => host,
-    changed: (hub, facet) => tree.outline.reload(hub, facet),
+    changed: (hub, facet) => { tree.outline.reload(hub, facet); projects.reload(hub, facet); },
     signIn: async (hub) => void (await vscode.commands.executeCommand("sparrow.signIn", hub)),
     memo: ctx.workspaceState,
     trails: () => trails,
@@ -140,7 +141,11 @@ export function activateHubs(ctx: vscode.ExtensionContext): HubApi {
   const changed = (hub: string, facet: string) => {
     tree.outline.reload(hub, facet);
     panels.reload(hub, facet);
+    projects.reload(hub, facet);
   };
+
+  const projects = projectViews(ctx, navigators, configured, navigation.window, host, changed);
+  const refresh = () => { tree.refresh(); projects.reset(); };
 
   /** Presses a command of a thing: the one with the intent asked for, or one a person picks. */
   async function entryCommand(arg: unknown, title: string, only?: (n: Node) => boolean) {
@@ -197,7 +202,7 @@ export function activateHubs(ctx: vscode.ExtensionContext): HubApi {
       } catch (e) {
         void vscode.window.showErrorMessage(`Sparrow: ${e instanceof Error ? e.message : e}`);
       }
-      tree.refresh();
+      refresh();
       listed();
       files.retry();
     }),
@@ -205,12 +210,12 @@ export function activateHubs(ctx: vscode.ExtensionContext): HubApi {
       const hub = await pick(arg, "Sign out of which hub?");
       if (!hub) return;
       await hub.signOut();
-      tree.refresh();
+      refresh();
       listed();
     }),
     vscode.commands.registerCommand("sparrow.refresh", () => {
       for (const h of configured()) hubs.at(h).reload();
-      tree.refresh();
+      refresh();
       listed();
     }),
     vscode.commands.registerCommand("sparrow.openView", openView),
@@ -238,14 +243,14 @@ export function activateHubs(ctx: vscode.ExtensionContext): HubApi {
     }),
     view.onDidCollapseElement((e) => tree.outline.collapsed(e.element)),
     vscode.workspace.onDidChangeConfiguration((e) => {
-      if (e.affectsConfiguration("sparrow.hubs")) (tree.refresh(), files.retry());
+      if (e.affectsConfiguration("sparrow.hubs")) (refresh(), files.retry());
       if (e.affectsConfiguration("sparrow.hubs") || e.affectsConfiguration("sparrow.code.approve")) listed();
     }),
     vscode.window.onDidChangeActiveColorTheme(() => modules.theme()),
     // An editor of a view that a reload of the window left opens again on the place it showed (hub_view_kept).
     vscode.window.registerWebviewPanelSerializer("sparrow.view", { deserializeWebviewPanel: (panel, state) => panels.restore(panel, state) }),
   );
-  ctx.subscriptions.push(navigation.window.onDidChange(() => tree.refresh()));
+  ctx.subscriptions.push(navigation.window.onDidChange(refresh));
   listed();
   const trails: Trails = { trail: (hub, places) => navigators.trail(hub, places), go: navigation.go };
   return { hubs: configured, hub: (url) => hubs.at(url), tree, views: () => panels.list(), onDidOpenView: panels.onDidOpen.event, navigation, trails };

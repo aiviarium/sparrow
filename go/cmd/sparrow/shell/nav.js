@@ -6,7 +6,7 @@
 // A node is {id, facet, kind, ...} as the hub serves it. A place is a node, or a
 // thing of a collection node: {facet, node, key?}, where `key` is the thing's key.
 
-import { effectOf, kind, planView, plan, rolesOf, shape, thingType, typeAt, valueAt, words } from './view.js'
+import { carryState, writeState, effectOf, kind, planView, plan, rolesOf, shape, thingType, typeAt, valueAt, words } from './view.js'
 
 /** The key of a node among all of a navigation's (merging): its facet's name, `:` and its id. */
 export const nodeKey = (facet, id) => `${facet}:${id}`
@@ -331,3 +331,52 @@ export function rank(entries, query) {
 
 /** The view a node's page is, planned for its item at hand (opens): the plan of a view built here. */
 export const planOpened = (m, o) => planView(m, m.facets[o.facet], o.view, undefined, undefined, o.item)
+
+/** Project collections a focused client can read without opening any pages (destinations). */
+export function projects(m, nav) {
+  const found = []
+  function visit(n, parents) {
+    const path = [...parents, n]
+    if (n.destination === 'project' && n.kind === 'collection' && kindOfNode(m, n)) {
+      const c = collectionOf(m, n)
+      if (c?.t === 'collection' && c.me?.effect === 'read' && c.me.idempotent) found.push(path)
+    }
+    for (const child of children(m, nav, n)) visit(child, path)
+  }
+  for (const n of nav.roots) visit(n, [])
+  return found
+}
+
+/** Resolve only the declared collection of the page, under its ordinary conditions and input.
+ * A focused reader never falls back to another list, even if its item type matches. */
+export function destination(m, n, held, view, old, sets = []) {
+  if (!['resource', 'channel', 'job'].includes(n.destination) || !n.entries || !n.for || n.kind !== 'page' || !n.open || !held || held.value == null) return
+  const set = n.open.input?.set
+  if (set?.length !== 1 || set[0].to.length || set[0].from.item?.length !== 0) return
+  const f = m.facets[n.facet]
+  const link = f && linked(m, f, n.open, held)
+  if (link?.t !== 'link' || link.facet || link.url || link.input?.value == null) return
+  let page = planView(m, f, view, link.input)
+  if (old || sets.length) {
+    let state = carryState(m, old, page.state)
+    for (const x of sets) if (state[x.name]) state = writeState(state, x.name, x.value)
+    page = planView(m, f, view, link.input, state)
+  }
+  function find(nodes) {
+    for (const child of nodes) {
+      if (child.id === n.entries && child.t === 'collection') return child
+      const inside = child.body ?? child.panes ?? child.tabs
+      const hit = Array.isArray(inside) && find(inside)
+      if (hit) return hit
+    }
+  }
+  const c = find(page.body)
+  if (!c?.key || c.me?.effect !== 'read' || !c.me.idempotent || !c.scopePath) return
+  // Neither paging nor a filter may overwrite the scope.
+  const path = c.scopePath
+  const overlaps = (p) => p && path.slice(0, p.length).every((v, i) => v === p[i])
+  if ([c.page?.token, c.query, ...c.filters.map((e) => e.path)].some(overlaps)) return
+  const value = JSON.stringify(valueAt(m, c.me.input, c.input, path))
+  if (value !== JSON.stringify(held.value) && value !== JSON.stringify([held.value])) return
+  return { page, collection: c }
+}

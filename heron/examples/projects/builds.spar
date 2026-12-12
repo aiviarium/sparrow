@@ -133,6 +133,6 @@ acme_builds: sparrow.facet("acme.builds", version = "1.0.0", case = camel) {
       item = {title = [ref], status = [state], time = [started_at]}, layout = timeline,
       page = {token = [page_token], next = [next_page_token]},
       open = {view = "build", input = {type = BuildId, set = [{to = [], from = {item = [id]}}]}}}})
-  nav("pipeline", {kind = page, for = {kind = "project", facet = "acme.projects"}, icon = "workflow", purpose = operate, opens = keep,
+  nav("pipeline", {kind = page, destination = "resource", entries = "builds", for = {kind = "project", facet = "acme.projects"}, icon = "workflow", purpose = operate, opens = keep,
     open = {view = "pipeline", input = {type = ProjectId, set = [{to = [], from = {item = []}}]}}})
 }

@@ -704,23 +704,25 @@ type Navigation struct {
 
 // NavNode is one place of a navigation.
 type NavNode struct {
-	ID         string      `sp:"0,req"`
-	Facet      string      `sp:"1"`
-	Kind       NodeKind    `sp:"2,req"`
-	Title      string      `sp:"3"`
-	Icon       string      `sp:"4"`
-	Summary    string      `sp:"5"`
-	In         *NodeRef    `sp:"6"`
-	For        *ThingKind  `sp:"7"`
-	Purpose    Purpose     `sp:"8"`
-	Group      string      `sp:"9"`
-	Order      int64       `sp:"10"`
-	Open       *ViewLink   `sp:"11"`
-	Collection *Collection `sp:"12"`
-	Badge      *Badge      `sp:"13"`
-	Keywords   []string    `sp:"14"`
-	Opens      OpenMode    `sp:"15"`
-	Files      []FileRoot  `sp:"16"`
+	ID          string      `sp:"0,req"`
+	Facet       string      `sp:"1"`
+	Kind        NodeKind    `sp:"2,req"`
+	Title       string      `sp:"3"`
+	Icon        string      `sp:"4"`
+	Summary     string      `sp:"5"`
+	In          *NodeRef    `sp:"6"`
+	For         *ThingKind  `sp:"7"`
+	Purpose     Purpose     `sp:"8"`
+	Group       string      `sp:"9"`
+	Order       int64       `sp:"10"`
+	Open        *ViewLink   `sp:"11"`
+	Collection  *Collection `sp:"12"`
+	Badge       *Badge      `sp:"13"`
+	Keywords    []string    `sp:"14"`
+	Opens       OpenMode    `sp:"15"`
+	Files       []FileRoot  `sp:"16"`
+	Destination string      `sp:"17"`
+	Entries     string      `sp:"18"`
 }
 
 // NodeRef names the node another stands in.

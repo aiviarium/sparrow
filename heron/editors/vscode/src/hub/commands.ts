@@ -51,6 +51,8 @@ export interface CommandEnv {
   host: Host;
   /** The command succeeded; what it changed may be read again. */
   changed(): void;
+  current?(): boolean;
+  write?(result?: unknown): Promise<void>;
   /** The main view of a facet of the hub, where an entry of a key finds the things it offers (key_options). */
   main?(facet: string): Promise<ViewJson | undefined>;
 }
@@ -71,11 +73,12 @@ export type Executed =
   | { kind: "download"; name: string; data?: Uint8Array; rest?: unknown };
 
 /** Makes a form's call with the values entered. */
-export async function execute(calls: Calls, node: FormNode, entered: Record<string, unknown>, signal: AbortSignal): Promise<Executed> {
+export async function execute(calls: Calls, node: FormNode, entered: Record<string, unknown>, signal: AbortSignal, write?: CommandEnv["write"]): Promise<Executed> {
   const { model } = calls;
   const me = node.me!;
   const out = await calls.call(me, formInput(model, node, entered), signal);
   if (me.outStream) return { kind: "stream", items: out as AsyncIterable<unknown> };
+  await write?.(out);
   if (me.download) {
     const d = out as Download;
     return { kind: "download", name: fileName(me, d.type), ...(d.bytes ? { data: d.bytes } : {}), ...(d.rest === undefined ? {} : { rest: d.rest }) };
@@ -140,6 +143,7 @@ function said(env: CommandEnv, node: FormNode) {
   const undo = node.undo;
   const text = `${node.label}: ${({ create: "created", update: "saved", delete: "deleted" } as Record<string, string>)[node.me?.effect ?? ""] ?? "done"}.`;
   env.host.done(text, undo && (async () => {
+    if (env.current && !env.current()) return;
     await env.calls.call(undo.me, undo.input, new AbortController().signal);
     env.changed();
   }));
@@ -163,10 +167,11 @@ export async function runCommand(env: CommandEnv, node: Node): Promise<void> {
       const bad = checkForm(env.calls.model, node, entered);
       if (bad.length) return host.form(env, node, { entered });
     }
-    if (!node.me) return;
+    if (!node.me) return env.write?.();
     if (node.me.outStream) return host.form(env, { ...node, t: "form" }, { entered, run: true }); // its items are drawn as they come
     if (node.confirm && !(await host.confirm(node.confirm, node.label, node.emphasis === "danger"))) return;
-    const done = await execute(env.calls, node, entered, none);
+    if (env.current && !env.current()) return;
+    const done = await execute(env.calls, node, entered, none, env.write);
     env.changed();
     switch (done.kind) {
       case "stream": return;

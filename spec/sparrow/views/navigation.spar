@@ -53,6 +53,22 @@ navigation: section {
     sees its places, and the things they open there are its own, until they leave it.
   }}
 
+  destinations: rule(parts.renderer) {
+    must {{
+      Treat a node's optional `destination` as a use a client can offer separately. A
+      `project` is a keyed collection of scopes. Each thing's key supplies the item for
+      its children as usual. For a page under it, `resource` lists related things,
+      `channel` lists conversations and `job` lists work. Its `entries` names the
+      collection by element id in the view its `open` resolves to.
+      A client may support any subset. Use only a visible, uniquely named, keyed
+      collection whose read binds the page input from the project key. Use the same
+      page, calls, selection and commands as the view, as filtered for this caller.
+      Drop results and stop subscriptions when their scope or binding goes away.
+      A missing or unknown use, or a reference that no longer resolves, leaves the
+      ordinary place available. Never infer a call, grant or code approval from a use.
+    }}
+  }
+
   @display("Location")
   location: term {{
     Where a person is: the places from the root down to the one shown, each a node, by its

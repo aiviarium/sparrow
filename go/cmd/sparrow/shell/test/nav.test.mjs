@@ -161,3 +161,32 @@ test('areas with the same home view title keep their facet names even when the v
   assert.equal(titleOf(m, { ...area, title: 'Custom' }), 'Custom')
   assert.equal(titleOf(m, { ...area, kind: 'page' }), 'Overview')
 })
+
+test('a project reader can follow just a linked collection, with the same input as the page', async () => {
+  const { projects, destination } = await import('../nav.js')
+  const read = (file) => JSON.parse(readFileSync(new URL(file + '.json', import.meta.url)))
+  const m = describe(merge(read('projects.openapi'), read('builds.openapi')))
+  const nav = index(read('projects.navigation').nodes)
+  const [[project]] = projects(m, nav)
+  assert.deepEqual(projects(m, index([{ ...project, destination: undefined }])), [])
+  const page = children(m, nav, project, true).find((n) => n.destination === 'resource')
+  const held = walk(m, nav, [{ facet: project.facet, node: project.id, key: 'p7' }, { facet: page.facet, node: page.id }])[1].held
+  const v = read('builds.pipeline')
+  const list = v.body[1].split.panes[0].body[0]
+  v.body.unshift({ collection: { ...list.collection, id: 'other' } })
+  const got = destination(m, page, held, v)
+  assert.equal(got.collection.id, 'builds')
+  assert.deepEqual(got.collection.input, { project: 'p7' })
+  assert.equal(got.collection, got.page.body[2].panes[0].body[0])
+  for (const change of [{ entries: 'absent' }, { destination: 'unknown' }, { destination: undefined }, { open: {} }]) {
+    assert.equal(destination(m, { ...page, ...change }, held, v), undefined)
+  }
+  const denied = structuredClone(m)
+  delete denied.facets[page.facet].methods[got.collection.me.id]
+  assert.equal(destination(denied, page, held, v), undefined)
+  list.collection.when = { holds: { state: { name: 'build' } } }
+  assert.equal(destination(m, page, held, v), undefined)
+  delete list.collection.when
+  list.collection.call = { method: got.collection.me.id }
+  assert.equal(destination(m, page, held, v), undefined)
+})

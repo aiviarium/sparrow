@@ -44,3 +44,45 @@ test("a workspace scopes the sidebar, passes its key to other facets and opens f
   assert.deepEqual(rootsOf(s.m, { ...h, node, thing }), [{ facet: "acme.projects", path: "/alpha" }]);
   assert.equal(rootsOf(s.m, { ...h, node, thing: undefined }), undefined);
 });
+
+import { catalog, Destination, placesOf, projectId } from "../../src/hub/projects";
+
+test("the project key separates hubs, accounts, kinds and wire values", () => {
+  const id = (url = "a", account = "one", kind = "p", key: unknown = 1) => projectId(url, account, "demo", kind, key);
+  assert.equal(new Set([id(), id("b"), id("a", "two"), id("a", "one", "q"), id("a", "one", "p", "1")]).size, 5);
+});
+
+test("in-place projects share the filtered pipeline page and its scoped paging, without opening editors", async (t) => {
+  const hub = await projectsHub();
+  const tree = treeOf([hub.url]);
+  const nav = tree.navs.of(hub.url);
+  const release = nav.attach();
+  t.after(async () => { release(); tree.dispose(); await hub.close(); });
+  const { choices } = await catalog(nav);
+  const [a, b] = choices;
+  assert.deepEqual(choices.map((p) => p.title), ["Alpha", "Beacon", "Cedar"]);
+  const open = async (p: typeof a) => {
+    const h = placesOf(p).find((x) => x.node.destination === "resource")!;
+    const d = new Destination(p, h, () => {
+      if (d.binding?.feed.status.state === "done") ready();
+    });
+    let ready: () => void;
+    const done = new Promise<void>((ok) => { ready = ok; });
+    void d.start();
+    t.after(() => d.dispose());
+    await Promise.race([done, new Promise((_, no) => setTimeout(() => no(new Error("no entries")), 3000).unref())]);
+    return d;
+  };
+  const alpha = await open(a);
+  const feed = alpha.binding!.feed;
+  assert.deepEqual(feed.node.input, { project: "p_alpha" });
+  assert.equal(feed.entries.length, 2);
+  assert.equal(feed.entries[0].actions.length, 1);
+  await feed.more();
+  assert.equal(feed.entries.length, 3);
+  alpha.dispose();
+  const beacon = await open(b);
+  assert.equal(alpha.binding, undefined);
+  assert.deepEqual(beacon.binding?.feed.entries, []);
+  assert.deepEqual(tree.opened, []);
+});

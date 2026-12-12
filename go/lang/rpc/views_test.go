@@ -189,10 +189,10 @@ acme_items: sparrow.facet("acme.items") {
   })
 
   nav("items", {kind = collection, title = "Items", icon = "boxes", summary = "All the items.", purpose = browse, group = "Work", order = 2,
-    keywords = ["list", "all"], opens = keep,
+    keywords = ["list", "all"], opens = keep, destination = "project",
     collection = {call = {method = list_items}, path = [items], key = [id],
       open = {view = "item", input = {type = ItemId, set = [{to = [], from = {item = [id]}}]}}}})
-  nav("history", {kind = page, for = {kind = "item"}, purpose = operate,
+  nav("history", {kind = page, destination = "resource", entries = "events", for = {kind = "item"}, purpose = operate,
     open = {view = "item", input = {type = ItemId, set = [{to = [], from = {item = []}}]}},
     badge = {call = {method = get_item, set = [{to = [id], from = {item = []}}]}, path = [state]}})
   nav("history.files", {kind = set, in = {node = "history"}, collection = {call = {method = list_items}},

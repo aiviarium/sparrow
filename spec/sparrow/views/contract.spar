@@ -1025,6 +1025,10 @@ NavNode: type {
   /// The folders of files that belong to it, or to each thing of its
   /// collection, which a client opens as the folders of a window.
   files?: List(FileRoot)
+  /// An optional use for this place, as in [destinations](#views.navigation.destinations).
+  destination?: String
+  /// The id of the collection in the page this node opens.
+  entries?: String
 }
 
 /// What kind of place a node is.
@@ -1124,7 +1128,7 @@ OwnViews: error(412) {
   title = "The facet implements sparrow.views: open its views on it."
 }
 
-views_v3: sparrow.interface("sparrow.views", version = "3.0.0", case = camel) {
+views_v3: sparrow.interface("sparrow.views", version = "3.1.0", case = camel) {
   service(sparrow_views, id = 0, name = "Views") {
     open       = method<unwrap>(0)
     navigation = method<unwrap>(1)

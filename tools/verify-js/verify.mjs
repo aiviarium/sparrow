@@ -1353,10 +1353,10 @@ const HUB_FACETS = {
     types: [[0, 64, 'NodeStatus', [[0, 'offline', [0, 3], 0, {}]], 0, {}]],
     service: [0, 'Nodes', [[0, 'watch', 0, [3, 64], [], 0x10, {}]], {}],
   },
-  // sparrow.views 3.0 (spec/sparrow/views/contract.spar): 73 types, 64 View to 136 FileRoot. Scalars: 0 unit, 1 bool,
+  // sparrow.views 3.1 (spec/sparrow/views/contract.spar): 73 types, 64 View to 136 FileRoot. Scalars: 0 unit, 1 bool,
   // 2 int, 3 uint, 6 string, 7 bytes, 10 dynamic. The enums' values are the sigils 64 to 138, named Enum.value.
   'sparrow.views': {
-    version: '3.0.0',
+    version: '3.1.0',
     types: [
       [0, 64, 'View', [[0, 'title', 6, 1, {}], [1, 'summary', 6, 1, {}], [2, 'icon', 6, 1, {}], [3, 'input', 3, 1, {}], [4, 'state', [0, 65], 1, {}], [5, 'actions', [0, 66], 1, {}], [6, 'body', [0, 66], 0, {}], [7, 'width', 98, 1, {}], [8, 'fill', 1, 1, {}], [9, 'rest', 6, 1, {}]], 0, {}],
       [0, 65, 'State', [[0, 'name', 6, 0, {}], [1, 'type', 3, 0, {}], [2, 'many', 1, 1, {}], [3, 'initial', 75, 1, {}]], 0, {}],
@@ -1423,7 +1423,7 @@ const HUB_FACETS = {
       [0, 126, 'OpenView', [[0, 'facet', 6, 1, {}], [1, 'view', 6, 1, {}], [2, 'input', 10, 1, {}]], 0, {}],
       [0, 127, 'OpenNavigation', [[0, 'facet', 6, 1, {}]], 0, {}],
       [0, 128, 'Navigation', [[0, 'nodes', [0, 129], 0, {}]], 0, {}],
-      [0, 129, 'NavNode', [[0, 'id', 6, 0, {}], [1, 'facet', 6, 1, {}], [2, 'kind', 130, 0, {}], [3, 'title', 6, 1, {}], [4, 'icon', 6, 1, {}], [5, 'summary', 6, 1, {}], [6, 'in', 133, 1, {}], [7, 'for', 134, 1, {}], [8, 'purpose', 131, 1, {}], [9, 'group', 6, 1, {}], [10, 'order', 2, 1, {}], [11, 'open', 89, 1, {}], [12, 'collection', 111, 1, {}], [13, 'badge', 135, 1, {}], [14, 'keywords', [0, 6], 1, {}], [15, 'opens', 132, 1, {}], [16, 'files', [0, 136], 1, {}]], 0, {}],
+      [0, 129, 'NavNode', [[0, 'id', 6, 0, {}], [1, 'facet', 6, 1, {}], [2, 'kind', 130, 0, {}], [3, 'title', 6, 1, {}], [4, 'icon', 6, 1, {}], [5, 'summary', 6, 1, {}], [6, 'in', 133, 1, {}], [7, 'for', 134, 1, {}], [8, 'purpose', 131, 1, {}], [9, 'group', 6, 1, {}], [10, 'order', 2, 1, {}], [11, 'open', 89, 1, {}], [12, 'collection', 111, 1, {}], [13, 'badge', 135, 1, {}], [14, 'keywords', [0, 6], 1, {}], [15, 'opens', 132, 1, {}], [16, 'files', [0, 136], 1, {}], [17, 'destination', 6, 1, {}], [18, 'entries', 6, 1, {}]], 0, {}],
       [1, 130, 'NodeKind', [128, 129, 130, 131], {}],
       [1, 131, 'Purpose', [132, 133, 134, 135], {}],
       [1, 132, 'OpenMode', [136, 137, 138], {}],

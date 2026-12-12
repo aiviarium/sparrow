@@ -533,6 +533,8 @@ func viewsIface() []any {
 			field(14, "keywords", tList(tString), opt, nil),
 			field(15, "opens", vOpenMode, opt, nil),
 			field(16, "files", tList(vFileRoot), opt, nil),
+			field(17, "destination", tString, opt, nil),
+			field(18, "entries", tString, opt, nil),
 		), 0, nil),
 		enumDef(vNodeKind, "NodeKind", list(128, 129, 130, 131), nil),
 		enumDef(vPurpose, "Purpose", list(132, 133, 134, 135), nil),
@@ -634,12 +636,12 @@ func viewsIface() []any {
 	)
 	open := method(0, "open", vOpenView, tStream(vViewUpdate), nil, fOutputEnd, nil)
 	navigation := method(1, "navigation", vOpenNavigation, tStream(vNavigation), nil, fOutputEnd, nil)
-	return ifaceDoc("sparrow.views", "3.0.0", types, list(service(0, "Views", list(open, navigation), nil)), sigils)
+	return ifaceDoc("sparrow.views", "3.1.0", types, list(service(0, "Views", list(open, navigation), nil)), sigils)
 }
 
 func viewsFacet(id int) []any {
 	i := viewsIface()
-	return facetDoc(id, "sparrow.views", "3.0.0", i[2].([]any), i[3].([]any), i[4].([]any), ifaceHash(i), nil, nil)
+	return facetDoc(id, "sparrow.views", "3.1.0", i[2].([]any), i[3].([]any), i[4].([]any), ifaceHash(i), nil, nil)
 }
 
 // view is a View from its JSON form, as the values it encodes to: a struct
@@ -1562,8 +1564,8 @@ func watchedVectors() []any {
 
 func viewsVectors() O {
 	vs := hubfacetVectors("views", viewsIface(), viewsFacet(22),
-		"The canonical interface document of sparrow.views 3.0, which the library generates from the spec's contract: the 73 types View (64) to FileRoot (136), the sigils 64 to 138 of the enums, named Enum.value as in Control.dateTime, and service 0 Views with two methods, 0 open, which takes an OpenView and returns a stream of ViewUpdate, and 1 navigation, which takes an OpenNavigation and returns a stream of Navigation; the flags of both are 0x10 (output end) and no other. The document is named sparrow.views, version \"3.0.0\", carries no annotations, and its methods list no errors, since every error they use is a core code.",
-		"A hub's sparrow.views facet under facet ID 22 (the hub's choice): name sparrow.views, version 3.0.0, the interface's types, service and sigils, and implements the interface hash. It implements views/interface.",
+		"The canonical interface document of sparrow.views 3.1, which the library generates from the spec's contract: the 73 types View (64) to FileRoot (136), the sigils 64 to 138 of the enums, named Enum.value as in Control.dateTime, and service 0 Views with two methods, 0 open, which takes an OpenView and returns a stream of ViewUpdate, and 1 navigation, which takes an OpenNavigation and returns a stream of Navigation; the flags of both are 0x10 (output end) and no other. The document is named sparrow.views, version \"3.1.0\", carries no annotations, and its methods list no errors, since every error they use is a core code.",
+		"A hub's sparrow.views facet under facet ID 22 (the hub's choice): name sparrow.views, version 3.1.0, the interface's types, service and sigils, and implements the interface hash. It implements views/interface.",
 		"views.contract, schema.interfaces, schema.canonical_form", "views.serving.hub_facet.views_facet, schema.interfaces")
 	for _, c := range derivedCases() {
 		vs = append(vs, derivedVector(c.name, c.spec, c.desc, c.facet(), c.level, "", nil, view(c.want)))

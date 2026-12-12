@@ -228,6 +228,30 @@
         "title": "View Actions…",
         "category": "Sparrow",
         "icon": "$(ellipsis)"
+      },
+      {
+        "command": "sparrow.switchProject",
+        "title": "Switch Project…",
+        "icon": "$(arrow-swap)",
+        "category": "Sparrow"
+      },
+      {
+        "command": "sparrow.project.pin",
+        "title": "Toggle Project Pin",
+        "icon": "$(pin)",
+        "category": "Sparrow"
+      },
+      {
+        "command": "sparrow.project.workspace",
+        "title": "Open as Workspace",
+        "icon": "$(empty-window)",
+        "category": "Sparrow"
+      },
+      {
+        "command": "sparrow.destination.actions",
+        "title": "Actions…",
+        "icon": "$(ellipsis)",
+        "category": "Sparrow"
       }
     ],
     "menus": {
@@ -268,6 +292,16 @@
           "command": "sparrow.refresh",
           "when": "view == sparrow.hubs",
           "group": "navigation@3"
+        },
+        {
+          "command": "sparrow.switchProject",
+          "when": "view == sparrow.projects",
+          "group": "navigation@0"
+        },
+        {
+          "command": "sparrow.refresh",
+          "when": "view == sparrow.projects",
+          "group": "navigation@1"
         }
       ],
       "view/item/context": [
@@ -345,6 +379,21 @@
           "command": "sparrow.addFacetFiles",
           "when": "view == sparrow.hubs && viewItem =~ /^facet\\b.*\\bfiles\\b/",
           "group": "3_files@2"
+        },
+        {
+          "command": "sparrow.project.pin",
+          "when": "viewItem == project || viewItem == pinnedProject",
+          "group": "inline"
+        },
+        {
+          "command": "sparrow.project.workspace",
+          "when": "viewItem == project || viewItem == pinnedProject",
+          "group": "inline"
+        },
+        {
+          "command": "sparrow.destination.actions",
+          "when": "viewItem == destinationActions",
+          "group": "inline"
         }
       ],
       "commandPalette": [
@@ -435,6 +484,22 @@
         {
           "command": "sparrow.viewActions",
           "when": "activeWebviewPanelId == sparrow.view && sparrow.view.actions"
+        },
+        {
+          "command": "sparrow.project.pin",
+          "when": "false"
+        },
+        {
+          "command": "sparrow.project.workspace",
+          "when": "false"
+        },
+        {
+          "command": "sparrow.destination.actions",
+          "when": "false"
+        },
+        {
+          "command": "sparrow.switchProject",
+          "when": "!isWeb"
         }
       ]
     },
@@ -525,14 +590,44 @@
           "title": "Sparrow",
           "icon": "images/sparrow.svg"
         }
+      ],
+      "panel": [
+        {
+          "id": "sparrow-work",
+          "title": "Jobs",
+          "icon": "images/sparrow.svg"
+        }
       ]
     },
     "views": {
       "sparrow": [
         {
+          "id": "sparrow.projects",
+          "name": "Projects",
+          "when": "!isWeb"
+        },
+        {
+          "id": "sparrow.resources",
+          "name": "Resources",
+          "when": "!isWeb && sparrow.resource"
+        },
+        {
+          "id": "sparrow.messages",
+          "name": "Messages",
+          "when": "!isWeb && sparrow.channel"
+        },
+        {
           "id": "sparrow.hubs",
           "name": "Hubs",
-          "when": "!isWeb"
+          "when": "!isWeb",
+          "visibility": "collapsed"
+        }
+      ],
+      "sparrow-work": [
+        {
+          "id": "sparrow.jobs",
+          "name": "Jobs",
+          "when": "!isWeb && sparrow.job"
         }
       ]
     },
@@ -540,6 +635,10 @@
       {
         "view": "sparrow.hubs",
         "contents": "No hubs yet.\n[Add Hub…](command:sparrow.addHub)"
+      },
+      {
+        "view": "sparrow.projects",
+        "contents": "No projects available.\n[Add Hub…](command:sparrow.addHub)"
       }
     ]
   },

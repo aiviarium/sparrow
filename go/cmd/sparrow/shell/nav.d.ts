@@ -1,6 +1,6 @@
 // The types of nav.js, written by hand: the hub's navigation as places to move through, what choosing one opens, the location text
 // and the palette's ranking (sparrow.views.navigation). Keep it exact: test/nav.test.mjs checks that it declares every export of nav.js.
-import type { CollectionJson, LinkNode, Method, Model, Node, Path, Schema, SourceJson, Typed, ViewJson, ViewLinkJson, ViewNode } from './view.js'
+import type { State, CollectionNode, CollectionJson, LinkNode, Method, Model, Node, Path, Schema, SourceJson, Typed, ViewJson, ViewLinkJson, ViewNode } from './view.js'
 
 export type NodeKind = 'page' | 'area' | 'collection' | 'set'
 export type Purpose = 'home' | 'browse' | 'operate' | 'configure'
@@ -19,6 +19,8 @@ export interface NavNodeJson {
   /** Stands under each thing of this kind of the collection node it names. */
   for?: { facet?: string; kind: string }
   purpose?: Purpose
+  destination?: string
+  entries?: string
   group?: string
   order?: number
   open?: ViewLinkJson
@@ -123,3 +125,5 @@ export function score(query: string, text: string): { score: number; marks: [num
 export function rank<E extends { label: string; keywords?: string[]; facetTitle?: string }>(entries: E[], query: string): (E & { marks: [number, number][]; score: number })[]
 /** What a thing a person has opened shows, as a view to plan. */
 export const planOpened: (m: Model, o: { facet: string; view: ViewJson; item?: Typed }) => ViewNode
+export function projects(m: Model, nav: Navigation): NavNode[][]
+export function destination(m: Model, n: NavNode, held: Typed | undefined, view: ViewJson, old?: State, sets?: { name: string; value?: any }[]): { page: ViewNode; collection: CollectionNode } | undefined

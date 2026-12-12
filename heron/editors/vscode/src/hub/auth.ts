@@ -35,6 +35,7 @@ export interface Login {
   issuer: string;
   clientId: string;
   scopes?: string[];
+  account?: string;
   access: string;
   refresh?: string;
   expiry: number;
@@ -114,10 +115,22 @@ async function post(f: Fetch, url: string, form: Record<string, string>, signal?
 }
 
 /** The login the token endpoint's answer makes, keeping the refresh token it doesn't repeat. */
+function account(i: Issuer, token: unknown): string {
+  // A local history partition only. Authorization always comes from the hub.
+  if (typeof token === "string") {
+    try {
+      const { sub, iss } = JSON.parse(Buffer.from(token.split(".")[1], "base64url").toString());
+      if (iss === i.issuer && typeof sub === "string" && sub) return createHash("sha256").update(JSON.stringify([iss, sub])).digest("hex");
+    } catch { /* an opaque token */ }
+  }
+  return randomBytes(16).toString("hex");
+}
+
 function loginOf(i: Issuer, t: Record<string, unknown>, was?: Login, now = Date.now()): Login {
   if (typeof t.access_token !== "string" || !t.access_token) throw new TokenError("error", "the token endpoint answered no access token");
   const seconds = typeof t.expires_in === "number" && t.expires_in > 0 ? t.expires_in : 3600;
   return {
+    account: was?.account ?? account(i, t.id_token ?? t.access_token),
     issuer: i.issuer, clientId: i.clientId, scopes: i.scopes, access: t.access_token,
     refresh: typeof t.refresh_token === "string" ? t.refresh_token : was?.refresh, expiry: now + seconds * 1000,
   };

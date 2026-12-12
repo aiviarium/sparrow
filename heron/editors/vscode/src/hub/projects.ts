@@ -1,0 +1,115 @@
+// Project choices are independent of workspace folders. A saved key can only
+// select a thing the current caller actually sees (hub_projects).
+import { createHash } from "node:crypto";
+import { children, destination, kindOfNode, projects } from "../../../../../go/cmd/sparrow/shell/nav.js";
+import { patchView, type Node, type State, type ViewJson } from "../../../../../go/cmd/sparrow/shell/view.js";
+import { CollectionFeed } from "./feed";
+import { unauthenticated, type Calls } from "./hub";
+import { idOf, nodeHere, thingHere, type Here, type Navigator, type Snapshot, type Things } from "./navigator";
+import type { Place } from "./places";
+
+export interface Project extends Place {
+  id: string;
+  here: Here;
+  nav: Navigator;
+  snapshot: Snapshot;
+}
+
+export interface Catalog {
+  signIn: boolean;
+  choices: Project[];
+  more: Things[];
+  collections: string[];
+}
+
+export function projectId(hub: string, account: string, facet: string, kind: string, key: unknown): string {
+  return createHash("sha256").update(JSON.stringify([hub, account, facet, kind, key])).digest("hex");
+}
+
+export async function catalog(nav: Navigator): Promise<Catalog> {
+  const out: Catalog = { signIn: false, choices: [], more: [], collections: [] };
+  try {
+    const [snapshot, login, signIn] = await Promise.all([nav.snapshot(), nav.hub.login.current(), nav.hub.offersSignIn()]);
+    out.signIn = signIn;
+    const { m } = snapshot;
+    for (const path of projects(m, snapshot.nav)) {
+      let parent: Here | undefined;
+      for (const n of path) parent = nodeHere(m, parent, n);
+      if (!parent || nav.current !== snapshot) continue;
+      const t = nav.things(snapshot, parent);
+      if ("note" in t) continue;
+      out.collections.push(idOf(nav.url, parent.steps));
+      await t.open();
+      if (t.feed.status.state === "error") {
+        out.signIn ||= !!t.feed.status.error?.signIn;
+        continue;
+      }
+      const node = parent.node;
+      for (const e of t.feed.entries) {
+        if (e.id == null) continue;
+        const here = thingHere(parent, e);
+        const id = projectId(nav.url, login ? login.account ?? "legacy" : "anonymous", node.facet, kindOfNode(m, node)!, e.id);
+        if (!out.choices.some((p) => p.id === id)) out.choices.push({ ...nav.placeOf(snapshot, here, []), id, here, nav, snapshot });
+      }
+      if (t.feed.next !== undefined) out.more.push(t);
+    }
+  } catch (e) {
+    if (!unauthenticated(e)) throw e;
+    out.signIn = true;
+  }
+  return out;
+}
+
+export const placesOf = (p: Project) => children(p.snapshot.m, p.snapshot.nav, p.here.node, true).map((n) => nodeHere(p.snapshot.m, p.here, n));
+
+/** One live page and just its advertised feed. Discard its old commands
+ * together with its rows before processing a replacement or a switch. */
+export class Destination {
+  private readonly abort = new AbortController();
+  binding?: { feed: CollectionFeed; actions: Node[]; calls: Calls; state: State };
+  error?: string;
+
+  constructor(readonly project: Project, readonly here: Here, private readonly changed: () => void) {}
+
+  get available() { return !this.abort.signal.aborted && this.project.nav.current === this.project.snapshot; }
+
+  async start() {
+    const { nav, snapshot } = this.project;
+    const to = nav.target(snapshot, this.here);
+    const { signal } = this.abort;
+    if ("note" in to || !to.input || to.built || to.facet !== this.here.node.facet) return;
+    let previous: ViewJson | undefined;
+    let state: State | undefined;
+    try {
+      for await (const s of nav.hub.views(to.facet, to.view, to.input, signal)) {
+        if (signal.aborted || nav.current !== snapshot) return;
+        this.clear();
+        const sets = previous && s.patch ? patchView(previous, s.patch).sets : [];
+        previous = s.view;
+        const d = !s.said && destination(s.calls.model, this.here.node, this.here.held, s.view, state, sets);
+        if (d) {
+          const feed = new CollectionFeed(s.calls, d.collection, this.changed);
+          state = d.page.state;
+          this.binding = { feed, actions: d.page.actions, calls: s.calls, state };
+          void feed.load();
+        }
+        this.changed();
+      }
+    } catch (e) {
+      if (signal.aborted) return;
+      this.clear();
+      this.error = e instanceof Error ? e.message : String(e);
+      this.changed();
+    }
+  }
+
+  private clear() {
+    this.binding?.feed.stop();
+    this.binding = undefined;
+  }
+
+  dispose() {
+    this.abort.abort();
+    this.clear();
+  }
+}

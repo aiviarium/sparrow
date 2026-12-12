@@ -29,7 +29,7 @@ views, so the two draw one view each in their own way and make the same calls.
 </rule>
 
 <rule id="hub_tree" refs="system.editor_extension">
-<must>show in a `Sparrow` view container of the activity bar a tree of the hubs, each holding its [navigation](#sparrow.views.navigation.drawing) as the hub's views facet merges it: the root nodes in order, siblings of one `group` under a heading of it, the `configure` nodes apart after the others under a heading `Settings`, and last the node `Facets`; each node a tree item of its title and icon, with its badge as the description, an area that opens its home when chosen and a page its view, the nodes in a node under it, and under a thing of a collection node or a set the nodes `for` its kind, and a workspace's `operate` nodes under a heading `Operate` and its `configure` nodes under `Settings`</must>
+<must>keep in the `Sparrow` container a browsable tree of the hubs, each holding its [navigation](#sparrow.views.navigation.drawing) as the hub's views facet merges it: the root nodes in order, siblings of one `group` under a heading of it, the `configure` nodes apart after the others under a heading `Settings`, and last the node `Facets`; each node a tree item of its title and icon, with its badge as the description, an area that opens its home when chosen and a page its view, the nodes in a node under it, and under a thing of a collection node or a set the nodes `for` its kind, and a workspace's `operate` nodes under a heading `Operate` and its `configure` nodes under `Settings`</must>
 <then>a person moves through a hub as through one application, whichever facets it holds</then>
 </rule>
 
@@ -43,7 +43,7 @@ views, so the two draw one view each in their own way and make the same calls.
 </rule>
 
 <rule id="hub_open" refs="system.editor_extension">
-<must>open a view, from a node, from an entry's `open` or from a link, in a webview editor named after the view's title, including the area name in the editor title for its home view, one for each facet, view and input, drawn with VS Code's theme colours, fonts and codicons only, and open the same editor again rather than a second one; a link presented as a `sheet` in an editor beside the one it's chosen from, and a node by its `opens`: in the preview editor for `tab`, a pinned one for `keep`, and in the group beside for `split`</must>
+<must>open a view, from a node, from an entry's `open` or from a link, in an editor, using the ordinary webview when there is no compatible native editor, named after the view's title, including the area name in the editor title for its home view, one for each facet, view and input, drawn with VS Code's theme colours, fonts and codicons only, and open the same editor again rather than a second one; a link presented as a `sheet` in an editor beside the one it's chosen from, and a node by its `opens`: in the preview editor for `tab`, a pinned one for `keep`, and in the group beside for `split`</must>
 </rule>
 
 <rule id="hub_keep" refs="system.editor_extension">
@@ -51,7 +51,7 @@ views, so the two draw one view each in their own way and make the same calls.
 </rule>
 
 <rule id="hub_commands" refs="system.editor_extension">
-<must>offer an entry's commands as the tree item's inline buttons for its `primary` and `danger` ones that have no `menu`, and in its context menu for all of them, and a view's `actions` in the head of its editor, those with `menu` in its menu of more commands</must>
+<must>use the same commands in every destination and offer an entry's commands as the tree item's inline buttons for its `primary` and `danger` ones that have no `menu`, and in its context menu for all of them, and a view's `actions` in the head of its editor, those with `menu` in its menu of more commands</must>
 </rule>
 
 <rule id="hub_native_dialogs" refs="system.editor_extension">
@@ -124,8 +124,16 @@ views, so the two draw one view each in their own way and make the same calls.
 <then>a window opened straight onto a facet's folder works on a cold start, before any hub's tree is shown</then>
 </rule>
 
+<rule id="hub_projects" refs="system.editor_extension">
+<must>offer Projects even in an empty window, with sign-in, a switcher, recent and pinned projects from the current navigation. Remember choices by hub, account, facet, kind and key. Choosing one scopes the places shown in place, keeping folders, terminals and open editors with their original inputs. Opening another kind of thing leaves the choice alone. Keep explicit workspace and new window actions</must>
+</rule>
+
+<rule id="hub_destinations" refs="system.editor_extension">
+<must>offer the chosen project's [destinations](#sparrow.views.navigation) in movable Resources, Messages and Jobs views. Follow changes to the caller's navigation and views, preserve scoped paging and row commands, open a channel with its selection and leave unread state alone while listing. Keep the ordinary pages available</must>
+</rule>
+
 <rule id="hub_workspace_files" refs="system.editor_extension">
-<must>offer `Open Files in New Window` on a place whose node, or whose collection node for a thing, names `files`, opening a window whose folders are the files URIs of its roots, each named by its `label`</must>
+<must>offer `Open Files in New Window` on a place whose node, or whose collection node for a thing, names `files`, explicitly opening a window whose folders are the files URIs of its roots, each named by its `label`</must>
 </rule>
 
 <rule id="hub_files_calls" refs="system.editor_extension">
@@ -162,6 +170,6 @@ views, so the two draw one view each in their own way and make the same calls.
 </rule>
 
 <rule id="hub_workspace_scope" refs="system.editor_extension">
-<must>show, in a window whose `sparrow.window` names a place that is a workspace, that workspace's places in the side bar in place of the hub's whole tree and its title beside the tree's name: its `home` first, its `browse` nodes, its `operate` nodes under `Operate` and its `configure` nodes under `Settings`; and offer `Switch Workspace…`, which lists its siblings, the other things of its collection or the sibling workspaces, and opens the one chosen in the same window; both following the window's context as it changes</must>
+<must>show, in a window whose `sparrow.window` names a place that is a workspace, that workspace's places in the Hubs tree in place of the hub's whole tree and its title beside the tree's name: its `home` first, its `browse` nodes, its `operate` nodes under `Operate` and its `configure` nodes under `Settings`; and offer `Switch Workspace…`, which lists its siblings, the other things of its collection or the sibling workspaces, and opens the one chosen in the same window; both following the window's context as it changes</must>
 <then>a window opened for a project shows only that project's places, and moves to another project without a window for each</then>
 </rule>

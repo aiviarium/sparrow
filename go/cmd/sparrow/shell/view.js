@@ -1370,6 +1370,7 @@ function collection(m, f, x, at) {
   const add = x.add && element(m, f, { form: x.add }, at)
   return {
     t: 'collection', f, at, ...s, stream: !!s.me?.outStream, path, thing, item, key, remove: x.remove,
+    scopePath: x.call?.set?.find((a) => a.from.input?.length === 0)?.to,
     columns: columns(m, tu, x.columns ?? (auto.length ? auto : undefined)), layout, parent: x.parent ?? item.parent, group,
     lanes: gs && kind(shape(m, gs)) === 'enum' ? shape(m, gs).enum.map((v) => ({ value: v, ...badge(m, gs, v) })) : undefined,
     open: x.open, actions: x.actions ?? [], each: x.each, density: x.density ?? 'regular', select, search: !!x.search && !x.query, empty: x.empty,

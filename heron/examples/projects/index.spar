@@ -345,7 +345,7 @@ acme_projects: sparrow.facet("acme.projects", version = "1.0.0", case = camel) {
 
   nav("home", {kind = page, title = "Overview", icon = "layout-dashboard", purpose = home,
     open = {view = "overview"}, keywords = ["dashboard", "summary"]})
-  nav("projects", {kind = collection, icon = "folder-kanban", purpose = browse, summary = "Every project, by name.",
+  nav("projects", {kind = collection, destination = "project", icon = "folder-kanban", purpose = browse, summary = "Every project, by name.",
     collection = {call = {method = list_projects}, query = [query], search = true, layout = grid,
       item = {title = [name], subtitle = [summary], status = [state], image = [cover]},
       open = {view = "project", input = {type = ProjectId, set = [{to = [], from = {item = [id]}}]}}},
