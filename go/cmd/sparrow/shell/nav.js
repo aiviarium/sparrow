@@ -358,6 +358,74 @@ export function projects(m, nav) {
   return found
 }
 
+function pageOf(m, f, view, input, old, sets) {
+  const page = planView(m, f, view, input)
+  if (!old && !sets.length) return page
+  let state = carryState(m, old, page.state)
+  for (const x of sets) if (state[x.name]) state = writeState(state, x.name, x.value)
+  return planView(m, f, view, input, state)
+}
+
+// planView only keeps ids unique across the view, even for elements hidden by a condition.
+function namedCollection(nodes, id) {
+  for (const child of nodes) {
+    if (child.id === id && child.t === 'collection') return child
+    const inside = child.body ?? child.panes ?? child.tabs
+    const hit = Array.isArray(inside) && namedCollection(inside, id)
+    if (hit) return hit
+  }
+}
+
+const readable = (c) => c?.t === 'collection' && c.key && c.me?.effect === 'read' && c.me.idempotent
+
+// Neither paging nor a filter may overwrite a binding.
+function overrides(c, path) {
+  const overlaps = (p) => p && path.slice(0, p.length).every((v, i) => v === p[i])
+  return [c.page?.token, c.query, ...c.filters.map((e) => e.path)].some(overlaps)
+}
+
+// A root that opens a page directly, without a thing, an input or a URL.
+function inventoryFacet(m, n) {
+  const f = m.facets[n.facet]
+  if (!f || n.in || n.for || !['page', 'area', 'collection'].includes(n.kind)) return
+  if (n.destination && !['resource', 'project'].includes(n.destination)) return
+  if (!n.open) return n.kind === 'collection' && n.collection ? f : undefined
+  const link = linked(m, f, n.open)
+  if (link?.t === 'link' && !link.url && !link.input) return m.facets[link.facet ?? n.facet]
+}
+
+/** Root inventories and their browse peers, in navigation order (sparrow.views.navigation.inventories). */
+export function inventories(m, nav) {
+  const roots = nav.roots.filter((n) => n.destination !== 'project' && inventoryFacet(m, n))
+  const keyed = (n) => n.kind === 'collection' && readable(collectionOf(m, n))
+  const direct = new Set(roots.filter((n) => n.destination === 'resource' || keyed(n)))
+  const groups = new Set([...direct].map((n) => n.group).filter(Boolean))
+  return roots.filter((n) => {
+    if (direct.has(n)) return true
+    if (direct.size) return n.purpose === 'browse' && groups.has(n.group)
+    // Only fall back to derived areas when there are no root inventories.
+    if (n.kind !== 'area' || n.purpose || n.open.view || n.open.facet) return false
+    const browse = children(m, nav, n).filter((c) => c.purpose === 'browse')
+    return browse.length === 1 && !browse[0].destination && keyed(browse[0])
+  })
+}
+
+/** The commands of a root page stand even if its collection is absent or ambiguous. */
+export function inventory(m, n, view, old, sets = []) {
+  const f = inventoryFacet(m, n)
+  if (!f || view.input !== undefined) return
+  const page = pageOf(m, f, view, undefined, old, sets)
+  const lists = page.body.filter((x) => x.t === 'collection')
+  const c = n.entries !== undefined ? namedCollection(page.body, n.entries) : lists.length === 1 && lists[0]
+  if (!readable(c)) return { page }
+  if (n.kind === 'collection') {
+    const root = collectionOf(m, n)
+    if (root?.me !== c.me || JSON.stringify([root.input, root.path, root.key]) !== JSON.stringify([c.input, c.path, c.key])) return { page }
+    if (n.collection.call.set?.some(({ to }) => overrides(c, to))) return { page }
+  }
+  return { page, collection: c }
+}
+
 /** Resolve only the declared collection of the page, under its ordinary conditions and input.
  * A focused reader never falls back to another list, even if its item type matches. */
 export function destination(m, n, held, view, old, sets = []) {
@@ -369,26 +437,11 @@ export function destination(m, n, held, view, old, sets = []) {
   if (link?.t !== 'link' || link.url || link.input?.value == null) return
   const f = m.facets[link.facet ?? n.facet]
   if (!f || !f.types[view.input] || kind(shape(m, f.types[view.input].ref)) !== kind(shape(m, held.schema))) return
-  let page = planView(m, f, view, link.input)
-  if (old || sets.length) {
-    let state = carryState(m, old, page.state)
-    for (const x of sets) if (state[x.name]) state = writeState(state, x.name, x.value)
-    page = planView(m, f, view, link.input, state)
-  }
-  function find(nodes) {
-    for (const child of nodes) {
-      if (child.id === n.entries && child.t === 'collection') return child
-      const inside = child.body ?? child.panes ?? child.tabs
-      const hit = Array.isArray(inside) && find(inside)
-      if (hit) return hit
-    }
-  }
-  const c = find(page.body)
-  if (!c?.key || c.me?.effect !== 'read' || !c.me.idempotent || !c.scopePath) return
-  // Neither paging nor a filter may overwrite the scope.
+  const page = pageOf(m, f, view, link.input, old, sets)
+  const c = namedCollection(page.body, n.entries)
+  if (!readable(c) || !c.scopePath) return
   const path = c.scopePath
-  const overlaps = (p) => p && path.slice(0, p.length).every((v, i) => v === p[i])
-  if ([c.page?.token, c.query, ...c.filters.map((e) => e.path)].some(overlaps)) return
+  if (overrides(c, path)) return
   const value = JSON.stringify(valueAt(m, c.me.input, c.input, path))
   if (value !== JSON.stringify(held.value) && value !== JSON.stringify([held.value])) return
   return { page, collection: c }

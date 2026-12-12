@@ -2,7 +2,8 @@ import * as vscode from "vscode";
 import { strict as assert } from "node:assert";
 import type { HeronApi } from "../../src/extension";
 import type { TreeNode } from "../../src/hub/items";
-import { pagedProjectsHub, projectsDoc, projectsHub } from "../projects";
+import { fakeHub } from "../fakehub";
+import { pagedProjectsHub, projectsDoc, projectsHub, projectsAnswer, projectsNavigation, projectsStore } from "../projects";
 
 export function navigationTests(it: (name: string, f: () => Promise<void>) => void, getApi: () => HeronApi, until: <T>(what: string, f: () => T | undefined) => Promise<T>) {
   const activeProject = async (name: string) => {
@@ -70,8 +71,16 @@ export function navigationTests(it: (name: string, f: () => Promise<void>) => vo
     }
   });
 
-  it("Resources opens a hub page before selecting a project and returns to it from an in-place selection", async () => {
-    const hub = await projectsHub();
+  it("an unmarked inventory shows its add and open commands before and after a project choice", async () => {
+    const nav = projectsNavigation();
+    const project = nav.nodes.find((n: { id: string }) => n.id === "projects");
+    nav.nodes.push({ ...project, id: "archive", title: "Archive", destination: undefined, open: { view: "" } });
+    const store = projectsStore();
+    const hub = await fakeHub({ openapi: projectsDoc(), call: projectsAnswer(store, () => nav) });
+    const input = vscode.window as unknown as { showInputBox(): Promise<string | undefined> };
+    const previousInput = input.showInputBox;
+    const values = ["Autumn", "A test project", "https://example.com/autumn"];
+    input.showInputBox = async () => values.shift();
     const settings = vscode.workspace.getConfiguration("sparrow");
     const previous = settings.inspect<string[]>("hubs")?.globalValue;
     const api = getApi().hubs;
@@ -85,21 +94,30 @@ export function navigationTests(it: (name: string, f: () => Promise<void>) => vo
       await settings.update("hubs", [hub.url], vscode.ConfigurationTarget.Global);
       await until("project choices", () => api.destinationItems("projects").find((r) => r.label === "Beacon"));
       await vscode.commands.executeCommand("sparrow.resources.focus");
-      await open("resources", "Overview");
-      const overview = await until("hub page", () => api.views().find((v) => v.key?.view === "overview"));
-      assert.equal(overview.key?.input, undefined);
+      const add = await until("create command", () => api.destinationItems("resources").find((r) => r.label === "Create project")?.command);
+      assert.ok(!api.destinationItems("resources").some((r) => r.label === "Overview"));
+      await vscode.commands.executeCommand(add.command, ...(add.arguments ?? []));
+      await until("created record", () => api.destinationItems("resources").find((r) => r.label === "Autumn"));
+      assert.equal(store.projects.filter((r) => r.name === "Autumn").length, 1);
+      await open("resources", "Alpha");
+      const overview = await until("record", () => api.views().find((v) => v.key?.view === "project"));
+      assert.equal(overview.key?.input?.value, "p_alpha");
       assert.equal(api.projectStatus(), undefined);
       await open("projects", "Beacon");
       await activeProject("Beacon");
       await until("the empty pipeline", () => hub.requests.find((r) => r.path.endsWith("/listBuilds") && JSON.parse(r.body).project === "p_beacon"));
       const resources = api.destinationItems("resources");
       assert.ok(resources.length && resources.every((r) => r.command));
+      assert.ok(!resources.some((r) => r.label === "Create project"));
+      await vscode.commands.executeCommand(add.command, ...(add.arguments ?? []));
+      assert.equal(hub.requests.filter((r) => r.path.endsWith("/createProject")).length, 1);
       w.showQuickPick = async (items) => items.find((i) => i.label === "All resources");
       await vscode.commands.executeCommand("sparrow.switchProject");
-      await until("hub resources", () => api.destinationItems("resources").find((r) => r.label === "Overview"));
+      await until("hub resources", () => api.destinationItems("resources").find((r) => r.label === "Create project"));
       assert.equal(api.projectStatus(), undefined);
       assert.ok(api.views().includes(overview));
     } finally {
+      input.showInputBox = previousInput;
       w.showQuickPick = was;
       await vscode.commands.executeCommand("workbench.action.closeAllEditors");
       await settings.update("hubs", previous, vscode.ConfigurationTarget.Global);

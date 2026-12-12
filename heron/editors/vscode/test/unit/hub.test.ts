@@ -40,12 +40,12 @@ test("the manifest: distinct project tools, Jobs in the panel, hub commands and 
   assert.equal(manifest.name, "heron");
   assert.equal(manifest.displayName, "Sparrow and Heron");
   const { activitybar, panel } = manifest.contributes.viewsContainers;
-  assert.deepEqual(activitybar.map((c: any) => c.id), ["sparrow", "sparrow-resources", "sparrow-messages"]);
-  assert.equal(new Set(activitybar.map((c: any) => c.icon)).size, 3);
+  assert.deepEqual(activitybar.map((c: any) => c.id), ["sparrow", "sparrow-resources", "sparrow-messages", "sparrow-hubs"]);
+  assert.deepEqual([...activitybar, ...panel].map((c: any) => c.icon), ["projects", "resources", "messages", "hubs", "jobs"].map((id) => `images/${id}.svg`));
   assert.deepEqual(panel.map((c: any) => c.id), ["sparrow-work"]);
   const views = manifest.contributes.views;
-  assert.deepEqual(views.sparrow.map((v: any) => v.id), ["sparrow.projects", "sparrow.hubs"]);
-  assert.equal(views.sparrow[1].visibility, "hidden", "the default sidebar has a single Projects view");
+  assert.deepEqual(views.sparrow.map((v: any) => v.id), ["sparrow.projects"]);
+  assert.equal(views["sparrow-hubs"][0].id, "sparrow.hubs");
   const indicator = manifest.contributes.menus["statusBar/remoteIndicator"];
   assert.equal(indicator[0].command, "sparrow.switchProject");
   assert.match(indicator[0].group, /^virtualfs_\d\d_sparrow_/);

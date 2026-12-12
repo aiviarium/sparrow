@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { rootsOf } from "../../src/hub/navigator";
-import { catalog, Destination, placesOf, projectId } from "../../src/hub/projects";
+import { catalog, Destination, placesOf, projectId, roots } from "../../src/hub/projects";
 import { editorTitle } from "../../src/hub/target";
 import { child, treeOf } from "../navtree";
 import { fakeHub } from "../fakehub";
@@ -58,28 +58,31 @@ test("hub resources expose an area and a paged collection without a project, wit
   builds.group = "Operations";
   builds.collection.call.set = [{ to: [0], from: { value: { text: "p_alpha" } } }];
   builds.collection.empty = "Start a build to see it here.";
-  nav.nodes.push({ facet: "acme.projects", id: "area", kind: "area", title: "Teams", group: "Operations", open: { view: "overview" } });
+  nav.nodes.push({ facet: "acme.projects", id: "area", kind: "area", title: "Teams", purpose: "browse", group: "Operations", open: { view: "overview" } });
   const a = await fakeHub({ openapi: projectsDoc(), call: projectsAnswer(store, () => nav) });
   const b = await projectsHub();
   const tree = treeOf([a.url, b.url]);
   t.after(async () => { tree.dispose(); await a.close(); await b.close(); });
   const first = await tree.navs.of(a.url).snapshot();
-  const hubs = new Map([[a.url, first]]);
-  const rows = tree.outline.management(hubs);
-  assert.ok(!rows.some((n) => tree.item(n).label === "Projects"));
-  const ops = rows.find((n) => tree.item(n).label === "Operations")!;
-  const teams = await child(tree, ops, "Teams");
-  assert.equal(teams.kind, "place");
-  await tree.navs.of(a.url).open(teams.here);
+  const scope = { hub: a.url, nav: tree.navs.of(a.url), snapshot: first };
+  const places = roots(scope, "resource");
+  assert.deepEqual(places.map((h) => h.node.title), ["Builds", "Teams"]);
+  await scope.nav.open(places[1]);
   assert.equal(tree.opened[0].view, "overview");
-  const list = await child(tree, ops, "Builds");
-  assert.deepEqual(await tree.labels(list), ["main", "feature/beds", "Load more…"]);
+  const list = new Destination(scope, places[0], () => {});
+  t.after(() => list.dispose());
+  await list.start();
+  await settle();
+  const feed = list.binding!.feed!;
+  await feed.load();
+  assert.deepEqual(feed.entries.map((e) => e.title), ["main", "feature/beds"]);
+  assert.ok(feed.next);
+  await feed.more();
+  assert.equal(feed.entries.length, 3);
   store.builds.length = 0;
-  tree.outline.collapsed(list);
-  assert.deepEqual(await tree.labels(list), []);
-  hubs.set(b.url, await tree.navs.of(b.url).snapshot());
-  const titles = tree.outline.management(hubs).map((n) => tree.item(n).label);
-  assert.deepEqual(titles, [new URL(a.url).host, new URL(b.url).host]);
+  await feed.load();
+  assert.deepEqual(feed.entries, []);
+  assert.deepEqual(roots({ hub: b.url, nav: tree.navs.of(b.url), snapshot: await tree.navs.of(b.url).snapshot() }, "resource"), []);
 });
 
 test("the project key separates hubs, accounts, kinds and wire values", () => {
@@ -112,7 +115,7 @@ test("in-place projects share the filtered pipeline page and its scoped paging, 
   const open = async (p: typeof a) => {
     const h = placesOf(p).find((x) => x.node.destination === "resource")!;
     const d = new Destination(p, h, () => {
-      if (d.binding?.feed.status.state === "done") ready();
+      if (d.binding?.feed?.status.state === "done") ready();
     });
     let ready: () => void;
     const done = new Promise<void>((ok) => { ready = ok; });
@@ -122,7 +125,7 @@ test("in-place projects share the filtered pipeline page and its scoped paging, 
     return d;
   };
   const alpha = await open(a);
-  const feed = alpha.binding!.feed;
+  const feed = alpha.binding!.feed!;
   assert.deepEqual(feed.node.input, { project: "p_alpha" });
   assert.equal(feed.entries.length, 2);
   assert.equal(feed.entries[0].actions.length, 1);
@@ -131,7 +134,7 @@ test("in-place projects share the filtered pipeline page and its scoped paging, 
   alpha.dispose();
   const beacon = await open(b);
   assert.equal(alpha.binding, undefined);
-  assert.deepEqual(beacon.binding?.feed.entries, []);
+  assert.deepEqual(beacon.binding?.feed?.entries, []);
   assert.deepEqual(tree.opened, []);
 });
 

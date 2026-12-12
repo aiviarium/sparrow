@@ -141,24 +141,11 @@ export class Outline {
     });
   }
 
-  /** Before a project is chosen, Resources shows the hubs' own navigation.
-   * Keep the places shared with Hubs, including their live badges and paging. */
-  management(hubs: ReadonlyMap<string, Snapshot>): TreeNode[] {
-    const rows: TreeNode[] = [];
-    for (const [hub, s] of hubs) {
-      const children = this.under(hub, s, undefined, true);
-      if (!children.length) continue;
-      if (hubs.size === 1) return children;
-      rows.push(this.keep({ kind: "heading", id: "resources:" + hub, label: hub.replace(/^https?:\/\//, ""), children }));
-    }
-    return rows;
-  }
-
   /** The nodes under a place or at the root, in the order and under the headings the purposes and groups give (purposes, node_tree). */
-  private under(hub: string, s: Snapshot, here?: Here, management = false): TreeNode[] {
-    const nodes = management ? s.nav.roots.filter((n) => n.destination !== "project") : children(s.m, s.nav, here?.node, here ? isThing(here) : false);
+  private under(hub: string, s: Snapshot, here?: Here): TreeNode[] {
+    const nodes = children(s.m, s.nav, here?.node, here ? isThing(here) : false);
     const item = (n: NavNode) => this.placeItem(hub, s, here, n);
-    const heading = (label: string, ns: NavNode[]): TreeNode => this.keep({ kind: "heading", id: `${here ? idOf(hub, here.steps) : hub + (management ? "|resources" : "|")}#${label}`, label, children: ns.map(item) });
+    const heading = (label: string, ns: NavNode[]): TreeNode => this.keep({ kind: "heading", id: `${here ? idOf(hub, here.steps) : hub + "|"}#${label}`, label, children: ns.map(item) });
     const sections = (ns: NavNode[]) => grouped(ns).flatMap((g): TreeNode[] => (g.group ? [heading(g.group, g.nodes)] : g.nodes.map(item)));
     if (!here) {
       const p = placed(nodes, true);

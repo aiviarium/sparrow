@@ -37,7 +37,7 @@ npm run package   # writes heron.vsix
 | Setting      | Default | What it does                                                                 |
 | ------------ | ------- | ---------------------------------------------------------------------------- |
 | `heron.path` | empty   | A `heron` binary to run as the language server in place of the one the extension carries, and for the commands; empty runs the carried server, and `heron` from `PATH` for the commands. Changing it restarts the server. |
-| `sparrow.hubs` | none  | The hub addresses listed under **Hubs** in **Projects**. `Sparrow: Add Hub…` and `Sparrow: Remove Hub` change this user setting. |
+| `sparrow.hubs` | none  | The hub addresses listed under **Hubs**. `Sparrow: Add Hub…` and `Sparrow: Remove Hub` change this user setting. |
 | `sparrow.code.approve` | `ask` | Whether to run the code facets bring: `ask` before each new build, `always`, or `never`. |
 | `sparrow.window` | none  | Set in the workspace file of a window that was opened on a place of a hub (`{ "hub": "…", "at": "…" }`): the hub and location the window belongs to. The extension writes it; **Sparrow: Open Files in New Window** makes such a window. |
 
@@ -77,7 +77,8 @@ extension says so with a button that opens the setting, and stays stopped until 
   The **Projects** menu lets you pin a project or open its own workspace.
   In a view, click the name above the title for its overview or sibling projects.
 - **Resources.** In an empty window or a local folder, open **Resources** in the
-  Activity Bar to manage the hubs you added. Expand a collection or open its page.
+  Activity Bar to see inventories from your hubs. Choose a creation command above
+  the entries, click an entry for its details or click the collection for its full page.
   Choosing a project scopes **Resources** to its entries. To leave an in-place
   selection, click the project name in the status bar and choose **All resources**.
 - **Messages.** When a project offers channels, open **Messages** in the Activity
@@ -86,7 +87,7 @@ extension says so with a button that opens the setting, and stays stopped until 
 - **Jobs.** Open **Jobs** in the panel to see the project's queue. Open a job to
   follow its progress. For jobs with a live log, **Show Job Output** follows the
   same log in **Output**. Closing a view leaves the job running.
-- **Hubs.** Choose **Projects → … → Views → Hubs** to browse the full navigation and
+- **Hubs.** Choose **Hubs** in the Activity Bar to browse the full navigation and
   collections. **Facets** lists the services you can open,
   grouped by interface. The entries under an expanded collection update as its data changes.
   Use an entry's inline buttons or **Actions…** to act on it. Open a place to see its views

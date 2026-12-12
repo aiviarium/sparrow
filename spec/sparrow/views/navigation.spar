@@ -61,14 +61,32 @@ navigation: section {
       `channel` lists conversations and `job` lists work. Its `entries` names the
       collection by element id in the view its `open` resolves to. When that view
       belongs to another visible facet, use that facet's input type, methods and commands.
-      A client may support any subset. Use only a visible, uniquely named, keyed
-      collection whose read binds the page input from the project key. Use the same
-      page, calls, selection and commands as the view, as filtered for this caller.
+      A client may support any subset. In a project use only a visible, uniquely
+      named, keyed collection whose read binds the page input from the project key.
+      Use the same page, calls, selection and commands as the view, as filtered for this caller.
       A channel with a single selection opens the page with the chosen key in that
       state. Listing channels or reading a badge makes no selection or state change.
       Drop results and stop subscriptions when their scope or binding goes away.
       A missing or unknown use, or a reference that no longer resolves, leaves the
       ordinary place available. Never infer a call, grant or code approval from a use.
+    }}
+  }
+
+  inventories: rule(parts.renderer) {
+    should {{
+      Outside a project, offer each root `resource` and each unmarked root keyed
+      collection as an inventory. Include their unmarked `browse` peers in the
+      same named group. Where the hub declares no root inventories, offer a
+      derived area that opens its own main view and has a single `browse`
+      child with such a collection. Keep navigation order. Use the page the node opens without input.
+      Offer its available commands even with no rows, including on the page of
+      a root `project` collection. An `entries` reference selects only the visible
+      collection of that unique id. Without one, use only a single collection
+      directly in the body. For a collection node match its method, input, path
+      and key. Preserve its bindings when paging or filtering. List only keyed
+      collections with idempotent reads. Keep the ordinary page when the binding
+      is missing or ambiguous. Never substitute a root inventory for a project
+      destination.
     }}
   }
 

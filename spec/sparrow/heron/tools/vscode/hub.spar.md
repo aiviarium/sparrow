@@ -29,7 +29,7 @@ views, so the two draw one view each in their own way and make the same calls.
 </rule>
 
 <rule id="hub_tree" refs="system.editor_extension">
-<must>keep in the `Sparrow` container a browsable tree of the hubs, each holding its [navigation](#sparrow.views.navigation.drawing) as the hub's views facet merges it: the root nodes in order, siblings of one `group` under a heading of it, the `configure` nodes apart after the others under a heading `Settings`, and last the node `Facets`; each node a tree item of its title and icon, with its badge as the description, an area that opens its home when chosen and a page its view, the nodes in a node under it, and under a thing of a collection node or a set the nodes `for` its kind, and a workspace's `operate` nodes under a heading `Operate` and its `configure` nodes under `Settings`</must>
+<must>keep in the `Hubs` container a browsable tree of the hubs, each holding its [navigation](#sparrow.views.navigation.drawing) as the hub's views facet merges it: the root nodes in order, siblings of one `group` under a heading of it, the `configure` nodes apart after the others under a heading `Settings`, and last the node `Facets`; each node a tree item of its title and icon, with its badge as the description, an area that opens its home when chosen and a page its view, the nodes in a node under it, and under a thing of a collection node or a set the nodes `for` its kind, and a workspace's `operate` nodes under a heading `Operate` and its `configure` nodes under `Settings`</must>
 <then>a person moves through a hub as through one application, whichever facets it holds</then>
 </rule>
 
@@ -149,9 +149,18 @@ views, so the two draw one view each in their own way and make the same calls.
 <then>in the trail of an open view, the project name offers its own page and its sibling projects together. Follow the same project choice there. Opening another kind of thing leaves the choice alone. Keep open editors with their original inputs. When switching would interrupt work in a terminal or lose a draft, open the workspace in another window</then>
 </rule>
 
+<rule id="hub_form_entries" refs="system.editor_extension">
+<must>show a form opened on its own with a single title. Keep optional groups folded until enabled. Offer [keys](#sparrow.views.rendering) by title as soon as the person turns to the entry, support pointer and keyboard selection, and submit the selected key. Allow typing a key directly</must>
+</rule>
+
+<rule id="hub_inventories" refs="system.editor_extension">
+<must>draw the inventories of the current [navigation](#sparrow.views.navigation) from their own pages. Show enabled primary and creation commands above the entries even with an empty list. Keep the remaining hub commands on their page. Use the same forms, defaults, confirmation, results and follow-up links as the page. A row opens its own target before a multiple selection. Keep the page itself within reach for bulk commands and other content. When a job log ends, refresh visible inventories of that hub whose lists do not stream. Project destinations replace hub inventories when a project is chosen. Do not retain the old commands across that change</must>
+<then>a newly listed collection offers its things and commands directly, without editor code for its facet or a trip through the facet list</then>
+</rule>
+
 <rule id="hub_containers" refs="system.editor_extension">
-<must>give Projects, Resources and Messages separate Activity Bar entries with distinct icons by default. Keep Hubs available under Projects and Jobs in the panel. Identify a Sparrow virtual workspace in the native Remote indicator and offer the project picker in its menu. Where a project scopes the views in place, put its name at the left of the status bar to open the picker. Respect the person's arrangement. In a project show its destinations. Outside a project offer the management places of the caller's hubs in Resources without requiring a workspace or a project choice. Distinguish hubs where needed</must>
-<then>before a choice, Projects lists the projects. With a project chosen, its places stand directly at the root of Projects. The scoped views have no extra project row or group. Keep recent and pinned choices, sign-in, paging and workspace actions within reach. Clear the active name when the project leaves the caller's navigation</then>
+<must>give Projects, Resources, Messages and Hubs separate Activity Bar entries by default. Use a project board, a package, conversations and a network respectively. Keep Jobs in the panel with a workflow icon. Identify a Sparrow virtual workspace in the native Remote indicator and offer the project picker in its menu. Where a project scopes the views in place, put its name at the left of the status bar to open the picker. Respect the person's arrangement. In a project show its destinations. Outside a project show the caller’s inventories in Resources without requiring a workspace or a project choice. Keep general browsing in Hubs. Distinguish hubs where needed</must>
+<then>before a choice, Projects lists the projects and offers their collection’s creation commands. With a project chosen, its places stand directly at the root of Projects. The scoped views have no extra project row or group. Keep recent and pinned choices, sign-in, paging and workspace actions within reach. Clear the active name when the project leaves the caller's navigation</then>
 </rule>
 
 <rule id="hub_destinations" refs="system.editor_extension">

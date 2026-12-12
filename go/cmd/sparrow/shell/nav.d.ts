@@ -127,4 +127,6 @@ export function rank<E extends { label: string; keywords?: string[]; facetTitle?
 /** What a thing a person has opened shows, as a view to plan. */
 export const planOpened: (m: Model, o: { facet: string; view: ViewJson; item?: Typed }) => ViewNode
 export function projects(m: Model, nav: Navigation): NavNode[][]
+export function inventories(m: Model, nav: Navigation): NavNode[]
+export function inventory(m: Model, n: NavNode, view: ViewJson, old?: State, sets?: { name: string; value?: any }[]): { page: ViewNode; collection?: CollectionNode } | undefined
 export function destination(m: Model, n: NavNode, held: Typed | undefined, view: ViewJson, old?: State, sets?: { name: string; value?: any }[]): { page: ViewNode; collection: CollectionNode } | undefined

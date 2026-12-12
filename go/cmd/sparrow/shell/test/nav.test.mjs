@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { describe, request } from '../view.js'
 import {
-  badgeCall, badgeOf, children, formatLocation, grouped, index, isThingLink, isWorkspace, kindOfNode, opens, parseLocation, place, plainTitle, rank, scope, siblingPlaces, titleOf, viewKey, walk,
+  badgeCall, badgeOf, children, formatLocation, grouped, index, inventories, inventory, isThingLink, isWorkspace, kindOfNode, opens, parseLocation, place, plainTitle, rank, scope, siblingPlaces, titleOf, viewKey, walk,
 } from '../nav.js'
 import { openapi } from './facet.mjs'
 
@@ -174,6 +174,83 @@ test('areas with the same home view title keep their facet names even when the v
   assert.equal(titleOf(m, { ...area, facet: 'west' }), 'West')
   assert.equal(titleOf(m, { ...area, title: 'Custom' }), 'Custom')
   assert.equal(titleOf(m, { ...area, kind: 'page' }), 'Overview')
+})
+
+test('derived navigation exposes the create form and row commands of an ordinary service', () => {
+  const [area] = inventories(nm, nnav)
+  assert.equal(area, nnav.roots[0])
+  const [list] = children(nm, nnav, area)
+  const view = { body: [{ collection: list.collection }] }
+  const { collection } = inventory(nm, area, view)
+  assert.equal(collection.add.me.id, list.collection.add.call.method)
+  assert.deepEqual(collection.actions, list.collection.actions)
+  assert.equal(inventory(nm, list, view), undefined)
+  const root = { ...list, in: undefined }
+  assert.equal(inventory(nm, root, opens(nm, nnav, root).view).collection.me, collection.me)
+  // An unrelated service with derived navigation cannot crowd out the hub's own inventories.
+  const named = { ...root, id: 'named', group: 'Studio' }
+  const explicit = { facet: area.facet, id: 'explicit', kind: 'page', destination: 'resource', open: {} }
+  for (const n of [named, explicit]) {
+    assert.deepEqual(inventories(nm, index([...nnav.all, n])).map((x) => x.id), [n.id])
+  }
+  const peers = index([{ ...area, group: named.group }, list, named])
+  assert.deepEqual(inventories(nm, peers).map((x) => x.id), [named.id])
+})
+
+test('only roots and their declared browse peers join an inventory, independently of names and icons', () => {
+  const group = 'Studio'
+  const peer = { facet: 'acme.notes', group, purpose: 'browse', kind: 'page', open: {} }
+  const nav = index([
+    { ...peer, id: 'peer' },
+    { ...peer, id: 'elsewhere', group: 'Other' },
+    { ...peer, id: 'unknown', destination: 'unknown' },
+    { ...peer, id: 'settings', purpose: 'configure' },
+    { ...peer, id: 'child', in: { node: 'missing' } },
+    { ...peer, id: 'scoped', for: { kind: 'note' } },
+    { ...peer, id: 'missing', facet: 'absent' },
+    { ...peer, id: 'input', open: { input: { type: 64 } } },
+    { ...peer, id: 'inventory', destination: 'resource' },
+    { ...peer, id: 'other', group: undefined, destination: 'resource' },
+    { ...peer, id: 'ungrouped', group: undefined },
+  ])
+  assert.deepEqual(inventories(nm, nav).map((n) => n.id), ['peer', 'inventory', 'other'])
+})
+
+test('root lists must resolve unambiguously, while independent page commands survive losing a list', () => {
+  const read = (file) => JSON.parse(readFileSync(new URL(file + '.json', import.meta.url)))
+  const m = describe(read('builds.openapi'))
+  const view = read('builds.main')
+  const list = view.body.find((e) => e.collection)
+  const plain = { facet: 'acme.builds', id: 'queue', kind: 'collection', collection: list.collection, open: {} }
+  assert.deepEqual(inventories(m, index([plain])).map((n) => n.id), ['queue'])
+  const got = inventory(m, plain, view)
+  assert.equal(got.collection.id, 'list-builds')
+  assert.equal(got.page.actions[0].id, 'start-build')
+  assert.equal(inventory(m, { ...plain, destination: 'project' }, view).page.actions[0].id, 'start-build')
+  const different = { ...plain, collection: { ...plain.collection, call: { method: 0, set: [{ to: [0], from: { value: { text: 'p7' } } }] } } }
+  assert.equal(inventory(m, different, view).collection, undefined)
+  const bound = { ...different.collection, filters: [] }
+  assert.deepEqual(inventory(m, different, { body: [{ collection: bound }] }).collection.input, { project: 'p7' })
+  assert.equal(inventory(m, different, { body: [{ collection: different.collection }] }).collection, undefined)
+  const nested = { ...view, body: [{ section: { body: [list] } }] }
+  const named = { ...plain, destination: 'resource', entries: 'list-builds' }
+  assert.equal(inventory(m, plain, nested).collection, undefined)
+  assert.equal(inventory(m, named, nested).collection.id, 'list-builds')
+  const other = { collection: { ...list.collection, id: 'other' } }
+  assert.equal(inventory(m, plain, { ...view, body: [other, list] }).collection, undefined)
+  assert.equal(inventory(m, named, { ...view, body: [other, list] }).collection.id, 'list-builds')
+  for (const body of [[other], [list, list], []]) {
+    const result = inventory(m, named, { ...view, body })
+    assert.equal(result.collection, undefined)
+    assert.equal(result.page.actions[0].id, 'start-build')
+  }
+  const methods = m.facets[plain.facet].methods
+  methods[got.collection.me.id].idempotent = false
+  assert.equal(inventory(m, named, view).collection, undefined)
+  delete methods[got.collection.me.id]
+  assert.equal(inventory(m, named, view).page.actions[0].id, 'start-build')
+  delete methods[got.page.actions[0].me.id]
+  assert.ok(!inventory(m, named, view).page.actions.some((x) => x.t === 'form' && x.id === 'start-build'))
 })
 
 test('a project reader can follow just a linked collection, with the same input as the page', async () => {

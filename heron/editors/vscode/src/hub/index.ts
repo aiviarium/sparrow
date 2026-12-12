@@ -50,7 +50,7 @@ const kindOf = (k: vscode.ColorThemeKind): ThemeV["kind"] => (k === vscode.Color
 
 export function activateHubs(ctx: vscode.ExtensionContext): HubApi {
   const hubs = new Hubs(ctx.secrets, fetch, undefined, jobOutput(ctx, (hub, facet) => {
-    projects.reload(hub, facet);
+    projects.reload(hub, facet, true);
     panels.reloadLists(hub, facet);
   }));
   const navigators: Navigators = new Navigators({
@@ -162,7 +162,7 @@ export function activateHubs(ctx: vscode.ExtensionContext): HubApi {
     projects.reload(hub, facet);
   };
 
-  const projects = projectViews(ctx, navigators, tree, configured, navigation, host, changed, commands);
+  const projects = projectViews(ctx, navigators, configured, navigation, host, changed, commands);
   const refresh = () => { tree.refresh(); projects.reset(); };
   let known = configured();
   const forget = async (url: string) => {

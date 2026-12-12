@@ -94,6 +94,7 @@ function page(p: Page) {
     previousHead = signature;
   }
   fill(body, blocks);
+  body.classList.toggle("single-form", blocks.length === 1 && blocks[0].t === "form" && blocks[0].label === p.title);
   foot.replaceChildren();
   const reopen = () => send({ t: "reopen" });
   if (p.failed) foot.append(problem(p.failed, () => send({ t: "signIn" }), reopen));

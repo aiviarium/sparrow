@@ -2,7 +2,7 @@
 // worked out from the schema, and the JSON it gives back (undefined where unset).
 import { fromBase64, fromHex, toBase64, toHex } from "../../../../../go/cmd/sparrow/shell/view.js";
 import type { ChoiceV, EntryFieldV, Spec } from "../hub/protocol";
-import { h, icon, plainButton, type Kid } from "./dom";
+import { attrs, h, icon, plainButton, type Kid } from "./dom";
 
 export interface Field {
   el: HTMLElement;
@@ -30,7 +30,7 @@ const placeholders: Record<string, string> = { time: "12:30:00Z", date_time: "20
 
 /** An entry for the values of a spec, starting with `init`; `look` asks for the things an entry of a key inside it may be. */
 export function field(spec: Spec, init: unknown, required = true, look?: Lookup, placeholder?: string): Field {
-  if (spec.k === "input" && spec.lookup && look) return lookupField(spec, init, required, spec.lookup, look);
+  if (spec.k === "input" && spec.lookup && look) return lookupField(spec, init, spec.lookup, look);
   const sub = (x: Spec, v: unknown, req = true) => field(x, v, req, look);
   switch (spec.k) {
     case "unit": return { el: h("span"), get: () => null, plain: true };
@@ -247,11 +247,14 @@ export function row(label: string, help: string | undefined, f: Field, required:
     use.type = "checkbox";
     use.checked = on;
     use.setAttribute("aria-label", "Set " + label);
-    (box as HTMLFieldSetElement).disabled = !on;
-    use.addEventListener("change", () => ((box as HTMLFieldSetElement).disabled = !use.checked));
+    use.id = id + "use";
+    const toggle = () => { box.hidden = (box as HTMLFieldSetElement).disabled = !use.checked; };
+    toggle();
+    use.addEventListener("change", toggle);
   }
-  const text = h(f.control ? "label" : "span", "label", label, !required && h("span", "optional", " (optional)"));
-  if (f.control) text.setAttribute("for", id);
+  const text = h(f.control || use ? "label" : "span", "label", label, !required && !use && h("span", "optional", " (optional)"));
+  if (use || f.control) text.setAttribute("for", use?.id ?? id);
+  if (use && f.control) f.control.setAttribute("aria-label", label);
   const hint = help && h("div", "help", help);
   if (hint && f.control) {
     hint.id = id + "h";
@@ -269,34 +272,95 @@ export interface Lookup {
 }
 
 /** A key, typed, or picked among the things the host tells once the person turns to it, and again as they type where that narrows them (key_options). */
-function lookupField(spec: Spec, init: unknown, required: boolean, name: string, look: Lookup): Field {
+function lookupField(spec: Spec, init: unknown, name: string, look: Lookup): Field {
   const number = spec.k === "input" && spec.control === "number";
-  const list = h("datalist");
-  list.id = "k" + ++uid;
-  const i = input(number ? "number" : "text", { autocomplete: "off", list: list.id });
-  i.value = init === undefined ? "" : String(init);
-  let asked = false;
+  const list = attrs(h("div", "choices"), { id: "k" + ++uid, role: "listbox" });
+  const i = attrs(input("text", { autocomplete: "off", placeholder: "Choose or enter a key" }), {
+    role: "combobox", "aria-autocomplete": "list", "aria-controls": list.id,
+  });
+  let choices: ChoiceV[] = [];
+  let received = false;
+  let selected: ChoiceV | undefined;
+  let active = -1;
   let search = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
+  const set = (v: unknown) => {
+    selected = choices.find((o) => same(o.value, v));
+    i.value = selected?.title ?? (v == null ? "" : String(v));
+  };
+  set(init);
+  const close = () => {
+    list.hidden = true;
+    active = -1;
+    i.setAttribute("aria-expanded", "false");
+    i.removeAttribute("aria-activedescendant");
+  };
+  close();
+  const pick = (choice: ChoiceV) => {
+    selected = choice;
+    i.value = choice.title;
+    close();
+    i.dispatchEvent(new Event("change", { bubbles: true }));
+  };
+  const show = () => {
+    close();
+    if (document.activeElement !== i) return;
+    const q = selected || search ? "" : i.value.toLowerCase();
+    const matches = choices.filter((o) => o.title.toLowerCase().includes(q) || String(o.value).toLowerCase().includes(q));
+    if (!matches.length) {
+      if (received && !i.value) i.placeholder = "No choices available";
+      return;
+    }
+    i.placeholder = "Choose or enter a key";
+    list.replaceChildren(...matches.map((o, n) => {
+      const row = attrs(h("div", "choice", o.title), { id: list.id + "-" + n, role: "option", title: String(o.value) });
+      row.addEventListener("mousedown", (e) => e.preventDefault());
+      row.addEventListener("click", () => pick(o));
+      return row;
+    }));
+    list.hidden = false;
+    i.setAttribute("aria-expanded", "true");
+  };
   const before = look.fills.get(name);
   look.fills.set(name, (options, narrows) => {
     before?.(options, narrows);
+    received = true;
+    choices = options;
     search = narrows;
-    list.replaceChildren(...options.map((o) => {
-      const op = h("option", "", o.title) as HTMLOptionElement;
-      op.value = String(o.value);
-      return op;
-    }));
+    show();
   });
   i.addEventListener("focus", () => {
-    if (!asked) look.ask(name, "");
-    asked = true;
+    if (selected) i.select();
+    look.ask(name, "");
   });
+  i.addEventListener("blur", close);
+  i.addEventListener("click", show);
   i.addEventListener("input", () => {
+    selected = undefined;
     clearTimeout(timer);
-    if (search) timer = setTimeout(() => look.ask(name, i.value.trim()), 250);
+    if (search) {
+      close();
+      timer = setTimeout(() => look.ask(name, i.value.trim()), 250);
+    } else show();
   });
-  return { el: h("span", "", i, list), control: i, plain: true, get: () => (i.value === "" ? (required && !number ? "" : undefined) : number ? Number(i.value) : i.value) };
+  i.addEventListener("keydown", (e) => {
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      if (list.hidden) show();
+      if (list.hidden) return;
+      const n = list.childElementCount;
+      active = e.key === "ArrowDown" ? (active + 1) % n : active <= 0 ? n - 1 : active - 1;
+      for (const row of Array.from(list.children)) row.setAttribute("aria-selected", String(row === list.children[active]));
+      const row = list.children[active];
+      i.setAttribute("aria-activedescendant", row.id);
+      row.scrollIntoView({ block: "nearest" });
+    } else if (e.key === "Enter" && active >= 0) (list.children[active] as HTMLElement).click();
+    else if (e.key === "Escape" && !list.hidden) close();
+    else return;
+    e.preventDefault();
+    e.stopPropagation();
+  });
+  const get = () => selected ? selected.value : i.value === "" ? undefined : number ? Number(i.value) : i.value;
+  return { el: h("div", "lookup", i, icon("chevron-down"), list), control: i, plain: true, get, set };
 }
 
 /** An entry of a form, by name, with its row and its field. */

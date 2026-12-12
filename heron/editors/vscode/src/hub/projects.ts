@@ -1,10 +1,10 @@
 // Project keys are independent of workspace folders. A saved key can only
 // select a thing the current caller actually sees (hub_projects).
 import { createHash } from "node:crypto";
-import { children, destination, kindOfNode, parseLocation, projects } from "../../../../../go/cmd/sparrow/shell/nav.js";
+import { children, destination, inventories, inventory, kindOfNode, parseLocation, projects } from "../../../../../go/cmd/sparrow/shell/nav.js";
 import { patchView, type Node, type State, type ViewJson } from "../../../../../go/cmd/sparrow/shell/view.js";
 import { CollectionFeed } from "./feed";
-import { unauthenticated, type Calls } from "./hub";
+import { unauthenticated, type Calls, type Served } from "./hub";
 import { idOf, locationOf, nodeHere, thingHere, type Here, type Navigator, type Snapshot, type Things } from "./navigator";
 import type { Place } from "./places";
 
@@ -65,40 +65,60 @@ export async function catalog(nav: Navigator, at?: string): Promise<Catalog> {
 
 export const placesOf = (p: Project) => children(p.snapshot.m, p.snapshot.nav, p.here.node, true).map((n) => nodeHere(p.snapshot.m, p.here, n));
 
+export type Scope = Pick<Project, "hub" | "nav" | "snapshot">;
+
+export function roots(scope: Scope, role: string) {
+  const { m, nav } = scope.snapshot;
+  const nodes = role === "resource" ? inventories(m, nav)
+    : role === "project" ? nav.roots.filter((n) => n.destination === "project" && n.kind === "collection") : [];
+  return nodes.map((n) => nodeHere(m, undefined, n));
+}
+
 /** One live page and just its advertised feed. Discard its old commands
  * together with its rows before processing a replacement or a switch. */
 export class Destination {
   private readonly abort = new AbortController();
   private opening = false;
-  binding?: { feed: CollectionFeed; actions: Node[]; calls: Calls; state: State };
+  binding?: { facet: string; feed?: CollectionFeed; actions: Node[]; calls: Calls; state: State };
   error?: string;
 
-  constructor(readonly project: Project, readonly here: Here, private readonly changed: () => void) {}
+  constructor(readonly scope: Scope, readonly here: Here, private readonly changed: () => void) {}
 
-  get pending() { return this.opening || this.binding?.feed.status.state === "loading"; }
-  get available() { return !this.abort.signal.aborted && this.project.nav.current === this.project.snapshot; }
+  get pending() { return this.opening || this.binding?.feed?.status.state === "loading"; }
+  get available() { return !this.abort.signal.aborted && this.scope.nav.current === this.scope.snapshot; }
 
   async start() {
-    const { nav, snapshot } = this.project;
+    const { nav, snapshot } = this.scope;
     const to = nav.target(snapshot, this.here);
     const { signal } = this.abort;
-    if ("note" in to || !to.input || to.built) return;
+    if ("note" in to) return;
+    const scoped = !!this.here.node.for;
+    if (scoped ? !to.input || to.built : to.input !== undefined) return;
     this.opening = true;
     let previous: ViewJson | undefined;
     let state: State | undefined;
     try {
-      for await (const s of nav.hub.views(to.facet, to.view, to.input, signal)) {
+      const pages: Served[] | AsyncIterable<Served> = to.built
+        ? [{ view: to.built.view, calls: snapshot.calls }]
+        : nav.hub.views(to.facet, to.view, to.input, signal);
+      for await (const s of pages) {
         if (signal.aborted || nav.current !== snapshot) return;
         this.opening = false;
         this.clear();
         const sets = previous && s.patch ? patchView(previous, s.patch).sets : [];
         previous = s.view;
-        const d = !s.said && destination(s.calls.model, this.here.node, this.here.held, s.view, state, sets);
-        if (d && d.collection.f.name === to.facet) {
-          const feed = new CollectionFeed(s.calls, d.collection, this.changed);
+        const node = this.here.node;
+        const d = !s.said && (scoped
+          ? destination(s.calls.model, node, this.here.held, s.view, state, sets)
+          : inventory(s.calls.model, node, s.view, state, sets));
+        if (d && (!d.collection || d.collection.f.name === to.facet)) {
+          const c = d.collection;
+          // The project catalog already owns the feed that drives the switcher.
+          const feed = c && node.destination !== "project" ? new CollectionFeed(s.calls, c, this.changed) : undefined;
           state = d.page.state;
-          this.binding = { feed, actions: d.page.actions, calls: s.calls, state };
-          void feed.load();
+          const actions = [...d.page.actions, ...(c?.commands ?? []), ...(c?.add ? [c.add] : [])];
+          this.binding = { facet: to.facet, feed, actions, calls: s.calls, state };
+          if (feed) void feed.load();
         }
         this.changed();
       }
@@ -116,7 +136,7 @@ export class Destination {
   }
 
   private clear() {
-    this.binding?.feed.stop();
+    this.binding?.feed?.stop();
     this.binding = undefined;
   }
 
