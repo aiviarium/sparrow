@@ -179,8 +179,9 @@ body { background:var(--frame) }
 .theia-app-sides .lm-mod-current .hub-icon::before { background:var(--accent-ink) }
 .theia-app-sides .lm-mod-current .hub-icon { box-shadow:inset 0 0 0 5px var(--frame); border-radius:15px; background:var(--picked) !important }
 /* Theia scrolls the parent to reveal the active tab. A second scroll area here hides it from that calculation. */
-.theia-app-main .lm-TabBar-content { gap:3px; padding:2px 6px; overflow:visible !important }
-.theia-app-main .lm-TabBar-tab { border:none !important; border-radius:7px; margin:2px 0; height:28px !important }
+#theia-main-content-panel { --theia-horizontal-toolbar-height:40px }
+.theia-app-main .lm-TabBar-content { align-items:center; gap:3px; padding:0 6px; overflow:visible !important }
+.theia-app-main .lm-TabBar-tab { border:none !important; border-radius:7px; margin:0; height:28px !important }
 .theia-app-main .lm-TabBar-tab.lm-mod-current { background:var(--tab) !important; color:var(--text) !important; box-shadow:0 1px 3px #0001 }
 /* Theia focuses the section container before its first read. Keep focus rings on interactive controls. */
 .theia-ApplicationShell :focus:not(:focus-visible), .theia-ApplicationShell :is(.hub-section,.hub-page):focus { outline:none !important }
