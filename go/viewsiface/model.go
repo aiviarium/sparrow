@@ -487,6 +487,16 @@ type Stack struct {
 	Justify Justify   `sp:"5"`
 	Density Density   `sp:"6"`
 	Body    []Element `sp:"7,req"`
+	// Enhancements are other ways to draw Body, the one to prefer first
+	// (sparrow.views.model.enhancements).
+	Enhancements []Enhancement `sp:"8"`
+}
+
+// Enhancement is a way to draw a stack's elements with the variants it
+// requires, by their names.
+type Enhancement struct {
+	Requires []string  `sp:"0,req"`
+	Body     []Element `sp:"1,req"`
 }
 
 // Grid is elements as tiles.

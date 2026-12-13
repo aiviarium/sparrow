@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en" data-signed="in">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Field journal · Sparrow live example</title>
+<link rel="stylesheet" href="shell/style.css">
+<style>
+  body.example { height: auto; max-width: 64rem; margin-inline: auto; padding: 0 clamp(1rem, 3vw, 2.5rem) 2rem; }
+  .example > header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1.25rem 2rem; padding: 1.25rem 0 1.5rem; }
+  .example > header nav { flex-basis: 100%; display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+  .example > header a { display: inline-flex; gap: .45rem; align-items: center; min-height: 2rem; font-weight: 550; }
+  .example > header a svg { width: 1.1rem; height: 1.1rem; stroke: currentColor; fill: none; stroke-width: 1.8; }
+  .example > header p { color: var(--muted); }
+  .example > header strong { display: block; font-size: 1.75rem; line-height: 1.25; letter-spacing: -.03em; margin: .2rem 0 .45rem; }
+  .example > header small { color: var(--accent-ink); font-weight: 650; letter-spacing: .09em; text-transform: uppercase; }
+  .example > header legend { margin-bottom: .45rem; font-weight: 600; padding: 0; }
+  .example > header .seg span { min-height: 2.5rem; font-weight: 550; }
+  .example > header .seg:hover input:not(:checked) + span { background: var(--hover); }
+  .example > header .seg input:checked + span { font-weight: 700; background: var(--accent-ink); color: var(--bg); }
+  .example > header .seg input:focus-visible + span { outline: 2px solid currentColor; outline-offset: -4px; }
+  .example > main { border: 1px solid var(--line); border-radius: .875rem; }
+  @media (max-width: 48rem) {
+    .example > header { padding-block: .75rem 1rem; gap: .875rem; }
+    .example > header :is(fieldset, .segmented) { width: 100%; }
+    .example > header .seg span { padding-inline: .4rem; font-size: .8125rem; }
+  }
+  @media (max-width: 22rem) {
+    .example > header .segmented { display: grid; }
+    .example > header .seg + .seg { border-left: none; border-top: 1px solid var(--line-strong); }
+  }
+  @media (forced-colors: active) {
+    .example > header .seg input:checked + span { text-decoration: underline; }
+  }
+</style>
+<body class="example">
+<a class="skip" href="#view">Skip to the journal</a>
+<header>
+  <nav aria-label="Example resources">
+    <a href="../../learn/view-elements/">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5l-7 7 7 7M4 12h16"/></svg>
+      View elements
+    </a>
+    <a href="https://github.com/aiviarium/sparrow/blob/main/heron/examples/elements/index.spar">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 6l-5 6 5 6M17 6l5 6-5 6M14 3l-4 18"/></svg>
+      View source
+    </a>
+  </nav>
+  <div>
+    <small>Sparrow live example</small>
+    <strong>Field journal</strong>
+    <p>Try three modes on the same readings.<br>Sample data resets when you reload.</p>
+  </div>
+  <fieldset>
+    <legend>Elements the renderer supports</legend>
+    <div class="segmented">
+      <label class="seg"><input type="radio" name="elements" value="core"><span>Core only</span></label>
+      <label class="seg"><input type="radio" name="elements" value="section"><span>Core + sections</span></label>
+      <label class="seg"><input type="radio" name="elements" value="all" checked><span>All elements</span></label>
+    </div>
+  </fieldset>
+</header>
+<main id="view" tabindex="-1" aria-label="Field journal">
+  <noscript>Enable JavaScript to try the live journal or use the View elements guide above.</noscript>
+</main>
+<script type="module" src="journal.js"></script>
+</body>
+</html>

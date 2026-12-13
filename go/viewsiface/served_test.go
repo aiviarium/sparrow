@@ -110,6 +110,58 @@ func TestServed(t *testing.T) {
 	}
 }
 
+// A stack's enhancements are filtered as its body is, and never served without
+// a portable baseline (sparrow.views.serving.authored_served.served_enhancements).
+func TestServedEnhancements(t *testing.T) {
+	get := El(Show{Call: &Call{Method: 1}})
+	del := El(Action{Command: Command{Call: &Call{Method: 3}}})
+	tile := El(Grid{Body: []Element{El(Metric{Call: &Call{Method: 1}})}})
+	enhanced := func(body ...Element) *View {
+		return &View{Body: []Element{El(Stack{Body: body, Enhancements: []Enhancement{
+			{Requires: []string{"grid"}, Body: []Element{El(Grid{Body: []Element{del}})}}, // cut to nothing
+			{Requires: []string{"card"}, Body: []Element{{Tag: 99}}},                      // a later variant
+			{Requires: []string{"grid", "metric"}, Body: []Element{tile}},
+		}})}}
+	}
+	got := Served(machines(), enhanced(get, del), useOnly).Body[0].Stack
+	if want := []Enhancement{{Requires: []string{"grid", "metric"}, Body: []Element{tile}}}; !reflect.DeepEqual(got.Enhancements, want) || len(got.Body) != 1 {
+		t.Fatalf("served %+v", got)
+	}
+	if _, err := Encode(&View{Body: []Element{El(got)}}); err != nil {
+		t.Fatal(err)
+	}
+
+	// A body cut to nothing leaves out the stack; one that isn't core keeps
+	// only the body.
+	if got := Served(machines(), enhanced(del), useOnly).Body; len(got) != 0 {
+		t.Fatalf("served %+v", got)
+	}
+	if got := Served(machines(), enhanced(get, tile), useOnly).Body[0].Stack; got.Enhancements != nil {
+		t.Fatalf("served %+v", got)
+	}
+}
+
+func TestPortable(t *testing.T) {
+	text := El(Text{Text: "t"})
+	nested := El(Stack{Body: []Element{text}, Enhancements: []Enhancement{{Body: []Element{El(Divider{})}}}})
+	for _, c := range []struct {
+		body []Element
+		want bool
+	}{
+		{nil, false},
+		{[]Element{text, nested}, true},
+		{[]Element{El(Show{Display: &Display{Each: []Element{El(Metric{})}}})}, false},
+		{[]Element{El(Stack{Enhancements: []Enhancement{{Body: []Element{text}}}})}, false},
+	} {
+		if got := Portable(&Stack{Body: c.body}); got != c.want {
+			t.Errorf("Portable(%+v) = %v", c.body, got)
+		}
+	}
+	if !Capability("grid") || !Capability("metric") || Capability("tag") || Capability("Grid") || Capability("widget") {
+		t.Error("capabilities")
+	}
+}
+
 // A collection whose list is in a struct of its own pages as one whose list
 // is at the top (sparrow.views.serving.authored_served.authored_pages).
 func TestServedNestedPage(t *testing.T) {

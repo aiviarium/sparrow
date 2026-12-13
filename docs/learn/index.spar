@@ -1,6 +1,8 @@
 include(
   "./overview.spar.md",
   "./getting_started.spar.md",
+  "./view_elements.spar.md",
+  "./built_in_elements.spar.md",
   "./first_spec.spar.md",
   "./test_vectors.spar.md",
   "./howtos/",

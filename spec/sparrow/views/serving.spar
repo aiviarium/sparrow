@@ -22,7 +22,7 @@ serving: section {
   | [`views_v3`](#views_v3), its `sparrow.interface` binding, gives every id.
 
   interface_document: rule {
-    must {{ name the interface document `sparrow.views` with version `3.4.0`, carrying no annotations, with methods that list no errors, since every error they use is a core code }}
+    must {{ name the interface document `sparrow.views` with version `3.5.0`, carrying no annotations, with methods that list no errors, since every error they use is a core code }}
   }
 
   published_vectors: rule {
@@ -91,7 +91,7 @@ serving: section {
   @display("The hub's views facet")
   hub_facet: section {
     views_facet: rule(parts.hub) {
-      must {{ publish a facet named `sparrow.views`, version `3.4.0`, that implements the interface, with a facet ID of its choice that stays stable ([composition](#hub.composition)), and count `use` for every principal on it }}
+      must {{ publish a facet named `sparrow.views`, version `3.5.0`, that implements the interface, with a facet ID of its choice that stays stable ([composition](#hub.composition)), and count `use` for every principal on it }}
     }
 
     other_servers: rule(parts.server) {
@@ -171,6 +171,11 @@ serving: section {
     allowed_elements: rule(parts.hub) {
       must {{ serve an authored view with every element left out whose own `call`, or a form's `load`, names a method the caller isn't [allowed](#hub.authorization.allowed) to call, wherever the element stands, a collection with such a call among them; an action's `undo`, a collection's `add`, and a form field's and an input's `options`, that name such a method or would be left out so; a `section`, `card`, `stack`, `grid`, `menu` and pane that held elements and hold none after, a `split` whose panes are all left out so, and a tab and a `tabs` likewise; and every element of a variant it doesn't know, whose calls it can't tell }}
       then {{ a caller sees the commands of a view that it may use, as in a derived one, and an element that names a method the facet doesn't have is left for the renderer to [note](#views.model.references) }}
+    }
+
+    served_enhancements: rule(parts.hub) {
+      must {{ serve a stack's `enhancements` filtered as its `body` is, each enhancement left out that holds an element of a variant it doesn't know or holds none after, and all of them left out where its `body` isn't a [portable baseline](#views.model.enhancements.portable_baseline) after }}
+      then {{ filtering never leaves a stack without a body every renderer draws, and a renderer never picks a branch the hub cut short }}
     }
 
     authored_pages: rule(parts.hub) {

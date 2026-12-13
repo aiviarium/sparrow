@@ -143,7 +143,8 @@ state: section {
     }
 
     patch_insert: rule(parts.renderer) {
-      must {{ add an `insert`'s elements, in their order, to the `body` of the stack, grid, card, section or pane, the `tabs` of the tabs or the `panes` of the split whose `id` its `into` names, or to the view's `body` without `into`, before the element its `before` names there, or after the last without `before` }}
+      must {{ add an `insert`'s elements, in their order, to the `body` of the stack, grid, card, section or pane, the `tabs` of the tabs or the `panes` of the split whose `id` its `into` names, or to the view's `body` without `into`, before the element its `before` names there, or after the last without `before`; where it adds any into a stack, drop that stack's `enhancements` too }}
+      then {{ an `insert` with no elements changes nothing, a stack's `enhancements` included }}
     }
 
     patch_replace: rule(parts.renderer) {

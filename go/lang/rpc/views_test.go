@@ -115,7 +115,8 @@ acme_items: sparrow.facet("acme.items") {
       {input = {id = "z", state = "zoom", control = slider, min = 1, max = 4, step = 1}},
       {input = {id = "p", state = "pick", control = choice, choices = [{value = "draft", label = "Draft", icon = "pencil"}, {value = "published"}]}},
       {input = {id = "o", state = "chosen", control = choice, options = {call = {method = list_items}, path = [items], key = [id], item = {title = [title]}}}},
-      {stack = {id = "row", axis = horizontal, wrap = true, align = center, justify = between, density = compact, body = [{text = "a"}, {text = "b"}]}},
+      {stack = {id = "row", axis = horizontal, wrap = true, align = center, justify = between, density = compact, body = [{text = "a"}, {text = "b"}],
+        enhancements = [{requires = ["grid"], body = [{grid = {id = "row-tiles", body = [{text = "a"}, {text = "b"}]}}]}]}},
       {grid = {id = "tiles", columns = 3, tile = narrow, density = spacious, body = []}},
       {card = {id = "card", title = "Card", summary = "A card.", icon = "square", emphasis = primary,
         actions = [{action = {id = "card-go", call = {method = stats}, label = "Go"}}], open = {view = "help"}, body = [{text = "in a card"}]}},
@@ -675,6 +676,22 @@ func TestViewDiagnostics(t *testing.T) {
 		`view("a", {input = Thing, body = [{link = {facet = {input = [parent]}}}]})`:                                                             "a link's facet is a String",
 		`view("a", {input = Thing, body = [{link = {facet = {input = [id]}, view = "x", input = {set = [{to = [], from = {input = [id]}}]}}}]})`: "",
 		`view("a", {body = [{link = {url = "https://example.com"}}]})`:                                                                           "",
+	})
+}
+
+// A stack's enhancements stand over a body of core elements, which a nested
+// stack's own enhancements don't count against, and each requires elements
+// (sparrow.views.model.enhancements.baseline_given).
+func TestViewEnhancements(t *testing.T) {
+	tiles := `[{requires = ["grid"], body = [{grid = {body = [{text = "x"}]}}]}]`
+	checkViews(t, map[string]string{
+		inView(`{stack = {body = [{text = "x"}, {stack = {body = [{text = "y"}], enhancements = ` + tiles + `}}], enhancements = ` + tiles + `}}`): "",
+		inView(`{stack = {body = [{grid = {body = []}}]}}`):                                                                                        "", // no enhancements, no baseline asked
+		inView(`{stack = {body = [], enhancements = ` + tiles + `}}`):                                                                              "a stack with enhancements has a body",
+		inView(`{stack = {body = [{show = {display = {each = [{metric = {}}]}}}], enhancements = ` + tiles + `}}`):                                 "of text, show, input, action, form, link and stack only",
+		inView(`{stack = {body = [{text = "x"}], enhancements = [{requires = ["widget"], body = [{text = "y"}]}]}}`):                               `requires "widget", which is no element`,
+		inView(`{stack = {body = [{text = "x"}], enhancements = [{requires = [], body = []}]}}`):                                                   "an enhancement of a stack has a body",
+		inView(`{stack = {body = [{text = {id = "t", text = "x"}}], enhancements = [{requires = [], body = [{text = {id = "t", text = "y"}}]}]}}`): `two elements of the view have the id "t"`,
 	})
 }
 

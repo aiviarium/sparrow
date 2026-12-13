@@ -781,20 +781,66 @@ export function plan(m, f, elements, at = {}) {
   return out
 }
 
-// Each element of a view, the panes and the tab sections among them, and the elements of the lists they hold.
+// Where the contract's types hold elements, by field: `el` a list of elements, else the type of the value, or of each
+// value of a list, that holds some in turn. A stack's enhancements are apart; no other field, a value of state or of a
+// call among them, holds any.
+const LISTS = {
+  view: { actions: 'el', body: 'el' },
+  show: { display: 'display' },
+  display: { each: 'el' },
+  action: { result: 'display' },
+  form: { result: 'display', fields: 'field', steps: 'step' },
+  step: { fields: 'field' },
+  field: { options: 'collection' },
+  input: { options: 'collection' },
+  section: { actions: 'el', body: 'el' },
+  embed: { fallback: 'el' },
+  tabs: { tabs: 'section' },
+  stack: { body: 'el' },
+  grid: { body: 'el' },
+  card: { actions: 'el', body: 'el' },
+  split: { panes: 'pane' },
+  pane: { body: 'el' },
+  menu: { items: 'el' },
+  collection: { actions: 'el', commands: 'el', bulk: 'el', group_actions: 'el', add: 'form', filters: 'field', each: 'el' },
+  record: { actions: 'el' },
+  content: { actions: 'el' },
+  notice: { actions: 'el' },
+}
+
+// `x`, a value of type `t`, with each list of elements it holds, however deep in values of the contract's types, replaced
+// by `fn` of it, a copy where any is; `part` is given each such value on the way.
+function held(t, x, fn, part) {
+  let y = x
+  for (const [k, u] of Object.entries(LISTS[t] ?? {})) {
+    const v = x[k]
+    const one = (w) => {
+      if (!w || typeof w !== 'object' || Array.isArray(w)) return w
+      part?.(u, w)
+      return held(u, w, fn, part)
+    }
+    const z = u === 'el' ? (Array.isArray(v) ? fn(v) : v) : Array.isArray(v) ? v.map(one) : one(v)
+    if (z !== v) {
+      if (y === x) y = { ...x }
+      y[k] = z
+    }
+  }
+  return y
+}
+
+// The values other than elements whose ids are counted: the panes, the tab sections, the form a collection adds with.
+const NAMED = new Set(['pane', 'section', 'form'])
+
+// Each element of a view, in every list of elements it holds and every branch of a stack whichever is drawn
+// (ids_in_branches), and each pane, tab section and form a collection adds with among them.
 function walk(list, fn) {
   for (const el of list ?? []) {
-    const [t] = Object.keys(el)
-    const x = el[t]
+    const [t] = Object.keys(el ?? {})
+    const x = el?.[t]
     if (!x || typeof x !== 'object') continue
     fn(t, x)
-    if (t === 'split') for (const p of x.panes ?? []) { fn('pane', p); walk(p.body, fn) }
-    else if (t === 'tabs') for (const s of x.tabs ?? []) { fn('section', s); walk(s.body, fn); walk(s.actions, fn) }
-    else {
-      for (const k of ['body', 'actions', 'commands', 'bulk', 'group_actions', 'each', 'items', 'fallback']) walk(x[k], fn)
-      walk(x.display?.each, fn)
-      if (x.add) fn('form', x.add)
-    }
+    held(t, x, (l) => (walk(l, fn), l), (u, y) => NAMED.has(u) && fn(u, y))
+    if (t === 'stack' && Array.isArray(x.enhancements)) for (const e of x.enhancements) walk(e?.body, fn)
   }
 }
 
@@ -813,12 +859,90 @@ function purposeOf(v) {
   return forms.length === 1 && v.body.every((el) => 'form' in el || 'text' in el || 'notice' in el) ? forms[0].form : undefined
 }
 
+// -- Enhancements (sparrow.views.enhancements): a stack's branches of elements a renderer that draws more may draw instead of its body.
+
+/** The element variants every renderer draws, of which a stack's body is made where it has enhancements. */
+export const CORE = Object.freeze(['text', 'show', 'input', 'action', 'form', 'link', 'stack'])
+/** The element variants this renderer draws: what a host draws where it gives none of its own to `planView`. */
+export const RENDERS = Object.freeze(new Set([...CORE, 'section', 'collection', 'record', 'content', 'metric', 'notice', 'tabs', 'embed', 'grid', 'card', 'split', 'divider', 'media', 'icon', 'menu']))
+
+const CORE_SET = new Set(CORE)
+
+// Whether a list holds core elements alone, however deep, each stack among them with a body that isn't empty and
+// likewise, their enhancements aside: each list's answer kept in `memo`, so a baseline is walked once however many
+// stacks in it have enhancements.
+function core(list, memo) {
+  let ok = memo.get(list)
+  if (ok !== undefined) return ok
+  ok = list.every((el) => {
+    const [t] = Object.keys(el ?? {})
+    const x = el?.[t]
+    let ok = CORE_SET.has(t) && !(t === 'stack' && !x?.body?.length)
+    if (ok && x && typeof x === 'object') held(t, x, (l) => ((ok &&= core(l, memo)), l))
+    return ok
+  })
+  memo.set(list, ok)
+  return ok
+}
+
+// Whether a stack's body is a portable baseline (portable_baseline): not empty, and core however deep.
+const portable = (body, memo) => Array.isArray(body) && body.length > 0 && core(body, memo)
+
+// The elements of a list with each stack's enhancement chosen, and whether the renderer draws every one of them.
+function settle(list, supports, memo) {
+  let ok = true
+  const out = list.map((el) => {
+    const r = settleOne(el, supports, memo)
+    ok &&= r.ok
+    return r.el
+  })
+  return { list: out, ok }
+}
+
+// One element with its stacks' enhancements chosen, in every list of elements it holds: a stack's first branch with a
+// body, whose requirements the renderer meets and all of whose elements it draws, else its body (enhancement_chosen),
+// its enhancements ignored where its body isn't a portable baseline (no_baseline); and whether the renderer draws all it
+// holds.
+function settleOne(el, supports, memo) {
+  const [t] = Object.keys(el ?? {})
+  const x = el?.[t]
+  if (!x || typeof x !== 'object') return { el, ok: supports.has(t) }
+  if (t === 'stack' && 'enhancements' in x) {
+    const { enhancements, ...rest } = x
+    for (const e of portable(x.body, memo) && Array.isArray(enhancements) ? enhancements : []) {
+      if (!Array.isArray(e?.body) || !e.body.length || !(e.requires ?? []).every((c) => supports.has(c))) continue
+      const r = settle(e.body, supports, memo)
+      if (r.ok) return { el: { stack: { ...rest, body: r.list } }, ok: supports.has(t) }
+    }
+    return settleOne({ stack: rest }, supports, memo)
+  }
+  let ok = supports.has(t)
+  const y = held(t, x, (l) => {
+    const r = settle(l, supports, memo)
+    ok &&= r.ok
+    return r.list
+  })
+  return { el: { [t]: y }, ok }
+}
+
+/**
+ * A view with each stack that has enhancements holding the one a renderer that draws the element variants of `supports`
+ * draws (sparrow.views.enhancements): the first with a body whose `requires` it meets and every element of which, nested
+ * ones too, it draws, a nested stack's chosen the same way; else the stack's body. A copy: the view stays as it was, and
+ * so does any element it draws as before.
+ */
+export function resolveView(v, supports = RENDERS) {
+  const memo = new WeakMap() // core's answer for each list of elements, for this view alone
+  return held('view', { ...v, body: v.body ?? [] }, (l) => settle(l, supports, memo).list)
+}
+
 /**
  * A view as what to draw: its title, summary, icon, width and fill, its `state` (the one given, else what the view starts
  * with), its commands and its body as nodes, for the input a link built (`input`, {type, schema, value}) and the `item` at hand
- * where it is a view built from a node. A view and an input of different types, or state that doesn't resolve, is a note in place of the body.
+ * where it is a view built from a node, with the enhancements of its stacks that a renderer drawing `supports` draws. A view and an input of different types, or state that doesn't resolve, is a note in place of the body.
  */
-export function planView(m, f, v, input, state, item) {
+export function planView(m, f, view, input, state, item, supports = RENDERS) {
+  const v = resolveView(view, supports)
   const out = { title: v.title ?? f.title, summary: v.summary, icon: v.icon ?? f.icon, width: v.width, fill: !!v.fill, state: {}, actions: [], body: [] }
   const typed = viewInput(f, v, input)
   if (!typed && (input || v.input !== undefined)) {
@@ -828,7 +952,7 @@ export function planView(m, f, v, input, state, item) {
   const init = initialState(m, f, v, typed)
   if (init.error) return { ...out, body: [note(init.error)] }
   out.state = state ?? init.state
-  const at = { ...(typed ? { input: typed } : {}), ...(item ? { item } : {}), state: out.state, ids: idsOf(v), purpose: purposeOf(v) }
+  const at = { ...(typed ? { input: typed } : {}), ...(item ? { item } : {}), state: out.state, ids: idsOf(view), purpose: purposeOf(v) }
   out.actions = commands(m, f, v.actions, at)
   out.body = plan(m, f, v.body, at)
   return out
@@ -992,6 +1116,10 @@ function locate(list, id, bare) {
       const hit = Array.isArray(x[k]) && locate(x[k], id, BARE[k])
       if (hit) return hit
     }
+    for (const e of t === 'stack' && Array.isArray(x.enhancements) ? x.enhancements : []) { // ids_in_branches
+      const hit = Array.isArray(e?.body) && locate(e.body, id)
+      if (hit) return hit
+    }
   }
   return undefined
 }
@@ -1018,7 +1146,11 @@ export function patchView(view, patches) {
       const items = place && (owner.x[place] ??= [])
       const at = items && (x.before === undefined ? items.length : items.findIndex((el) => (BARE[place] ? el : el[Object.keys(el)[0]])?.id === x.before))
       const held = items && (x.elements ?? []).map((el) => asHeld(el, BARE[place])).filter(Boolean)
-      if (items && at >= 0) { items.splice(at, 0, ...held); ok = true }
+      if (items && at >= 0) {
+        items.splice(at, 0, ...held)
+        if (owner.t === 'stack' && held.length) delete owner.x.enhancements // what was added is drawn (inserted_stack)
+        ok = true
+      }
     } else if (k === 'replace') {
       const [t] = Object.keys(p.replace)
       const hit = typeof p.replace[t]?.id === 'string' && (locate(v.body, p.replace[t].id) ?? locate(v.actions, p.replace[t].id))

@@ -113,5 +113,8 @@ for the facets under `.spar/sparrow/`, `proto`
 for the `.proto` files under `.spar/proto/`, which `buf` and `protoc` read, and
 `openrpc` for an OpenRPC document of the JSON-RPC methods under `.spar/openrpc/`. The
 generated files are never read back: the service and its bindings are their one source.
+
+To let people use these methods in a renderer, add a [view](#learn.view_elements)
+inside the Sparrow facet.
 </step>
 </howto>

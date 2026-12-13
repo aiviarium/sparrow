@@ -406,10 +406,35 @@ func (v *viewCompiler) element(e ast.Expr, item atHand) viewsiface.Element {
 	}
 	p := reflect.New(t.FieldByIndex(m.index).Type)
 	v.fill(x, p.Interface(), scope{item: item})
-	if tabs, ok := p.Interface().(*viewsiface.Tabs); ok {
-		v.holds(x, tabs.State, at(builtinRef(schema.TypeString)), "the id of the section shown by tabs")
+	switch y := p.Interface().(type) {
+	case *viewsiface.Tabs:
+		v.holds(x, y.State, at(builtinRef(schema.TypeString)), "the id of the section shown by tabs")
+	case *viewsiface.Stack:
+		v.enhanced(x, y)
 	}
 	return viewsiface.El(p.Elem().Interface())
+}
+
+// enhanced checks a stack's enhancements: each with a body and the names of
+// variants it requires, and the stack's body a portable baseline of core
+// elements (sparrow.views.model.enhancements.baseline_given).
+func (v *viewCompiler) enhanced(e ast.Expr, s *viewsiface.Stack) {
+	if len(s.Enhancements) == 0 {
+		return
+	}
+	if !viewsiface.Portable(s) {
+		v.errorf(e, "a stack with enhancements has a body to draw where a renderer supports none of them, of text, show, input, action, form, link and stack only, however deep")
+	}
+	for _, en := range s.Enhancements {
+		if len(en.Body) == 0 {
+			v.errorf(e, "an enhancement of a stack has a body")
+		}
+		for _, r := range en.Requires {
+			if !viewsiface.Capability(r) {
+				v.errorf(e, "an enhancement requires %s, which is no element", strconv.Quote(r))
+			}
+		}
+	}
 }
 
 // condition compiles a Condition: whether the source holds a value, how a

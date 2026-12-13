@@ -113,6 +113,81 @@ model: section {
     }
   }
 
+  @display("Enhancements")
+  enhancements: section {
+    | A renderer takes on elements one at a time. A `stack` may say, in its `enhancements`, other
+    | ways to draw what its `body` shows, with elements a renderer may not support yet, as a
+    | `grid` of `metric`s for numbers its body shows as text. A renderer draws the first of them
+    | it supports and otherwise the body, which holds only core elements, so every element ends
+    | up expressible through the core. A renderer of an earlier version reads the body and nothing
+    | else.
+    |
+    | ```json
+    | {"stack": {"body": [{"show": {"call": {"method": 2}}}],
+    |            "enhancements": [{"requires": ["grid", "metric"], "body": [
+    |              {"grid": {"body": [{"metric": {"label": "Open", "call": {"method": 2}, "path": [0]}}]}}]}]}}
+    | ```
+
+    @display("Core element")
+    core_element: term {{
+      An element of one of the variants `text`, `show`, `input`, `action`, `form`, `link` and
+      `stack`, which every renderer supports. Every other variant is an enhancement a renderer
+      may take on.
+    }}
+
+    @display("Capability")
+    capability: term {{
+      The name of a variant of `Element` as the interface gives it, as `grid` or `metric`. A
+      renderer supports a capability where it draws elements of that variant.
+    }}
+
+    @display("Portable baseline")
+    portable_baseline: term {{
+      The `body` of a stack that has `enhancements`, where it isn't empty and every element it
+      holds, however deep, is a [core element](#views.model.enhancements.core_element), and the
+      `body` of each stack among them, but not their `enhancements`, likewise.
+    }}
+
+    baseline_given: rule(parts.owner) {
+      must {{ give every stack that has `enhancements` a [portable baseline](#views.model.enhancements.portable_baseline), and each enhancement a `body` that isn't empty and `requires` that are capabilities }}
+      then {{ a renderer that supports only the core elements draws every view }}
+    }
+
+    same_meaning: rule(parts.owner) {
+      should {{ show in each enhancement what the stack's `body` shows, and make the same calls }}
+    }
+
+    enhancement_chosen: rule(parts.renderer) {
+      must {{ draw, in place of a stack's `body`, the `body` of its first enhancement that isn't empty, whose every capability in `requires` it supports, and every element of whose body, however deep, is of a variant it supports, the stacks among them resolved by this rule in turn; and its `body` where there is none such }}
+      then {{ a renderer takes on an element without any view changing, and one that doesn't still draws all of it }}
+    }
+
+    no_baseline: rule(parts.renderer) {
+      if {{ a stack has `enhancements` and its `body` isn't a portable baseline }}
+      must {{ ignore its `enhancements` }}
+    }
+
+    branches_unchosen: rule(parts.renderer) {
+      must {{ make none of the calls, set none of the state and draw none of the `embed`s of the elements of a body it didn't choose }}
+      then {{ a branch a renderer doesn't draw never runs }}
+    }
+
+    branch_context: rule(parts.renderer) {
+      must {{ draw the chosen body with the [item at hand](#views.model.item_at_hand) of the stack, its state and its condition, as it would draw the stack's `body` }}
+    }
+
+    inserted_stack: rule(parts.renderer) {
+      when {{ an `insert` [patch](#views.state.patches) adds elements `into` a stack that has `enhancements` }}
+      must {{ add them to its `body`, drop its `enhancements` and draw its `body` }}
+      then {{ what a patch adds is drawn, whichever body was drawn before }}
+    }
+
+    ids_in_branches: rule(parts.owner) {
+      must {{ count the elements of every enhancement among a view's elements for unique ids }}
+      then {{ a patch names one element, whichever body a renderer drew }}
+    }
+  }
+
   @display("Inputs")
   inputs: section {
     | A [`Call`](#Call) names a method, and its `set` fills parts of the method's input

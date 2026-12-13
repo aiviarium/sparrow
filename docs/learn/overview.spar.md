@@ -28,6 +28,10 @@ The spec has three layers:
   commands, and [bridges](#sparrow.bridges), through which a hub hosts HTTP, JSON-RPC, gRPC and
   Connect and serves facets of servers that speak them. Sparrow defines no UI of its own.
 
+To put a facet’s calls in a view, build a field journal with the
+[seven core elements](#learn.view_elements) and explore the
+[built-in enhancements](#learn.built_in_elements).
+
 The [design note on the reference server](#sparrow.reference_server) describes how the Go
 hub is built. It isn't part of the spec.
 

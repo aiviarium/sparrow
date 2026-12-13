@@ -1353,10 +1353,10 @@ const HUB_FACETS = {
     types: [[0, 64, 'NodeStatus', [[0, 'offline', [0, 3], 0, {}]], 0, {}]],
     service: [0, 'Nodes', [[0, 'watch', 0, [3, 64], [], 0x10, {}]], {}],
   },
-  // sparrow.views 3.4 (spec/sparrow/views/contract.spar): 75 types, 64 View to 138 Parameters. Scalars: 0 unit, 1 bool,
+  // sparrow.views 3.5 (spec/sparrow/views/contract.spar): 76 types, 64 View to 139 Enhancement. Scalars: 0 unit, 1 bool,
   // 2 int, 3 uint, 6 string, 7 bytes, 10 dynamic. The enums' values are the sigils 64 to 138, named Enum.value.
   'sparrow.views': {
-    version: '3.4.0',
+    version: '3.5.0',
     types: [
       [0, 64, 'View', [[0, 'title', 6, 1, {}], [1, 'summary', 6, 1, {}], [2, 'icon', 6, 1, {}], [3, 'input', 3, 1, {}], [4, 'state', [0, 65], 1, {}], [5, 'actions', [0, 66], 1, {}], [6, 'body', [0, 66], 0, {}], [7, 'width', 98, 1, {}], [8, 'fill', 1, 1, {}], [9, 'rest', 6, 1, {}]], 0, {}],
       [0, 65, 'State', [[0, 'name', 6, 0, {}], [1, 'type', 3, 0, {}], [2, 'many', 1, 1, {}], [3, 'initial', 75, 1, {}]], 0, {}],
@@ -1393,7 +1393,7 @@ const HUB_FACETS = {
       [1, 96, 'Justify', [100, 101, 102, 103], {}],
       [1, 97, 'Density', [104, 105, 106], {}],
       [1, 98, 'Width', [107, 108, 109], {}],
-      [0, 99, 'Stack', [[0, 'id', 6, 1, {}], [1, 'when', 67, 1, {}], [2, 'axis', 94, 1, {}], [3, 'wrap', 1, 1, {}], [4, 'align', 95, 1, {}], [5, 'justify', 96, 1, {}], [6, 'density', 97, 1, {}], [7, 'body', [0, 66], 0, {}]], 0, {}],
+      [0, 99, 'Stack', [[0, 'id', 6, 1, {}], [1, 'when', 67, 1, {}], [2, 'axis', 94, 1, {}], [3, 'wrap', 1, 1, {}], [4, 'align', 95, 1, {}], [5, 'justify', 96, 1, {}], [6, 'density', 97, 1, {}], [7, 'body', [0, 66], 0, {}], [8, 'enhancements', [0, 139], 1, {}]], 0, {}],
       [0, 100, 'Grid', [[0, 'id', 6, 1, {}], [1, 'when', 67, 1, {}], [2, 'columns', 3, 1, {}], [3, 'tile', 98, 1, {}], [4, 'density', 97, 1, {}], [5, 'body', [0, 66], 0, {}]], 0, {}],
       [0, 101, 'Card', [[0, 'id', 6, 1, {}], [1, 'when', 67, 1, {}], [2, 'title', 6, 1, {}], [3, 'summary', 6, 1, {}], [4, 'icon', 6, 1, {}], [5, 'actions', [0, 66], 1, {}], [6, 'emphasis', 81, 1, {}], [7, 'open', 89, 1, {}], [8, 'body', [0, 66], 0, {}]], 0, {}],
       [0, 102, 'Split', [[0, 'id', 6, 1, {}], [1, 'when', 67, 1, {}], [2, 'panes', [0, 103], 0, {}]], 0, {}],
@@ -1433,6 +1433,7 @@ const HUB_FACETS = {
       [0, 136, 'FileRoot', [[0, 'facet', 75, 1, {}], [1, 'path', 75, 1, {}], [2, 'label', 6, 1, {}]], 0, {}],
       [0, 137, 'Follow', [[0, 'after', 74, 0, {}], [1, 'done', 74, 1, {}], [2, 'total', 74, 1, {}], [3, 'note', 74, 1, {}]], 0, {}],
       [0, 138, 'Parameters', [[0, 'facet', 74, 0, {}], [1, 'method', 3, 0, {}], [2, 'input', 74, 0, {}], [3, 'variants', 6, 1, {}]], 0, {}],
+      [0, 139, 'Enhancement', [[0, 'requires', [0, 6], 0, {}], [1, 'body', [0, 66], 0, {}]], 0, {}],
     ],
     sigils: [
       [64, 'CompareOp.equals', 0, {}], [65, 'CompareOp.less', 0, {}], [66, 'CompareOp.greater', 0, {}], [67, 'TextRole.heading', 0, {}], [68, 'TextRole.subheading', 0, {}], [69, 'TextRole.body', 0, {}],
@@ -1503,6 +1504,7 @@ function checkViews(v) {
       checkCanonical(v, v.view_cbor, 'view');
       expectOk(() => asView(v.view), v, 'a View');
       check(eqTJ(viewJSON(types, 64, v.view), v.view_json), v, `JSON form ${JSON.stringify(viewJSON(types, 64, v.view))}`);
+      check(baselinesGiven(types, v.view), v, 'every stack with enhancements has a portable baseline');
       check(['use', 'manage'].includes(v.caller_level), v, 'caller level');
       checkEq(typeof v.view_name, 'string', v, 'view name');
       check(v.thing_views.every((n, i) => /^[a-z0-9]+(-[a-z0-9]+)*$/.test(n) && (i === 0 || v.thing_views[i - 1] < n)), v, 'the names of the things\' views, in ascending order');
@@ -1560,6 +1562,7 @@ function checkViews(v) {
         roundTrip(v, x, raw);
         checkCanonical(v, raw, what);
         expectOk(() => asView(x), v, `the ${what} view`);
+        check(baselinesGiven(types, x), v, `every stack with enhancements in the ${what} view has a portable baseline`);
       }
       const [before, after] = [viewJSON(types, 64, v.old), viewJSON(types, 64, v.new)];
       if (v.update === null) {
@@ -1590,6 +1593,48 @@ function checkViews(v) {
       break;
     default: check(false, v, `unknown type ${v.type}`);
   }
+}
+
+/** Visits each value of a struct, union or alias type in x, through lists and optionals, by the type map of an interface, x first; visit returns false to skip what a value holds. */
+function walkTyped(types, ref, x, visit) {
+  if (x == null) return;
+  if (Array.isArray(ref)) { if (ref[0] === 0) x.forEach((e) => walkTyped(types, ref[1], e, visit)); else if (ref[0] === 2) walkTyped(types, ref[1], x, visit); return; }
+  const t = types.get(ref);
+  if (!t || t[0] === 1 || visit(ref, x) === false) return;
+  if (t[0] === 3) walkTyped(types, t[3], x, visit);
+  else if (t[0] === 2) walkTyped(types, t[3].find((m) => m[0] === x[0])[2], x[1], visit);
+  else for (const f of t[3]) walkTyped(types, f[2], x[f[0]], visit);
+}
+
+// sparrow.views.model.enhancements: the core elements by variant name; a capability is any variant's name.
+const CORE_ELEMENTS = new Set(['text', 'show', 'input', 'action', 'form', 'link', 'stack']);
+
+/**
+ * sparrow.views.model.enhancements.baseline_given, which served views keep (serving served_enhancements): every
+ * stack in the view (66 Element, 99 Stack, 139 Enhancement) with enhancements has a portable baseline, and each
+ * enhancement a body that isn't empty and requires that are Element variants' names.
+ */
+function baselinesGiven(types, view) {
+  const variants = new Map(types.get(66)[3].map((m) => [m[0], m[1]]));
+  const portable = (body) => {
+    let core = true;
+    const visit = (ref, x) => {
+      if (ref === 66 && !CORE_ELEMENTS.has(variants.get(x[0]))) core = false;
+      if (ref !== 99) return core;
+      if (x[7].length === 0) core = false; // a nested stack's baseline is nonempty too
+      walkTyped(types, [0, 66], x[7], visit); // a stack's body, not its enhancements
+      return false;
+    };
+    walkTyped(types, [0, 66], body, visit);
+    return body.length > 0 && core;
+  };
+  const capabilities = new Set(variants.values());
+  let ok = true;
+  walkTyped(types, 64, view, (ref, x) => {
+    const e = ref === 99 ? x[8] ?? [] : [];
+    if (e.length > 0 && !(portable(x[7]) && e.every((b) => b[1].length > 0 && b[0].every((n) => capabilities.has(n))))) ok = false;
+  });
+  return ok;
 }
 
 /** A ViewUpdate applied to a view, both in JSON form (spec/sparrow/views/serving view_patch): the whole view, or the patches to the top-level body by element id, in order. */

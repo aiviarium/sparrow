@@ -118,6 +118,7 @@ var (
 	elementsType = reflect.TypeFor[[]Element]()
 	panesType    = reflect.TypeFor[[]Pane]()
 	tabsType     = reflect.TypeFor[[]Section]()
+	enhancedType = reflect.TypeFor[[]Enhancement]()
 )
 
 // prune filters what v holds: its elements, a pane or tab that held
@@ -157,12 +158,16 @@ func (s *server) prune(v reflect.Value) {
 			for i := range v.Len() {
 				body := v.Index(i).FieldByName("Body")
 				had := body.Len()
-				s.prune(body)
+				s.prune(v.Index(i))
 				if had == 0 || body.Len() > 0 {
 					out = reflect.Append(out, v.Index(i))
 				}
 			}
 			v.Set(out)
+		case enhancedType:
+			if !v.IsNil() {
+				v.Set(reflect.ValueOf(s.enhancements(v.Interface().([]Enhancement))))
+			}
 		default:
 			for i := range v.Len() {
 				s.prune(v.Index(i))
@@ -182,8 +187,28 @@ func (s *server) prune(v reflect.Value) {
 			}
 		case *Collection:
 			s.paging(x)
+		case *Stack:
+			if len(x.Enhancements) > 0 && !Portable(x) {
+				x.Enhancements = nil
+			}
 		}
 	}
+}
+
+// enhancements is es filtered as elements are, without an enhancement that
+// holds a variant this version doesn't know or holds nothing after
+// (sparrow.views.serving.authored_served.served_enhancements).
+func (s *server) enhancements(es []Enhancement) []Enhancement {
+	var out []Enhancement
+	for _, e := range es {
+		if !known(e.Body) {
+			continue
+		}
+		if e.Body = s.elements(e.Body); len(e.Body) > 0 {
+			out = append(out, e)
+		}
+	}
+	return out
 }
 
 // paging gives a collection with a call and a path and no page the page of

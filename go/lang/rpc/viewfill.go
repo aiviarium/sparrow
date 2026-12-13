@@ -220,6 +220,8 @@ func (v *viewCompiler) member(f reflect.Value, name string, x ast.Expr, s scope)
 		*p = listOf[viewsiface.FieldGroup](v, x, s)
 	case *[]viewsiface.FileRoot:
 		*p = listOf[viewsiface.FileRoot](v, x, s)
+	case *[]viewsiface.Enhancement:
+		*p = listOf[viewsiface.Enhancement](v, x, s)
 	case **viewsiface.Item:
 		*p = pointerTo[viewsiface.Item](v, x, s)
 	case **viewsiface.NodeRef:

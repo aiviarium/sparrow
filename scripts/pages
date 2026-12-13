@@ -17,5 +17,13 @@ trap 'rm -rf "$work"' EXIT
 (cd "$work" && "$root/.cache/bin/heron" generate --entry "$root/docs" docs >/dev/null)
 test -f "$work/.spar/docs/index.html"
 cp -r "$work/.spar/docs/." "$out/"
+# The elements example, drawn by the shell's renderer from its own source.
+ex="$out/examples/elements"
+mkdir -p "$ex/shell"
+(cd "$work" && "$root/.cache/bin/heron" generate --entry "$root/heron/examples/elements" openapi sparrow >/dev/null)
+cp "$work/.spar/openapi/example.journal.json" "$ex/openapi.json"
+(cd "$root/tools/vectorgen-go" && go run ./viewjson "$work/.spar/sparrow/example.journal.sparrow") >"$ex/views.json"
+cp "$root"/heron/examples/elements/*.{html,js} "$ex/"
+cp "$root"/go/cmd/sparrow/shell/*.{js,css} "$ex/shell/"
 touch "$out/.nojekyll"
 echo "$out: $(find "$out" -name '*.html' | wc -l | tr -d ' ') pages"

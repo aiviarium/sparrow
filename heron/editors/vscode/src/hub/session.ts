@@ -56,6 +56,8 @@ export interface SessionEnv {
   memo?: Memo;
   /** The values of the state to start from, as a location's text holds them. */
   state?: Record<string, unknown>;
+  /** The element variants the webview draws, by which a stack's enhancement is chosen; view.js's `RENDERS`, all it plans, where none. */
+  supports?: ReadonlySet<string>;
 }
 
 /** A planned view: the root page's, or that of a view drawn where its link stands or in a dialog. */
@@ -140,7 +142,7 @@ export class Scope {
     const { view, f } = this;
     if (!view || !f) return;
     try {
-      this.plan = planView(this.calls.model, f, view, this.input, this.state, this.item);
+      this.plan = planView(this.calls.model, f, view, this.input, this.state, this.item, this.s.env.supports);
       this.state = this.plan.state;
       this.error = undefined;
       const first = this.plan.body[0];

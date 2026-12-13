@@ -160,7 +160,7 @@ export type ElementJson =
   | { notice: NoticeJson }
   | { tabs: Common & { tabs: SectionJson[]; state?: string } }
   | { embed: Common & { web: string; height?: number; fallback?: ElementJson[] } }
-  | { stack: Common & { axis?: 'vertical' | 'horizontal'; wrap?: boolean; align?: 'start' | 'center' | 'end' | 'stretch'; justify?: 'start' | 'center' | 'end' | 'between'; density?: Density; body: ElementJson[] } }
+  | { stack: Common & { axis?: 'vertical' | 'horizontal'; wrap?: boolean; align?: 'start' | 'center' | 'end' | 'stretch'; justify?: 'start' | 'center' | 'end' | 'between'; density?: Density; body: ElementJson[]; enhancements?: EnhancementJson[] } }
   | { grid: Common & { columns?: number; tile?: Width; density?: Density; body: ElementJson[] } }
   | { card: Common & { title?: string; summary?: string; icon?: string; actions?: ElementJson[]; emphasis?: Emphasis; open?: ViewLinkJson; body: ElementJson[] } }
   | { split: Common & { panes: PaneJson[] } }
@@ -169,6 +169,8 @@ export type ElementJson =
   | { media: Common & { url: SourceJson; media_type?: string; alt?: string; size?: MediaSize } }
   | { icon: Common & { name: string; tone?: Tone; label?: string } }
   | { menu: Common & { label: string; icon?: string; emphasis?: Emphasis; items: ElementJson[] } }
+/** A branch of a stack a renderer draws in place of its body where it draws every element variant `requires` names, and every element of `body`. */
+export interface EnhancementJson { requires?: string[]; body: ElementJson[] }
 export interface ViewJson {
   title?: string; summary?: string; icon?: string; input?: number; state?: StateJson[]; actions?: ElementJson[]; body: ElementJson[]
   width?: Width; fill?: boolean; rest?: string
@@ -619,8 +621,14 @@ export function commands(m: Model, f: Facet, elements?: ElementJson[], at?: At):
 export function plan(m: Model, f: Facet, elements: ElementJson[], at?: At): Node[]
 /** A link or address can carry just a value and optional type id. */
 export type ViewInput = { type?: number; schema?: Schema; value: any }
-/** A view as what to draw, for the input a link built, with `state` where it is kept from a view before (else the state it starts with) and `item` at hand where it is built from a node. */
-export function planView(m: Model, f: Facet, v: ViewJson, input?: ViewInput, state?: State, item?: Typed): ViewNode
+/** The element variants every renderer draws, of which a stack's body is made where it has enhancements. */
+export const CORE: readonly string[]
+/** The element variants this renderer draws, what `planView` assumes where a host gives none. */
+export const RENDERS: ReadonlySet<string>
+/** A copy of a view with each stack's enhancement chosen for a renderer that draws the element variants of `supports`: its first branch that renderer draws whole, else its body. */
+export function resolveView(v: ViewJson, supports?: ReadonlySet<string>): ViewJson
+/** A view as what to draw, for the input a link built, with `state` where it is kept from a view before (else the state it starts with), `item` at hand where it is built from a node, and the enhancements of its stacks a renderer drawing `supports` draws. */
+export function planView(m: Model, f: Facet, v: ViewJson, input?: ViewInput, state?: State, item?: Typed, supports?: ReadonlySet<string>): ViewNode
 
 // -- State and conditions.
 
