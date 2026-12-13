@@ -6,6 +6,10 @@ export let shell
 export async function start(services, applicationShell) {
   container = services
   shell = applicationShell
+  // The gaps belong to the native split handles, including after layout restore.
+  const vertical = shell.bottomPanel.parent
+  vertical.spacing = 9
+  vertical.parent.spacing = 9
   await import('./client.js')
 }
 
