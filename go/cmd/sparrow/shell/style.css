@@ -563,7 +563,7 @@ button.title[aria-current=true], button.title[aria-pressed=true] { color: var(--
 @container values (max-width: 24rem) {
   .value-table > table.data > tbody > tr > td { grid-template-columns: minmax(0, 1fr); }
 }
-@container values (width < 42rem) {
+@container values (width < 56rem) {
   .collection-table > table > thead:has(.sort) { display:block; }
   .collection-table > table > thead > tr { display:flex; flex-wrap:wrap; background:var(--bg-side); }
   .collection-table > table > thead > tr > th:not([aria-sort]) { display:none; }
@@ -571,12 +571,12 @@ button.title[aria-current=true], button.title[aria-pressed=true] { color: var(--
   .collection-table > table.data > tbody > tr > :is(td.pick,td.row-acts-cell) { display:block; width:auto; text-align:left; white-space:normal; }
   .collection-table > table.data > tbody > tr > .row-acts-cell:empty { display:none; }
 }
-@container values (min-width: 42rem) {
+@container values (min-width: 56rem) {
   .value-table > table:not(.many-columns), .value-table > table:not(.many-columns) > :is(thead,tbody),
   .value-table > table:not(.many-columns) > tbody > tr { display: revert; }
   .value-table > table.data:not(.many-columns) > tbody > tr > td { display: table-cell; padding: .55rem .85rem; }
   .value-table > table:not(.many-columns) > tbody > tr > td > .cell-label { display: none; }
-  .value-table > table.data:not(.many-columns) > thead > tr > th { white-space: normal; }
+  .value-table > table.data:not(.many-columns) > thead > tr > th { white-space: normal; overflow-wrap: normal; }
 }
 table.data { width: 100%; border-collapse: collapse; }
 table.data th { text-align: left; font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); font-weight: 600; padding: 0.55rem 0.85rem; background: var(--bg-side); border-bottom: 1px solid var(--line); white-space: nowrap; position: sticky; top: 0; }

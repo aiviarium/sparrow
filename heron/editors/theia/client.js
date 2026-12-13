@@ -5,7 +5,7 @@ import { createContainer, shell } from './workbench.js'
 import { picker } from './picker.js'
 import { Part } from './part.js'
 import { installTabMenu } from './tab-menu.js'
-import { href, tabKey, target, projectAreas, scopedAreas } from './targets.js'
+import { scopedDestinations, href, tabKey, target, projectAreas, scopedAreas } from './targets.js'
 import { connect, nav, model } from '../../../go/cmd/sparrow/shell/session.js'
 import { areas, heldUnder, opens, projects, titleOf } from '../../../go/cmd/sparrow/shell/nav.js'
 import { watchSection } from '../../../go/cmd/sparrow/shell/sections.js'
@@ -67,8 +67,9 @@ document.addEventListener('keydown', event => {
 })
 
 function destinations() {
-  const entries = [...tabs.values()].map(tab => ({
-    id: tab.id, label: tab.title.label, detail: tab.scope ? 'Tab · ' + tab.scope : 'Open tab',
+  const entries = []
+  const editors = [...tabs.values()].map(tab => ({
+    id: tab.id, scopeId: tab.scopeId, label: tab.title.label, detail: 'Tab · ' + tab.scope, keywords: [tab.scope],
     icon: 'panel-right', run: () => { if (!tab.isDisposed) void shell.activateWidget(tab.id) },
   }))
   for (const { widget, parts } of side.values()) {
@@ -78,7 +79,7 @@ function destinations() {
         keywords: [...(part.place.keywords ?? []), widget.title.label], run: part.open })
     }
   }
-  return entries
+  return scopedDestinations(selected?.id, editors, entries)
 }
 
 const narrow = matchMedia('(max-width: 640px)')
@@ -115,7 +116,8 @@ function editor(t, title, symbol, refresh = false) {
   tabs.set(key, tab)
   tab.id = 'hub-tab-' + ++serial
   tab.title.label = title ?? model.facets[facet].title
-  tab.scope = selected?.entry?.title
+  tab.scopeId = selected?.id
+  tab.scope = selected?.entry?.title ?? 'All resources'
   tab.title.caption = [tab.scope, tab.title.label].filter(Boolean).join(' / ')
   tab.title.closable = true
   tab.title.iconClass = glyph(symbol ?? model.facets[facet].icon)

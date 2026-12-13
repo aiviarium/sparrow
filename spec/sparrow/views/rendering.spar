@@ -455,7 +455,7 @@ rendering: section {
 
     form_selection: rule(parts.renderer) {
       must {{ let a person check several options, see the number selected and filter by their titles and details. Keep checked keys when the filter hides their options. Preserve saved keys during a read and on failure. Show keys missing from the result as selected until explicitly cleared, after the options in collection order }}
-      then {{ clearing every choice sends an empty list. Filtering changes only the visible options }}
+      then {{ clearing every choice sends an empty list. Switching off an optional entry omits it. Filtering changes only the visible options. When clearing a choice hides it, keep keyboard focus on a visible choice or the filter }}
     }
 
     form_parameters: rule(parts.renderer) {

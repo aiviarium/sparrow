@@ -213,7 +213,8 @@ export function menu(trigger, items, { align = 'end' } = {}) {
   list.addEventListener('toggle', (ev) => {
     trigger.setAttribute('aria-expanded', String(ev.newState === 'open'))
     if (ev.newState === 'open') position()
-    else trigger.focus({ preventScroll: true })
+    // A click or shortcut may already have moved focus to a new picker.
+    else if (document.activeElement === document.body || list.contains(document.activeElement)) trigger.focus({ preventScroll: true })
   })
   trigger.setAttribute('aria-haspopup', 'menu')
   trigger.setAttribute('aria-expanded', 'false')

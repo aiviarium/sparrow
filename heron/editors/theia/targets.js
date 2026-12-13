@@ -55,3 +55,9 @@ export function pickerRows(items, query, previous) {
   const index = rows.findIndex(e => previous !== undefined ? e.id === previous : !q && e.current)
   return { rows, index: rows.length ? Math.max(0, index) : -1 }
 }
+
+// Search breaks ties in input order. Existing editors retain their binding
+// when switching projects, even when the new project has a place of the same name.
+export function scopedDestinations(scopeId, tabs, places) {
+  return [...tabs.filter(t => t.scopeId === scopeId), ...places, ...tabs.filter(t => t.scopeId !== scopeId)]
+}

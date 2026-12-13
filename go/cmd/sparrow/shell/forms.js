@@ -45,14 +45,14 @@ const HINTS = { time: '12:30:00Z', 'date-time': '2026-01-31T12:30:00Z' }
  */
 export function entry(s, init, required = true, how = {}) {
   const e = build(s, init, required, how)
-  e.blank = e.blank || !e.fixed && emptyIsAbsent(m(), s) // a slider always holds a value
+  e.blank = !e.fixed && emptyIsAbsent(m(), s) // a slider always holds a value
   return e
 }
 
 function build(s, init, required, how) {
   const u = shape(m(), s)
   if (how.choices?.length) return choices(how.choices, init, how.control, required, how.blank)
-  if (how.options?.t === 'collection') return kind(u) === 'list' ? checklist(how.options, init, required, how.label) : choice(how.options, init)
+  if (how.options?.t === 'collection') return kind(u) === 'list' ? checklist(how.options, init, how.label) : choice(how.options, init)
   const look = how.lookup ?? (how.f && lookupOf(m(), how.f, s))
   if (look) return lookup(u, look, init, required, how)
   const inner = { f: how.f }
@@ -289,11 +289,10 @@ function choice(n, init) {
   return field(sel, get, sel, set)
 }
 
-function checklist(n, init, required, label = 'Options') {
+function checklist(n, init, label = 'Options') {
   const selected = new Set()
   const list = el('div', { class: 'option-list', role: 'group', 'aria-label': label })
   const search = el('input', { type: 'search', placeholder: 'Filter options', 'aria-label': 'Filter ' + label, autocomplete: 'off', 'data-filter': true })
-  let present
   let onlySelected = false
   const count = el('button', { type: 'button', class: 'quiet', title: 'Show selected only', 'aria-pressed': 'false', onclick: () => {
     onlySelected = !onlySelected
@@ -326,11 +325,16 @@ function checklist(n, init, required, label = 'Options') {
     rows = optionRows(entries, selected)
     put(list, rows.map(e => {
       const check = el('input', { type: 'checkbox', checked: selected.has(e.key), oninput: () => {
-        present = true
         if (check.checked) selected.add(e.key)
         else selected.delete(e.key)
         update()
-        if (onlySelected) filter()
+        if (onlySelected) {
+          const focused = document.activeElement === check
+          const visible = [...list.querySelectorAll('label:not([hidden]) input')]
+          const index = visible.indexOf(check)
+          filter()
+          if (focused && !check.checked) (visible[index + 1] ?? visible[index - 1] ?? count).focus()
+        }
       } })
       return el('label', {}, check, el('span', {}, el('strong', {}, e.title),
         e.subtitle && e.subtitle !== e.title && el('small', {}, e.subtitle),
@@ -341,7 +345,6 @@ function checklist(n, init, required, label = 'Options') {
     update()
   }
   const set = values => {
-    present = required || values !== undefined
     selected.clear()
     for (const v of values ?? []) selected.add(JSON.stringify(v))
     draw()
@@ -367,7 +370,7 @@ function checklist(n, init, required, label = 'Options') {
   }
   void load()
   set(init)
-  return { ...field(box, () => present ? optionValues(rows, selected) : undefined, search, set), blank: true }
+  return field(box, () => optionValues(rows, selected), search, set)
 }
 
 // Items to add and remove.

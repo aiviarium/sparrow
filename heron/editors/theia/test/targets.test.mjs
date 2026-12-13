@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { headerActions, href, pickerRows, projectAreas, scopedAreas, tabKey, target } from '../targets.js'
+import { headerActions, href, pickerRows, scopedDestinations, projectAreas, scopedAreas, tabKey, target } from '../targets.js'
 
 test('links carry only the type and wire value, including cross-facet inputs', () => {
   const link = { facet: 'example.notes', view: 'inspect', input: { type: 76, value: 'blue/#1', schema: {} } }
@@ -47,4 +47,13 @@ test('toolbar keeps the highlighted project on refresh and searches facet ids wi
   assert.equal(pickerRows(items, '', '').index, 1)
   assert.deepEqual(pickerRows(items, ' example.no ').rows.map(r => r.id), ['a', 'next'])
   assert.equal(pickerRows(items.slice(0, 2), 'xyz').index, -1)
+})
+
+test('a same-name tab from another scope never outranks the current place', () => {
+  const tabs = [{ id: 'all', label: 'Notes' }, { id: 'north', scopeId: 'n', label: 'Notes' }]
+  const places = [{ id: 'place', label: 'Notes' }]
+  const ids = scope => pickerRows(scopedDestinations(scope, tabs, places), 'notes').rows.map(e => e.id)
+  assert.deepEqual(ids('s'), ['place', 'all', 'north'])
+  assert.deepEqual(ids('n'), ['north', 'place', 'all'])
+  assert.deepEqual(ids(undefined), ['all', 'place', 'north'])
 })

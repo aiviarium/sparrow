@@ -6,7 +6,7 @@
 </rule>
 
 <rule id="toolbar" refs="system.editor_extension">
-<must>let the person click the current project name to switch scope, including a return to All resources. Show the current choice, filter projects by name and keep the query while the catalogue updates. Give the workbench a search of its open editors and the places in the current navigation. Open it from the toolbar or the platform shortcut for Control K. Keep the API explorer separate and filter its entries by title or facet name. Show the hub name and Sign out together in a menu</must>
+<must>let the person click the current project name to switch scope, including a return to All resources. Show the current choice, filter projects by name and keep the query while the catalogue updates. Give the workbench a search of its open editors and the places in the current navigation. Identify the scope of each tab. For equally good matches, place the current scope’s tabs and places before other tabs. Open it from the toolbar or the platform shortcut for Control K. Keep the API explorer separate and filter its entries by title or facet name. Show the hub name and Sign out together in a menu</must>
 <then>use the workbench colours for the pickers. Support pointer selection, arrow keys, Enter and Escape. Keep the controls reachable on narrow screens and return focus on dismissal. Opening or filtering a picker never navigates or discards edits</then>
 </rule>
 
