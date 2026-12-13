@@ -4,14 +4,15 @@
   --bg-side: #f6f6f8;
   --surface: #fafafa;
   --hover: #eee;
-  --picked: #e2dff4;
+  --picked: var(--theia-list-activeSelectionBackground, #e2dff4);
   --text: #202020;
   --muted: #616161;
   --line: #e1e1e1;
   --line-strong: #c6c6c6;
-  --accent: #6548c7;
-  --accent-ink: #6041bd;
-  --accent-weak: #ede7ff;
+  --accent: var(--theia-focusBorder, #6548c7);
+  --accent-text: var(--theia-button-foreground, #fff);
+  --accent-ink: var(--theia-textLink-foreground, #6041bd);
+  --accent-weak: color-mix(in srgb, var(--accent) 15%, var(--bg));
   --tab: #eaeaea;
   --field: #f7f7fa;
   --shadow: 0 2px 6px #0001, 0 8px 26px #0001;
@@ -35,7 +36,6 @@
   --theia-tab-inactiveBackground: var(--bg-side);
   --theia-tab-border: var(--line);
   --theia-panel-border: var(--line);
-  --theia-focusBorder: var(--accent);
   --theia-ui-padding: 7px;
   --theia-editorHoverWidget-foreground: var(--text);
   --theia-editorHoverWidget-background: var(--surface);
@@ -49,36 +49,39 @@
   --theia-toolbar-hoverBackground: var(--hover);
   font-size: 14px;
 }
+/* Follow the system until Theia applies the chosen theme. */
 @media (prefers-color-scheme: dark) {
-  :root {
-    --frame: #161617;
-    --bg-side: #232325;
-    --bg: #202022;
-    --surface: #28282b;
-    --hover: #333337;
-    --line: #38383d;
-    --line-strong: #505056;
-    --text: #eeeef0;
-    --muted: #b0afb6;
-    --picked: #403a54;
-    --accent-weak: #383249;
-    --accent: #b59afa;
-    --accent-ink: #c3abff;
-    --accent-text: #211830;
-    --tab: #39393e;
-    --field: #2a2a2e;
-    --shadow: 0 8px 26px #0005, 0 2px 6px #0004;
-    --scrim: rgb(0 0 0 / 50%);
-    --ok-weak: #223b33;
-    --info-weak: #283750;
-  }
+  :root:not(:has(body.theia-light, body.theia-hcLight)) { --frame: #161617; --bg: #202022 }
+}
+:root:has(:where(body.theia-light, body.theia-hcLight)) { color-scheme: light }
+:root:has(:where(body.theia-dark, body.theia-hc)) {
+  color-scheme: dark;
+  --frame: #161617;
+  --bg-side: #232325;
+  --bg: #202022;
+  --surface: #28282b;
+  --hover: #333337;
+  --line: #38383d;
+  --line-strong: #505056;
+  --text: #eeeef0;
+  --muted: #b0afb6;
+  --picked: var(--theia-list-activeSelectionBackground, #403a54);
+  --accent: var(--theia-focusBorder, #b59afa);
+  --accent-ink: var(--theia-textLink-foreground, #c3abff);
+  --accent-text: var(--theia-button-foreground, #211830);
+  --tab: #39393e;
+  --field: #2a2a2e;
+  --shadow: 0 8px 26px #0005, 0 2px 6px #0004;
+  --scrim: rgb(0 0 0 / 50%);
+  --ok-weak: #223b33;
+  --info-weak: #283750;
 }
 @media (prefers-contrast: more) {
   :root { --line: currentColor; --line-strong: currentColor; --muted: var(--text) }
 }
 
 .theia-ApplicationShell { position:absolute; inset:0 10px 10px 2px; background:var(--frame); font-size:13px }
-body { background:var(--frame) }
+body { background:var(--frame); accent-color:var(--accent) }
 #theia-top-panel { background:var(--frame) }
 
 .theia-hover { border-radius:7px; box-shadow:var(--shadow) }
@@ -125,9 +128,15 @@ body { background:var(--frame) }
   --theia-sideBar-background: var(--bg);
   --theia-panel-background: var(--bg);
   --theia-editorGroupHeader-tabsBackground: var(--bg);
-  --theia-sash-hoverBorder: var(--accent);
-  --theia-sash-activeBorder: var(--accent);
   --theia-sash-hoverDelay: 100ms;
+}
+/* Theia hides the collapsed handle but still allocates its width. Let
+   the full-size rail occupy that strip, keeping icons and hit targets fixed. */
+:is(#theia-left-content-panel,#theia-right-content-panel).theia-mod-collapsed {
+  --rail-width: calc(var(--theia-private-sidebar-tab-width) - var(--split-gap, 0px));
+  min-width:var(--rail-width) !important;
+  max-width:var(--rail-width);
+  overflow:visible;
 }
 :is(#theia-left-content-panel,#theia-right-content-panel) > .lm-BoxPanel-child:not(.theia-app-sidebar-container),
 #theia-main-content-panel, #theia-bottom-content-panel { border-radius:12px; overflow:clip; background:var(--bg) }

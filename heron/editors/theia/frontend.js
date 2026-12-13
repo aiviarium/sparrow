@@ -7,8 +7,20 @@ import { OutlineBreadcrumbType } from '@theia/outline-view/lib/browser/outline-b
 import { ApplicationShellOptions } from '@theia/core/lib/browser/shell/application-shell'
 import { TerminalFrontendContribution } from '@theia/terminal/lib/browser/terminal-frontend-contribution'
 import { TerminalWidget } from '@theia/terminal/lib/browser/base/terminal-widget'
+import { MonacoThemeRegistry } from '@theia/monaco/lib/browser/textmate/monaco-theme-registry'
+import { workbenchColors } from './theme.js'
 import { bindProjectWorkspace } from './virtual.js'
 import { start } from './workbench.js'
+
+// Apply the palette at registration, before the editor and native controls
+// read their colours and the workbench writes them inline on the root.
+class WorkbenchThemes extends MonacoThemeRegistry {
+  setTheme(name, data) {
+    const colors = workbenchColors(name)
+    super.setTheme(name, colors ? { ...data, colors: { ...data.colors, ...colors } } : data)
+  }
+}
+injectable()(WorkbenchThemes)
 
 // sparrow.heron.tools.theia.editor_tabs
 // Let Theia collapse the whole row. An array of outline nodes represents
@@ -43,6 +55,7 @@ export default new ContainerModule((bind, unbind, isBound, rebind) => {
   if (document.body.dataset.mode === 'workspace') {
     rebind(TerminalFrontendContribution).to(WorkspaceTerminals).inSingletonScope()
   }
+  rebind(MonacoThemeRegistry).to(WorkbenchThemes).inSingletonScope()
   rebind(BreadcrumbsService).to(EditorBreadcrumbs).inSingletonScope()
   bindProjectWorkspace(rebind)
   const width = Math.min(380, Math.max(300, window.innerWidth * 0.255))

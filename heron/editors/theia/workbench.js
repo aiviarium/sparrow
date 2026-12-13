@@ -9,7 +9,9 @@ export async function start(services, applicationShell) {
   // The gaps belong to the native split handles, including after layout restore.
   const vertical = shell.bottomPanel.parent
   vertical.spacing = 9
-  vertical.parent.spacing = 9
+  const horizontal = vertical.parent
+  horizontal.spacing = vertical.spacing
+  horizontal.node.style.setProperty('--split-gap', horizontal.spacing + 'px')
   await import('./client.js')
 }
 
