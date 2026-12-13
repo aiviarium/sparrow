@@ -658,7 +658,7 @@ func (v *viewCompiler) field(e ast.Expr, s scope) viewsiface.FormField {
 		pm := v.fill(x, p, s, "facet", "input")
 		if y := pm["facet"]; y != nil {
 			path, f := v.path(y, s.from, "the input")
-			if f.known() && !same(plain(f.ref), builtinRef(schema.TypeString)) {
+			if r := plain(f.ref); f.known() && !same(r, builtinRef(schema.TypeString)) && !(p.Variants != "" && r.Type != nil && r.Type.Kind == schema.KindEnum) {
 				v.errorf(y, "the facet path of parameters must reach a string")
 			}
 			p.Facet = path

@@ -183,7 +183,7 @@ acme_items: sparrow.facet("acme.items") {
             id = "edit", call = {method = update_item, set = [{to = [id], from = {input = []}}]},
             load = {method = get_item, set = [{to = [id], from = {input = []}}]},
             initial = [{to = [title], from = {item = [title]}}],
-            steps = [{title = "Title", summary = "Say it.", fields = [{path = [title], label = "Title"}, {path = [settings], parameters = {facet = [title], method = 7, input = [3]}}]}],
+            steps = [{title = "Title", summary = "Say it.", fields = [{path = [title], label = "Title"}, {path = [settings], parameters = {facet = [title], variants = "example.tasks", method = 7, input = [3]}}]}],
             present = sheet, summary = "Change the title.", submit = "Save",
             label = "Edit", icon = "pencil", emphasis = primary, menu = true,
             enabled = {all = [{holds = {input = []}}, {any = [{holds = {state = {name = "saved"}}}, {not = {holds = {state = {name = "saved"}}}}]}]},

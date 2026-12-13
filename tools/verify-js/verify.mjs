@@ -1353,10 +1353,10 @@ const HUB_FACETS = {
     types: [[0, 64, 'NodeStatus', [[0, 'offline', [0, 3], 0, {}]], 0, {}]],
     service: [0, 'Nodes', [[0, 'watch', 0, [3, 64], [], 0x10, {}]], {}],
   },
-  // sparrow.views 3.3 (spec/sparrow/views/contract.spar): 75 types, 64 View to 138 Parameters. Scalars: 0 unit, 1 bool,
+  // sparrow.views 3.4 (spec/sparrow/views/contract.spar): 75 types, 64 View to 138 Parameters. Scalars: 0 unit, 1 bool,
   // 2 int, 3 uint, 6 string, 7 bytes, 10 dynamic. The enums' values are the sigils 64 to 138, named Enum.value.
   'sparrow.views': {
-    version: '3.3.0',
+    version: '3.4.0',
     types: [
       [0, 64, 'View', [[0, 'title', 6, 1, {}], [1, 'summary', 6, 1, {}], [2, 'icon', 6, 1, {}], [3, 'input', 3, 1, {}], [4, 'state', [0, 65], 1, {}], [5, 'actions', [0, 66], 1, {}], [6, 'body', [0, 66], 0, {}], [7, 'width', 98, 1, {}], [8, 'fill', 1, 1, {}], [9, 'rest', 6, 1, {}]], 0, {}],
       [0, 65, 'State', [[0, 'name', 6, 0, {}], [1, 'type', 3, 0, {}], [2, 'many', 1, 1, {}], [3, 'initial', 75, 1, {}]], 0, {}],
@@ -1432,7 +1432,7 @@ const HUB_FACETS = {
       [0, 135, 'Badge', [[0, 'call', 72, 0, {}], [1, 'path', 74, 1, {}]], 0, {}],
       [0, 136, 'FileRoot', [[0, 'facet', 75, 1, {}], [1, 'path', 75, 1, {}], [2, 'label', 6, 1, {}]], 0, {}],
       [0, 137, 'Follow', [[0, 'after', 74, 0, {}], [1, 'done', 74, 1, {}], [2, 'total', 74, 1, {}], [3, 'note', 74, 1, {}]], 0, {}],
-      [0, 138, 'Parameters', [[0, 'facet', 74, 0, {}], [1, 'method', 3, 0, {}], [2, 'input', 74, 0, {}]], 0, {}],
+      [0, 138, 'Parameters', [[0, 'facet', 74, 0, {}], [1, 'method', 3, 0, {}], [2, 'input', 74, 0, {}], [3, 'variants', 6, 1, {}]], 0, {}],
     ],
     sigils: [
       [64, 'CompareOp.equals', 0, {}], [65, 'CompareOp.less', 0, {}], [66, 'CompareOp.greater', 0, {}], [67, 'TextRole.heading', 0, {}], [68, 'TextRole.subheading', 0, {}], [69, 'TextRole.body', 0, {}],

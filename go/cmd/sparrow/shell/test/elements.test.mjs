@@ -542,3 +542,30 @@ test('option lists retain saved keys across incomplete reads and submit in catal
   keys.clear()
   assert.deepEqual(optionValues(rows, keys), [])
 })
+
+test('a selected variant supplies nested parameters without calling the template method', () => {
+  const values = { oneOf: [], 'x-sparrow-tags': {}, 'x-sparrow-type': 99 }
+  const map = { type: 'object', additionalProperties: values }
+  const word = { type: 'string' }
+  for (const [i, [name, s]] of Object.entries({ text: word, flag: { type: 'boolean' }, list: { type: 'array', items: values }, record: map }).entries()) {
+    values.oneOf.push({ properties: { [name]: s } })
+    values['x-sparrow-tags'][name] = i
+  }
+  const input = struct(93, { style: { type: 'string', enum: ['short', 'long'] }, settings: map })
+  const m = describe({ ...tasksDoc, paths: op(8, 'schedule', input, { type: 'null' }) })
+  const params = struct(91, { print: struct(92, { duplex: { type: 'boolean' }, inks: { type: 'array', items: word } }) })
+  const source = { oneOf: [{ properties: { short: struct(94, {}) } }, { properties: { long: params } }], 'x-sparrow-tags': { short: 0, long: 1 } }
+  m.facets['acme.print'] = { name: 'acme.print', methods: { 3: { input: source } } }
+  const fields = [{ path: [0] }, { path: [1], parameters: { variants: 'acme.print', facet: [0], method: 3, input: [] } }]
+  const n = plan(m, m.facets['acme.tasks'], [{ form: { call: { method: 8 }, fields } }])[0]
+  const p = n.entries[1].parameters
+  assert.deepEqual(p.alternatives.map(a => a.facet), ['long'])
+  const tags = p.alternatives[0].tags
+  const draft = { print: { duplex: false, inks: ['oak'] } }
+  const encoded = { print: { record: { duplex: { flag: false }, inks: { list: [{ text: 'oak' }] } } } }
+  assert.deepEqual(pack(tags, draft), encoded)
+  assert.deepEqual(unpack(tags, encoded), draft)
+  assert.equal(unpack(tags, { print: { record: { other: { flag: true } } } }), undefined)
+  assert.deepEqual(formInput(m, n, { style: 'long', settings: encoded }), { style: 'long', settings: encoded })
+  assert.deepEqual(formInput(m, n, {}), {})
+})

@@ -5,18 +5,19 @@ import { pack, unpack } from './view.js'
 
 export function parameterField(plan, source, initial, make) {
   const el = document.createElement('div')
-  el.className = 'parameters'
+  el.className = plan.variants ? 'parameters variants' : 'parameters'
   const drafts = new Map()
+  const original = source ? source.get() : plan.fixed
   let lastFallback
   const select = () => {
     const facet = source ? source.get() : plan.fixed
-    if (!facet && !initial && source) {
+    const match = plan.alternatives.find((a) => a.facet === facet)
+    const start = facet === original ? initial : undefined
+    if (!start && ((!facet && source) || (plan.variants && !match))) {
       el.replaceChildren()
       return { get: () => undefined }
     }
     if (!drafts.has(facet)) {
-      const start = drafts.size ? undefined : initial
-      const match = plan.alternatives.find((a) => a.facet === facet)
       const values = match && unpack(match.tags, start)
       if (values) {
         const input = make(match.schema, values)

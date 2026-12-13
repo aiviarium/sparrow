@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import http from 'node:http'
 import { once } from 'node:events'
-import { streamFetch, streamsFor } from '../streams.js'
+import { needsStreamProxy, streamFetch, streamsFor } from '../streams.js'
 
 test('live reads share a window and release their upstream requests on cancellation or disconnect', { timeout: 5000 }, async t => {
   let count = 0
@@ -34,4 +34,11 @@ test('live reads share a window and release their upstream requests on cancellat
   abort.abort()
   server.dispose()
   await ended.promise
+})
+
+test('both builds use the same multiplexed hub connection', () => {
+  for (const protocol of ['h2', 'h3', 'http/1.1', undefined]) {
+    assert.equal(needsStreamProxy('browser', protocol), false)
+    assert.equal(needsStreamProxy('workspace', protocol), !['h2', 'h3'].includes(protocol))
+  }
 })

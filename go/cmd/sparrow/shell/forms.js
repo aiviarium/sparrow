@@ -51,7 +51,7 @@ export function entry(s, init, required = true, how = {}) {
 
 function build(s, init, required, how) {
   const u = shape(m(), s)
-  if (how.choices?.length) return choices(how.choices, init, how.control, required, how.blank)
+  if (how.choices?.length) return choices(how.choices, init, required, how.blank)
   if (how.options?.t === 'collection') return kind(u) === 'list' ? checklist(how.options, init, how.label) : choice(how.options, init)
   const look = how.lookup ?? (how.f && lookupOf(m(), how.f, s))
   if (look) return lookup(u, look, init, required, how)
@@ -65,7 +65,7 @@ function build(s, init, required, how) {
     }
     case 'enum': {
       const opts = u.enum.map((v) => ({ value: v, label: valueTitle(u, v) }))
-      return choices(opts, init, how.control, required, how.blank)
+      return choices(opts, init, required, how.blank)
     }
     case 'number': {
       const slider = (how.control ?? controlOf(m(), s)) === 'slider' && u.minimum !== undefined && u.maximum !== undefined
@@ -83,7 +83,10 @@ function build(s, init, required, how) {
       const rows = members(m(), u).map(([name, , c]) => {
         const label = title(c, name)
         const required = u.required.includes(name)
-        return [name, row(label, helpOf(c), entry(c, init?.[name], required, { ...inner, label }), required, { on: init?.[name] !== undefined })]
+        const nested = shape(m(), c)
+        // A group with only optional children is supplied even when left empty.
+        const star = required && (kind(nested) !== 'struct' || nested.required.length > 0)
+        return [name, row(label, helpOf(c), entry(c, init?.[name], required, { ...inner, label }), required, { on: init?.[name] !== undefined, star })]
       })
       return field(el('fieldset', { class: 'group' }, rows.map((r) => r[1].el)), () => Object.fromEntries(rows.map(([n, r]) => [n, r.get()]).filter((x) => x[1] !== undefined)))
     }
@@ -132,10 +135,10 @@ function build(s, init, required, how) {
 }
 
 // A choice among values: a few as a segmented control, more as a list to pick from. `init` is a value of the type.
-function choices(opts, init, control, required, blank = 'None') {
+function choices(opts, init, required, blank = 'None') {
   const same = (a, b) => JSON.stringify(a) === JSON.stringify(b)
   if (init === undefined && required && opts.length) init = opts[0].value // a required choice starts on its first value
-  if (opts.length <= 4 && control !== 'choice') {
+  if (opts.length <= 4) {
     if (!required) opts = [{ value: undefined, label: blank }, ...opts] // an optional choice can be put back to none
     const name = 'c' + ++uid
     const radios = opts.map((o, i) => el('label', { class: 'seg' }, el('input', { type: 'radio', name, value: String(i), checked: same(o.value, init) }), el('span', {}, icon(o.icon), o.label ?? String(o.value))))

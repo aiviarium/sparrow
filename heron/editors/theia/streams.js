@@ -82,3 +82,9 @@ export function streamFetch(server) {
     }
   }
 }
+
+// A multiplexed front door can serve the same origin for both builds,
+// even when the workspace process has no network access of its own.
+export function needsStreamProxy(mode, protocol) {
+  return mode === 'workspace' && protocol !== 'h2' && protocol !== 'h3'
+}

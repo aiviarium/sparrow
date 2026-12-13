@@ -111,7 +111,7 @@ export interface ShowJson extends Common { call?: CallJson; from?: SourceJson; d
 export interface ChoiceJson { value: LiteralJson; label?: string; icon?: string }
 export interface FormFieldJson {
   path: Path; label?: string; help?: string; control?: Control; options?: CollectionJson; choices?: ChoiceJson[]
-  state?: string; placeholder?: string; when?: ConditionJson; parameters?: { facet: Path; method: number; input: Path }
+  state?: string; placeholder?: string; when?: ConditionJson; parameters?: { facet: Path; method: number; input: Path; variants?: string }
 }
 export interface ActionJson extends Common {
   call?: CallJson; label?: string; icon?: string; emphasis?: Emphasis; menu?: boolean; enabled?: ConditionJson; confirm?: string

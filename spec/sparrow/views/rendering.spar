@@ -460,8 +460,8 @@ rendering: section {
 
     form_parameters: rule(parts.renderer) {
       when {{ an entry of a form for a string-keyed map specifies `parameters` }}
-      must {{ read the facet name at `facet` in the input being filled, including a value the call has set. Ask for the fields of the struct at the numeric tag path `input` in that facet's method `method`, without calling it. Submit only the form's own call, with these fields by name as the map, leaving out unset fields. For a union of possible values use the unique variant with the field's scalar type. Where the facet or shape is unavailable or ambiguous, keep the ordinary map entry }}
-      then {{ show the matching fields as soon as the facet is chosen. Changing the facet never sends values entered for a different facet }}
+      must {{ read the selection at `facet` in the input being filled, including a value the call has set. It names the facet. With `variants`, use that fixed facet and take the selection as the name of a variant of the method’s input union. Start the field path inside the variant. Omit the entry and its value for no selection or a variant without that group of fields. Ask for the fields of the struct at the numeric tag path `input` in that facet's method `method`, without calling it. Submit only the form's own call, with these fields by name as the map, leaving out unset fields. For a union of possible values use the unique variant matching the field’s type. Recurse through records as maps and through lists and maps of values. Where the facet or shape is unavailable or ambiguous, keep the ordinary map entry }}
+      then {{ show the matching fields as soon as the facet is chosen. Show short lists of choices together and give nested groups room to expand. Changing the selection never sends values entered for a different selection }}
     }
 
     key_options: rule(parts.renderer) {

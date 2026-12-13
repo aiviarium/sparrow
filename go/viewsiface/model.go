@@ -413,9 +413,10 @@ type FormField struct {
 
 // Parameters asks for a map by the fields of a selected facet's input.
 type Parameters struct {
-	Facet  []uint64 `sp:"0,req"`
-	Method uint64   `sp:"1,req"`
-	Input  []uint64 `sp:"2,req"`
+	Facet    []uint64 `sp:"0,req"`
+	Method   uint64   `sp:"1,req"`
+	Input    []uint64 `sp:"2,req"`
+	Variants string   `sp:"3"`
 }
 
 // Choice is one value an entry offers.

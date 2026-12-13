@@ -1100,56 +1100,97 @@ function thingTitle(m, item) {
   return parts(m, item.schema, p, item.value).title ?? (key === undefined ? undefined : String(key))
 }
 
-// Convert an edited parameter map in either direction. Keep explicit false
-// and zero. Unknown keys or alternatives need the full map editor.
-export function unpack(tags, map = {}) {
-  const fields = new Map(tags)
-  const entries = []
-  for (const [name, value] of Object.entries(map)) {
-    if (!fields.has(name)) return
-    const tag = fields.get(name)
-    if (tag && (!value || !Object.hasOwn(value, tag))) return
-    entries.push([name, tag ? value[tag] : value])
+// A parameter plan pairs each input field with the matching map value
+// variant. Keep it serializable so editor hosts can use the same plan.
+function parameterTags(m, fields, value, seen = new Set()) {
+  const record = shape(m, fields)
+  if (seen.has(record)) return
+  const path = new Set(seen).add(record)
+  const tags = []
+  for (const [name, , field] of members(m, record)) {
+    const plan = parameterValue(m, field, value, path)
+    if (!plan) return
+    tags.push([name, plan])
   }
-  return Object.fromEntries(entries)
+  return tags
 }
 
-export function pack(tags, values) {
-  return Object.fromEntries(tags.filter(([name]) => Object.hasOwn(values, name) && values[name] !== undefined)
-    .map(([name, tag]) => [name, tag ? { [tag]: values[name] } : values[name]]))
+function parameterValue(m, field, value, seen) {
+  const input = shape(m, field)
+  const output = shape(m, value)
+  const options = kind(output) === 'union' ? members(m, output) : [[undefined, 0, output]]
+  const matches = []
+  for (const [tag, , schema] of options) {
+    const s = shape(m, schema)
+    const k = kind(input)
+    if (k === 'struct' && s.additionalProperties) {
+      const fields = parameterTags(m, input, s.additionalProperties, seen)
+      if (fields) matches.push({ tag, fields })
+    } else if (k === kind(s) && (k === 'list' || (k === 'map' && s.additionalProperties && input.additionalProperties))) {
+      if (seen.has(input)) continue
+      const key = k === 'list' ? 'items' : 'additionalProperties'
+      const child = parameterValue(m, input[key], s[key], new Set(seen).add(input))
+      if (child) matches.push({ tag, [k]: child })
+    } else if (['text', 'bool', 'number', 'bytes', 'enum'].includes(k) && kind(s) !== 'enum' &&
+      input.type === s.type && input.format === s.format && input.contentEncoding === s.contentEncoding) {
+      matches.push({ tag })
+    }
+  }
+  return matches.length === 1 ? matches[0] : undefined
 }
 
-// Plan a map editor from the input of another facet's method. Only the form's
-// original call is made. Unknown shapes stay editable as the original map.
+// Reject unknown fields and alternatives on read so the original map
+// remains editable without silently dropping data.
+function convertParameter(plan, value, read) {
+  const { tag, fields, list, map } = plan
+  if (read && tag) {
+    if (!value || !Object.hasOwn(value, tag) || Object.keys(value).length !== 1) return
+    value = value[tag]
+  }
+  if (fields || list || map) {
+    if (!value || typeof value !== 'object' || Array.isArray(value) !== !!list) return
+    const children = fields && new Map(fields)
+    const pairs = []
+    for (const [name, v] of Object.entries(value)) {
+      if (!read && v === undefined) continue
+      const child = children ? children.get(name) : list ?? map
+      if (!child) return
+      const next = convertParameter(child, v, read)
+      if (next === undefined) return
+      pairs.push([name, next])
+    }
+    value = list ? pairs.map(([, v]) => v) : Object.fromEntries(pairs)
+  }
+  return !read && tag ? { [tag]: value } : value
+}
+
+export const unpack = (fields, map = {}) => convertParameter({ fields }, map, true)
+export const pack = (fields, values) => convertParameter({ fields }, values, false)
+
+// Only the form's own call is made. Select a facet or a variant within a
+// fixed facet, and look up the requested group of fields in that input.
 function parameters(m, me, schema, binding, base) {
   const selector = typeAt(m, me.input, binding.facet)
   const map = shape(m, schema)
-  if (!selector || kind(shape(m, selector.schema)) !== 'text' || !map.additionalProperties) return
+  if (!selector || !map.additionalProperties) return
   const fixed = valueAt(m, me.input, base, binding.facet)
-  const value = shape(m, map.additionalProperties)
-  const variants = kind(value) === 'union' ? members(m, value) : null
   const alternatives = []
-  const scalar = (s) => {
-    const u = shape(m, s)
-    return ['text', 'bool', 'number', 'bytes'].includes(kind(u)) ? [u.type, u.format, u.contentEncoding].join('/') : undefined
-  }
-  for (const facet of Object.values(m.facets)) {
-    if (fixed !== undefined && facet.name !== fixed) continue
-    const input = facet.methods[binding.method]?.input
+  function add(facet, input) {
+    if (fixed !== undefined && facet !== fixed) return
     const part = input && typeAt(m, input, binding.input)
-    if (!part || kind(shape(m, part.schema)) !== 'struct') continue
-    const fields = members(m, part.schema)
-    const tags = []
-    for (const [name, , field] of fields) {
-      const type = scalar(field)
-      if (!type) break
-      const matches = variants ? variants.filter(([, , s]) => scalar(s) === type) : []
-      if (variants ? matches.length !== 1 : scalar(value) !== type) break
-      tags.push([name, matches[0]?.[0]])
-    }
-    if (tags.length && tags.length === fields.length) alternatives.push({ facet: facet.name, schema: part.schema, tags })
+    if (!part || kind(shape(m, part.schema)) !== 'struct') return
+    const tags = parameterTags(m, part.schema, map.additionalProperties)
+    if (tags?.length) alternatives.push({ facet, schema: part.schema, tags })
   }
-  if (alternatives.length) return { selector: selector.names.join('.'), fixed, alternatives }
+  if (binding.variants) {
+    const input = m.facets[binding.variants]?.methods[binding.method]?.input
+    if (!input || kind(shape(m, input)) !== 'union') return
+    for (const [name, , variant] of members(m, input)) add(name, variant)
+  } else {
+    if (kind(shape(m, selector.schema)) !== 'text') return
+    for (const facet of Object.values(m.facets)) add(facet.name, facet.methods[binding.method]?.input)
+  }
+  if (alternatives.length) return { selector: selector.names.join('.'), fixed, alternatives, variants: !!binding.variants }
 }
 
 // What a form's entry, or a collection's filter, asks for at a path of a call's input, as the field of the view and the schema give it; none where the path leads nowhere. A filter that is the whole input is named by its type rather than by the call.

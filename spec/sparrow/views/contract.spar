@@ -385,12 +385,14 @@ FormField: type {
 
 /// The input struct whose fields supply a map entry.
 Parameters: type {
-  /// Path to a facet name in this form's call input.
+  /// Path to the selection in this form’s call input. It names a facet or, with variants, a variant.
   facet: Path
   /// The MethodId on that facet.
   method: u64
-  /// Field tags in that method's input.
+  /// Field tags in that method’s input or in the selected variant.
   input: Path
+  /// A fixed facet whose method takes a union. The selection names the variant to draw.
+  variants?: String
 }
 
 /// One value to choose.
@@ -1155,7 +1157,7 @@ OwnViews: error(412) {
   title = "The facet implements sparrow.views: open its views on it."
 }
 
-views_v3: sparrow.interface("sparrow.views", version = "3.3.0", case = camel) {
+views_v3: sparrow.interface("sparrow.views", version = "3.4.0", case = camel) {
   service(sparrow_views, id = 0, name = "Views") {
     open       = method<unwrap>(0)
     navigation = method<unwrap>(1)

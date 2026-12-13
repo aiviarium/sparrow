@@ -1,5 +1,5 @@
 import { WebSocketConnectionProvider } from '@theia/core/lib/browser/messaging'
-import { streamFetch, streamPath } from './streams.js'
+import { needsStreamProxy, streamFetch, streamPath } from './streams.js'
 import { forwardedTransport } from './transport.js'
 import { createVirtualWorkspace } from './virtual.js'
 // Native Theia workbench, fed exclusively by the hub's filtered navigation
@@ -319,7 +319,7 @@ Object.assign(env, {
   },
 })
 connect({
-  stream: mode === 'workspace' ? streamFetch(WebSocketConnectionProvider.createProxy(container, streamPath)) : undefined,
+  stream: needsStreamProxy(mode, performance.getEntriesByType('navigation')[0]?.nextHopProtocol) ? streamFetch(WebSocketConnectionProvider.createProxy(container, streamPath)) : undefined,
   transport: mode === 'workspace' ? connect => forwardedTransport(location.origin, connect) : undefined,
   beforeSignOut() {
     if (!files.hasChanges() && ![...tabs.values()].some(tab => tabMenu.dirty(tab))) return true
