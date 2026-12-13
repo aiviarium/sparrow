@@ -1,5 +1,5 @@
 // Inputs in the location carry the wire value and optional type, never a schema.
-import { formatLocation, parseLocation } from '../../../go/cmd/sparrow/shell/nav.js'
+import { formatLocation, parseLocation, rank } from '../../../go/cmd/sparrow/shell/nav.js'
 
 export function href(link, from, facet) {
   if (link.url) return link.url
@@ -45,4 +45,13 @@ export function headerActions(commands) {
     }
   }
   return { buttons, menu }
+}
+
+// Keep a highlighted option across catalogue updates, including the empty
+// key for the unscoped inventory. Typing starts at the best match.
+export function pickerRows(items, query, previous) {
+  const q = query.trim()
+  const rows = q ? [...rank(items.filter(e => !e.more), q), ...items.filter(e => e.more)] : items
+  const index = rows.findIndex(e => previous !== undefined ? e.id === previous : !q && e.current)
+  return { rows, index: rows.length ? Math.max(0, index) : -1 }
 }

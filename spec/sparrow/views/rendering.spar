@@ -448,6 +448,11 @@ rendering: section {
       then {{ a form that adds members to a group lists the people to choose, and sends the keys of those chosen }}
     }
 
+    form_selection: rule(parts.renderer) {
+      must {{ let a person check several options, see the number selected and filter by their titles and details. Keep checked keys when the filter hides their options. Preserve saved keys during a read and on failure. Show keys missing from the result as selected until explicitly cleared, after the options in collection order }}
+      then {{ clearing every choice sends an empty list. Filtering changes only the visible options }}
+    }
+
     form_parameters: rule(parts.renderer) {
       when {{ an entry of a form for a string-keyed map specifies `parameters` }}
       must {{ read the facet name at `facet` in the input being filled, including a value the call has set. Ask for the fields of the struct at the numeric tag path `input` in that facet's method `method`, without calling it. Submit only the form's own call, with these fields by name as the map, leaving out unset fields. For a union of possible values use the unique variant with the field's scalar type. Where the facet or shape is unavailable or ambiguous, keep the ordinary map entry }}
@@ -640,7 +645,7 @@ rendering: section {
     }
 
     explorer_view: rule(parts.renderer) {
-      may {{ offer for a facet an explorer drawn as any view is: a `View` without `title` and `input` whose `body` holds, for each method of the facet the caller may call, in ascending MethodId order, a `section` titled with the method's [title](#views.descriptions.title), holding the method's description as a `text`, where it has one, and then the element a [derived view](#views.derived) has for the method: a `show` for an idempotent method of effect `read` with [nothing to fill](#views.derived.nothing_to_fill) that is no [download](#views.derived.download), an `action` for another whose input is `unit`, and a `form` for every other }}
+      may {{ offer for a facet an explorer drawn as any view is: a `View` without `title` and `input` whose `body` holds, for each method of the facet the caller may call, in ascending MethodId order, a `section` titled with the method's [title](#views.descriptions.title), holding the method's description as a `text`, where it has one, and then the element a [derived view](#views.derived) has for the method: a `show` for an idempotent method of effect `read` with [nothing to fill](#views.derived.nothing_to_fill) that is no [download](#views.derived.download), an `action` for another whose input is `unit`, and a `form` for every other. A client may fold sections under the title and qualified method name and filter by title, method name or description without losing form entries or open sections }}
       then {{ a method whose input can't be drawn as a form is a note in its section, and the calls of a section's `show` elements are made when the section is drawn, which may be when a person opens it }}
     }
   }

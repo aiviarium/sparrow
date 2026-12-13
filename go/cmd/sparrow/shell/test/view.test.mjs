@@ -416,6 +416,8 @@ test('the explorer is a view of every method, which the renderer draws as any ot
   const nodes = plan(parcels, f, view.body)
   assert.deepEqual(nodes.map((n) => n.body.map((x) => x.t)), [['form'], ['form'], ['form'], ['note']]) // a stream can't be a form, and says so
   assert.equal(nodes[2].body[0].me.name, 'watchParcel')
+  assert.ok(nodes.every(n => n.collapsed))
+  assert.match(nodes[2].summary, /watchParcel$/)
   const [m, d] = desk()
   const withDoc = { ...d, methods: { 0: { ...d.methods[0], description: 'Lists the rows.' } } }
   assert.deepEqual(explorer(m, withDoc).body[0].section.body.map((x) => Object.keys(x)[0]), ['text', 'show']) // the description first

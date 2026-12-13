@@ -4,7 +4,7 @@
 // A part is {el, update(node), dispose(), keep()}: `update` is told the node of the next plan where its `slot` and `sig` are the same (a state
 // change reaches it so), `keep` gives what a part of the same slot starts from where it is drawn again (what was entered, folded or scrolled).
 import {
-  applyWrites, beginForm, carryState, checkForm, formInput, initialState, lostAccess, navigationRoute, onReopen, openBody, patchView, planView, problem, reopening, thenLink, viewsRoute, writeState,
+  applyWrites, beginForm, carryState, checkForm, explorer, formInput, initialState, lostAccess, navigationRoute, onReopen, openBody, patchView, planView, problem, reopening, thenLink, viewsRoute, writeState,
 } from './view.js'
 import { confirm, el, env, failed, focusFirst, icon, menu, modal, note, put, sheet, skeleton, toast, toneIcon } from './dom.js'
 import { parameterField } from './parameters.js'
@@ -666,6 +666,30 @@ export class Page {
         return this.fail(e, () => this.open({ facet, view, input, address, label }))
       }
     }
+  }
+
+  // The explorer is a regular view. Filter its mounted sections in place so
+  // drafts, results and the disclosure state survive a change of search.
+  explore(address) {
+    const view = explorer(env.model, this.f)
+    this.show(view, { address })
+    if (this.fatal) return
+    this.el.classList.add('explorer')
+    const search = el('input', { type: 'search', placeholder: 'Filter methods', 'aria-label': 'Filter methods', 'data-filter': true })
+    const count = el('small', { role: 'status' })
+    const labels = view.body.map(({ section: s }) => [s.title, s.summary, s.body[0].text?.text].join(' ').toLowerCase())
+    const filter = () => {
+      const q = search.value.trim().toLowerCase()
+      let matches = 0
+      for (const [i, section] of Array.from(this.body.children).entries()) {
+        section.hidden = !labels[i].includes(q)
+        if (!section.hidden) matches++
+      }
+      count.textContent = matches ? matches + (matches === 1 ? ' method' : ' methods') : 'No matches'
+    }
+    search.addEventListener('input', filter)
+    this.head.append(el('div', { class: 'method-tools' }, search, count))
+    filter()
   }
 
   /** A view as the person sees it now, from a whole view the facet or the shell built. */

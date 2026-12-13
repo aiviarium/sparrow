@@ -1,6 +1,6 @@
 // Entries: the controls a form's fields and a view's `input` elements are asked with, each taking the values of its type and giving them back
 // as JSON (sparrow.views.rendering.forms). They read the schema through env.model and the things a choice offers through env.entries.
-import { choicesOf, controlOf, emptyIsAbsent, fromBase64, fromHex, itemsOf, kind, lookupIn, lookupOf, mapValue, members, shape, title, toBase64, toHex, valueTitle } from './view.js'
+import { choicesOf, controlOf, emptyIsAbsent, fromBase64, fromHex, itemsOf, kind, lookupIn, lookupOf, mapValue, members, optionRows, optionValues, shape, title, toBase64, toHex, valueTitle } from './view.js'
 import { el, env, icon, menu, put } from './dom.js'
 
 let uid = 0
@@ -45,14 +45,14 @@ const HINTS = { time: '12:30:00Z', 'date-time': '2026-01-31T12:30:00Z' }
  */
 export function entry(s, init, required = true, how = {}) {
   const e = build(s, init, required, how)
-  e.blank = !e.fixed && emptyIsAbsent(m(), s) // a slider always holds a value
+  e.blank = e.blank || !e.fixed && emptyIsAbsent(m(), s) // a slider always holds a value
   return e
 }
 
 function build(s, init, required, how) {
   const u = shape(m(), s)
   if (how.choices?.length) return choices(how.choices, init, how.control, required, how.blank)
-  if (how.options?.t === 'collection') return choice(how.options, init, kind(u) === 'list')
+  if (how.options?.t === 'collection') return kind(u) === 'list' ? checklist(how.options, init, required, how.label) : choice(how.options, init)
   const look = how.lookup ?? (how.f && lookupOf(m(), how.f, s))
   if (look) return lookup(u, look, init, required, how)
   const inner = { f: how.f }
@@ -271,16 +271,103 @@ function lookup(u, how, init, required, { label, placeholder }) {
   return field(el('span', { class: 'lookup' }, i, list, button), () => selected ? selected.value : (i.value === '' ? (required && !number ? '' : undefined) : number ? Number(i.value) : i.value), i, (v) => { selected = undefined; i.title = ''; i.value = v ?? '' })
 }
 
-// One of the things of a collection, by its title; the entry takes the thing's key. For a list, several, whose keys it takes in the order the things came (form_options).
-function choice(n, init, several = false) {
-  const none = (t) => el('option', { value: '' }, t)
-  const sel = el('select', { multiple: several }, several ? [] : none('Loading...'))
-  const want = new Set((several ? init ?? [] : init === undefined ? [] : [init]).map((x) => JSON.stringify(x)))
-  env.entries(n).then(({ entries }) => {
-    sel.replaceChildren(...(several ? [] : [none('Choose...')]), ...entries.filter((e) => e.key !== undefined).map((e) => el('option', { value: e.key, selected: want.has(e.key) }, e.title)))
-  }, (e) => { if (e.name !== 'AbortError') sel.replaceChildren(none("The options can't be loaded: " + (e.problem?.detail ?? e.message))) })
-  if (several) return field(sel, () => [...sel.selectedOptions].map((o) => JSON.parse(o.value)), sel)
-  return field(sel, () => (sel.value === '' ? undefined : JSON.parse(sel.value)), sel, (v) => { sel.value = v === undefined ? '' : JSON.stringify(v) })
+// Options take the collection's typed keys (form_options). Keep initial
+// values while loading and when a read fails.
+function choice(n, init) {
+  const sel = el('select')
+  let entries = []
+  const set = (v, prompt = 'Choose...') => {
+    const selected = v === undefined ? undefined : JSON.stringify(v)
+    const rows = optionRows(entries, selected === undefined ? [] : [selected])
+    put(sel, el('option', { value: '' }, prompt), rows.map(e => el('option', { value: e.key, selected: selected === e.key }, e.title)))
+  }
+  set(init, 'Loading...')
+  env.entries(n).then(r => { entries = r.entries; set(get()) }, e => {
+    if (e.name !== 'AbortError') set(get(), "The options can't be loaded: " + (e.problem?.detail ?? e.message))
+  })
+  const get = () => sel.value === '' ? undefined : JSON.parse(sel.value)
+  return field(sel, get, sel, set)
+}
+
+function checklist(n, init, required, label = 'Options') {
+  const selected = new Set()
+  const list = el('div', { class: 'option-list', role: 'group', 'aria-label': label })
+  const search = el('input', { type: 'search', placeholder: 'Filter options', 'aria-label': 'Filter ' + label, autocomplete: 'off', 'data-filter': true })
+  let present
+  let onlySelected = false
+  const count = el('button', { type: 'button', class: 'quiet', title: 'Show selected only', 'aria-pressed': 'false', onclick: () => {
+    onlySelected = !onlySelected
+    count.setAttribute('aria-pressed', String(onlySelected))
+    filter()
+  } })
+  const note = el('small', { class: 'help' })
+  const more = el('button', { type: 'button', class: 'quiet', hidden: true, onclick: () => load() }, 'Load more')
+  const box = el('div', { class: 'checklist' }, el('div', { class: 'option-tools' }, search, count), list, note, more)
+  let entries = []
+  let rows = []
+  let token
+  let message = ''
+  const update = () => put(count, icon('list-checks'), selected.size + ' selected')
+  const filter = () => {
+    const query = search.value.trim().toLowerCase()
+    let found = false
+    for (const row of list.children) {
+      row.hidden = (onlySelected && !row.querySelector('input').checked) || !row.textContent.toLowerCase().includes(query)
+      if (!row.hidden) found = true
+    }
+    note.textContent = message || (found ? '' : query ? 'No matches' : onlySelected ? 'None selected' : 'No options')
+    note.hidden = !note.textContent
+    list.hidden = !found
+  }
+  // Filtering does not set an optional value or submit the containing form.
+  for (const type of ['change', 'input']) search.addEventListener(type, ev => { ev.stopPropagation(); filter() })
+  search.addEventListener('keydown', ev => { if (ev.key === 'Enter') ev.preventDefault() })
+  const draw = () => {
+    rows = optionRows(entries, selected)
+    put(list, rows.map(e => {
+      const check = el('input', { type: 'checkbox', checked: selected.has(e.key), oninput: () => {
+        present = true
+        if (check.checked) selected.add(e.key)
+        else selected.delete(e.key)
+        update()
+        if (onlySelected) filter()
+      } })
+      return el('label', {}, check, el('span', {}, el('strong', {}, e.title),
+        e.subtitle && e.subtitle !== e.title && el('small', {}, e.subtitle),
+        e.summary && el('small', {}, e.summary),
+        e.missing && !message && el('small', {}, 'Outside the current options')))
+    }))
+    filter()
+    update()
+  }
+  const set = values => {
+    present = required || values !== undefined
+    selected.clear()
+    for (const v of values ?? []) selected.add(JSON.stringify(v))
+    draw()
+  }
+  async function load() {
+    more.disabled = true
+    message = 'Loading options…'
+    try {
+      const result = await env.entries(n, undefined, { ask: { token }, start: entries })
+      entries = result.entries
+      token = result.more
+      message = ''
+      more.hidden = token === undefined
+    } catch (e) {
+      if (e.name === 'AbortError') return
+      message = e.problem?.detail ?? e.message ?? 'Options unavailable'
+      more.textContent = 'Retry'
+      more.hidden = false
+    }
+    more.disabled = false
+    if (!message) more.textContent = 'Load more'
+    draw()
+  }
+  void load()
+  set(init)
+  return { ...field(box, () => present ? optionValues(rows, selected) : undefined, search, set), blank: true }
 }
 
 // Items to add and remove.

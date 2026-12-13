@@ -656,6 +656,8 @@ export function beginForm(m: Model, node: FormNode, item?: Typed): FormNode & { 
 /** The entries alone, by name. Use beginForm to keep the submission values too. */
 export function startValues(m: Model, node: FormNode, item?: Typed): { [name: string]: any }
 /** The input a form's call is made with, from what was entered by entry name. */
+export function optionRows(entries: Entry[], selected: Iterable<string>): (Pick<Entry, "title" | "subtitle" | "summary"> & { key: string; missing?: boolean })[]
+export function optionValues(rows: { key: string }[], selected: Set<string>): any[]
 export function formInput(m: Model, node: FormNode, entered: { [name: string]: any }): any
 /** Whether a node's call is made again after a form or action of the view succeeds. */
 export function reloadable(n: Node): boolean

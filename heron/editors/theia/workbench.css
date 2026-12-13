@@ -1,19 +1,21 @@
 @import '../../../go/cmd/sparrow/shell/style.css';
 
 :root {
-  --frame: #eaeaea;
+  --frame: #e9e9ec;
   --bg: #fff;
-  --bg-side: #f8f8f8;
+  --bg-side: #f6f6f8;
   --surface: #fafafa;
   --hover: #eee;
-  --picked: #e5e5e5;
+  --picked: #e2dff4;
   --text: #202020;
   --muted: #616161;
   --line: #e1e1e1;
   --line-strong: #c6c6c6;
-  --accent: #00745c;
-  --accent-ink: #006c55;
-  --accent-weak: #d7f4e9;
+  --accent: #6548c7;
+  --accent-ink: #6041bd;
+  --accent-weak: #ede7ff;
+  --tab: #fff;
+  --field: #f7f7fa;
   --shadow: 0 2px 6px #0001, 0 8px 26px #0001;
   --scrim: rgb(0 0 0 / 40%);
   --theia-private-menubar-height: 46px;
@@ -51,19 +53,23 @@
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --frame: #141414;
-    --bg-side: #242424;
-    --bg: #1e1e1e;
-    --surface: #272727;
-    --hover: #303030;
-    --line: #363636;
-    --line-strong: #505050;
-    --text: #e8e8e8;
-    --muted: #ababab;
-    --picked: #393939;
-    --accent-weak: #163d34;
-    --accent: #007c60;
-    --accent-ink: #60ddba;
+    --frame: #161617;
+    --bg-side: #232325;
+    --bg: #202022;
+    --surface: #28282b;
+    --hover: #333337;
+    --line: #38383d;
+    --line-strong: #505056;
+    --text: #eeeef0;
+    --muted: #b0afb6;
+    --picked: #403a54;
+    --accent-weak: #383249;
+    --accent: #b59afa;
+    --accent-ink: #c3abff;
+    --accent-text: #211830;
+    --tab: #39393e;
+    --field: #2a2a2e;
+    --shadow: 0 8px 26px #0005, 0 2px 6px #0004;
     --scrim: rgb(0 0 0 / 50%);
     --ok-weak: #223b33;
     --info-weak: #283750;
@@ -79,17 +85,40 @@ body { background:var(--frame) }
 #theia-statusBar { display:none }
 .theia-hover { border-radius:7px; box-shadow:var(--shadow) }
 .hub-toolbar { width:100% }
-.hub-bar { height:46px; display:flex; align-items:center; gap:5px; padding:0 3px 0 8px; background:var(--frame); font-size:13px }
-.hub-picker { position:relative; display:flex; align-items:center; padding:0 6px; border-radius:7px }
-.hub-picker:hover { background:var(--hover) }
-.hub-picker .icon { pointer-events:none; position:absolute; margin-left:2px; width:19px; height:19px; color:var(--accent-ink) }
-.hub-picker .icon:last-child { right:10px; width:13px; color:var(--muted) }
-.hub-picker select { appearance:none; field-sizing:content; max-width:32vw; font:inherit; font-weight:600; padding:6px 24px 6px 29px; background:transparent; color:inherit; border:0; cursor:pointer }
-.hub-picker option { color:var(--text); background:var(--surface) }
-.hub-title { flex:1; text-align:center; font-size:12px; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
-.hub-bar button, .hub-section button { display:flex; align-items:center; gap:8px; background:none; color:inherit; font:inherit; border:none; min-width:0; cursor:pointer; padding:6px 9px; border-radius:6px }
-.hub-bar button { color:var(--muted) }
-.hub-bar button:hover,.hub-section button:hover { background:var(--hover); color:var(--text) }
+.hub-bar { height:46px; display:grid; grid-template-columns:1fr minmax(12rem,min(32vw,29rem)) 1fr; align-items:center; gap:10px; padding:0 2px 0 10px; background:var(--frame); font-size:13px }
+.hub-bar button, .hub-section button { display:flex; align-items:center; gap:8px; background:none; color:inherit; font:inherit; border:none; min-width:0; cursor:pointer; padding:6px 9px; border-radius:7px }
+.hub-bar button { color:var(--muted); height:30px }
+.hub-bar button:is(:hover,[aria-expanded=true]),.hub-section button:hover { background:var(--hover); color:var(--text) }
+.hub-bar .hub-picker { justify-self:start; max-width:100%; color:var(--text); font-weight:600; padding-left:2px; gap:9px }
+.hub-picker span { white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+.hub-bar .icon, .hub-popover .icon { flex:none; height:17px; width:17px; stroke-width:1.75 }
+.hub-picker .icon:first-child { width:26px; height:26px; color:var(--accent-ink); background:var(--accent-weak); border-radius:8px; padding:5px }
+.hub-picker .icon:last-child { width:13px; color:var(--muted) }
+.hub-bar .hub-find { width:100%; height:28px; background:var(--bg-side); border:1px solid var(--line); font-size:12px; border-radius:8px }
+.hub-find .icon { width:15px }
+.hub-bar kbd, .hub-filter kbd { font:inherit; margin-left:auto; font-size:11px; color:var(--muted); background:none; border:none; box-shadow:none; padding:0 }
+.hub-tools { display:flex; gap:6px; justify-self:end; align-items:center }
+.hub-tools button { padding:0; width:30px; justify-content:center }
+.hub-tools button:last-child { background:var(--bg-side); border-radius:50%; color:var(--text); border:1px solid var(--line) }
+.hub-tools span { display:none }
+.hub-account [role=presentation] { display:flex; gap:.6rem; align-items:center; padding:.55rem .6rem; margin-bottom:.2rem; border-bottom:1px solid var(--line); overflow-wrap:anywhere }
+.hub-account [role=presentation] .icon { color:var(--accent-ink) }
+.hub-account strong { font-weight:550 }
+.hub-popover { position:fixed; inset:auto; margin:0; padding:0; background:var(--surface); color:var(--text); border:1px solid var(--line-strong); border-radius:12px; width:min(25rem,100vw - 16px); box-shadow:var(--shadow); font-size:13px; overflow:hidden }
+.hub-popover:has(#hub-places) { width:min(34rem,100vw - 16px) }
+.hub-popover:has(#hub-scopes) { width:min(21rem,100vw - 16px) }
+.hub-filter { display:flex; align-items:center; padding:.7rem .9rem; gap:.6rem; color:var(--muted); border-bottom:1px solid var(--line) }
+.hub-filter input { flex:1; min-width:0; padding:0; border:none; font:inherit; color:var(--text); background:transparent; outline:none; box-shadow:none }
+.hub-filter:focus-within .icon { color:var(--accent-ink) }
+.hub-popover [role=listbox] { max-height:min(28rem,100dvh - 116px); overflow:auto; overscroll-behavior:contain; padding:5px }
+.hub-popover [role=option] { display:flex; gap:.65rem; align-items:center; padding:.5rem .65rem; border-radius:7px; cursor:pointer; overflow-wrap:anywhere }
+.hub-popover [role=option] span { flex:1; min-width:0 }
+.hub-popover small { text-align:right; color:var(--muted); max-width:49%; font-size:12px }
+.hub-popover [role=option] .icon { width:16px; color:var(--muted) }
+.hub-popover [role=option]:hover { background:var(--hover) }
+.hub-popover [role=option][aria-selected] { background:var(--picked) }
+.hub-popover [aria-current] .icon { color:var(--accent-ink) }
+.hub-no-matches { color:var(--muted); padding:1rem; text-align:center }
 
 /* Keep Theia in charge of the splitters and drag geometry. */
 #theia-left-content-panel > .lm-BoxPanel-child:not(.theia-app-sidebar-container),
@@ -144,13 +173,13 @@ body { background:var(--frame) }
 /* Theia scrolls the parent to reveal the active tab. A second scroll area here hides it from that calculation. */
 .theia-app-main .lm-TabBar-content { gap:3px; padding:2px 6px; overflow:visible !important }
 .theia-app-main .lm-TabBar-tab { border:none !important; border-radius:7px; margin:2px 0; height:28px !important }
-.theia-app-main .lm-TabBar-tab.lm-mod-current { background:var(--hover) !important }
+.theia-app-main .lm-TabBar-tab.lm-mod-current { background:var(--tab) !important; color:var(--text) !important; box-shadow:0 1px 3px #0001 }
 /* Theia focuses the section container before its first read. Keep focus rings on interactive controls. */
 .theia-ApplicationShell :focus:not(:focus-visible), .theia-ApplicationShell :is(.hub-section,.hub-page):focus { outline:none !important }
 @media (max-width:640px) {
-  .hub-bar button span, .hub-title { display:none }
-  .hub-picker { margin-right:auto }
-  .hub-picker select { max-width:55vw }
+  .hub-bar { grid-template-columns:minmax(0,1fr) auto auto; gap:5px }
+  .hub-bar .hub-find { background:none; border:0; width:30px; justify-content:center; padding:0 }
+  .hub-find span, .hub-find kbd { display:none }
 }
 /* A checkbox controls the presence of its optional group. */
 .row .bare.unset, .row .bare.unset + .help { display:none }
@@ -163,3 +192,17 @@ body { background:var(--frame) }
 .hub-page .each > .btn { justify-self:start }
 dialog.sheet .panel:has(.form .fields > .row:only-child textarea) { width:min(48rem,100vw) }
 dialog.sheet .form .fields > .row:only-child textarea { height:max(9rem,calc(100dvh - 16rem)); line-height:1.55; padding:.75rem; tab-size:4 }
+.hub-page .page-head h1, .hub-page .record h2 { letter-spacing:-.02em }
+.hub-page :is(.card,.table-wrap,.form-card) { border-radius:11px }
+.hub-page .page-head h1 .icon { color:var(--accent-ink) }
+.hub-page button.btn, .presented button.btn { border-radius:7px; font-size:13px; font-weight:550; min-height:30px }
+.hub-page .emph-secondary, .presented .emph-secondary { background:var(--field); border-color:var(--line-strong) }
+:is(.hub-page, .presented) :is(input:not([type=checkbox],[type=radio],[type=range]), textarea, select) { background-color:var(--field); border-radius:7px; }
+.theia-app-main .lm-TabBar { background:var(--bg) !important }
+.theia-app-main .lm-TabBar-tab:not(.lm-mod-current) { background:transparent !important }
+.theia-app-main .lm-TabBar-tab:not(.lm-mod-current):hover { background:var(--hover) !important }
+.theia-app-main .lm-TabBar-tab.lm-mod-current .hub-icon { color:var(--accent-ink) }
+.theia-view-container-part-header .hub-commands button:hover { background:var(--accent-weak) }
+.hub-section .hub-item[aria-current] .icon { color:var(--accent-ink) }
+@media (forced-colors:active) { .hub-popover [aria-selected], .hub-bar button[aria-expanded=true] { outline:1px solid Highlight } }
+.theia-app-main .lm-TabBar-tabIcon.hub-icon { display:grid; place-items:center; width:17px; font-size:14px; margin-right:6px; color:var(--muted) }

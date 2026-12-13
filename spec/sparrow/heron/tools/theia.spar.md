@@ -5,6 +5,11 @@
 <then>set the navigation and editor on separate rounded surfaces. Use neutral surfaces and text in the system colour scheme. Reserve colour for accents and status. Wait for automatic sign-in before offering a token field. Keep the active area and tab distinct and keyboard focus visible</then>
 </rule>
 
+<rule id="toolbar" refs="system.editor_extension">
+<must>let the person click the current project name to switch scope, including a return to All resources. Show the current choice, filter projects by name and keep the query while the catalogue updates. Give the workbench a search of its open editors and the places in the current navigation. Open it from the toolbar or the platform shortcut for Control K. Keep the API explorer separate and filter its entries by title or facet name. Show the hub name and Sign out together in a menu</must>
+<then>use the workbench colours for the pickers. Support pointer selection, arrow keys, Enter and Escape. Keep the controls reachable on narrow screens and return focus on dismissal. Opening or filtering a picker never navigates or discards edits</then>
+</rule>
+
 <rule id="editor_tabs" refs="system.editor_extension">
 <must>give each main editor tab a context menu by pointer and keyboard. Act on the tab addressed, in its group's current order. Offer to close it, the others, those to its right or all tabs in that group. Ask before discarding edited forms and let cancellation keep the entire group. Offer Copy Link when the addressed tab has a location the client can reopen. Use that tab's own target and typed input, without form drafts or credentials</must>
 <then>keep the selected tab and its close button in view when opening an editor or resizing the group. Moving a tab changes which tabs are to its right. Opening a menu on a background tab neither replaces the active editor nor copies its address</then>

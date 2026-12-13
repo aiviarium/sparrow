@@ -2,7 +2,6 @@
 // address's fragment as the location's text (sparrow.views.navigation.location_text), so a link, a reload and back and forward all work. It talks to the hub
 // through the hosted HTTP bridge, and over the person's own Sparrow session for the calls of code a view brings that the bridge can't carry.
 import { connect, kept, model, nav } from './session.js'
-import { explorer } from './view.js'
 import { collectionOf, formatLocation, isThingLink, opens, parseLocation, walk } from './nav.js'
 import { $, closeOverlays, el, env, failed, icon, mod, note, put } from './dom.js'
 import { Page } from './draw.js'
@@ -112,7 +111,7 @@ async function route() {
   if (loc.api !== undefined) {
     const f = model.facets[loc.api]
     if (!f) return put(main, failed(`The hub has no facet ${loc.api}.`))
-    return start(f.name).show(explorer(model, f), { address: loc.state })
+    return start(f.name).explore(loc.state)
   }
   if (loc.view && !model.facets[loc.view.facet]) return put(main, failed(`The hub has no facet ${loc.view.facet}.`))
   if (loc.view) return start(loc.view.facet).open({ facet: loc.view.facet, view: loc.view.name, input: decode(loc.view.input), address: loc.state })

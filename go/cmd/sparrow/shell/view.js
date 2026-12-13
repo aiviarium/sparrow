@@ -165,7 +165,8 @@ export function explorer(m, f) {
     const k = kind(shape(m, me.input))
     const nothing = !me.inStream && (k === 'unit' || (k === 'struct' && !shape(m, me.input).required?.length))
     const element = me.idempotent && me.effect === 'read' && !me.download && nothing ? { show: call } : k === 'unit' ? { action: call } : { form: call }
-    return { section: { title: me.title, body: [...(me.description ? [{ text: { text: me.description } }] : []), element] } }
+    const summary = [me.service, me.name].filter(Boolean).join('.')
+    return { section: { title: me.title, collapsed: true, summary, body: [...(me.description ? [{ text: { text: me.description } }] : []), element] } }
   })
   return { body }
 }
@@ -1342,6 +1343,23 @@ export function beginForm(m, node, item) {
     if (v !== undefined) start[e.name] = v
   }
   return { ...node, load: undefined, base, start }
+}
+
+// A list of options is ordered by the collection, independently of its
+// visible filter. Keep saved keys outside this page until explicitly
+// unchecked (sparrow.views.rendering.forms.form_selection).
+export function optionRows(entries, selected) {
+  const rows = new Map()
+  for (const e of entries) if (e.key !== undefined) rows.set(e.key, e)
+  for (const key of selected) if (!rows.has(key)) {
+    const value = JSON.parse(key)
+    rows.set(key, { key, title: typeof value === 'string' ? value : key, missing: true })
+  }
+  return [...rows.values()]
+}
+
+export function optionValues(rows, selected) {
+  return rows.filter(e => selected.has(e.key)).map(e => JSON.parse(e.key))
 }
 
 /** The entries alone, by name. Use beginForm to keep the submission values too. */

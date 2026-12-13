@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import {
-  along, amount, badge, beginForm, bodyOf, checkForm, pack, unpack, contentOf, controlOf, describe, draw, emptyFilters, entriesOf, formInput, inputOf, keep, lanes, metricOf, nest, nextToken, plan, planView, recordOf, reloadable,
+  along, amount, badge, beginForm, bodyOf, checkForm, pack, unpack, contentOf, controlOf, describe, draw, emptyFilters, entriesOf, formInput, inputOf, keep, lanes, metricOf, nest, nextToken, optionRows, optionValues, plan, planView, recordOf, reloadable,
   request, rolesOf, startValues, thenLink, toneOf, when,
 } from '../view.js'
 
@@ -528,4 +528,17 @@ test('parameters follow a chosen facet and keep the original form call and value
   variants.oneOf.push({ properties: { another: { type: 'string' } } })
   variants['x-sparrow-tags'].another = 8
   assert.equal(command().entries[1].parameters, undefined)
+})
+
+test('option lists retain saved keys across incomplete reads and submit in catalogue order', () => {
+  const keys = new Set(['"old"', 'false', '2'])
+  const entries = [{ key: '2', title: 'Two' }, { title: 'No key' }, { key: 'false', title: 'Off' }]
+  assert.deepEqual(optionValues(optionRows([], keys), keys), ['old', false, 2])
+  const rows = optionRows(entries, keys)
+  assert.deepEqual(rows.map(e => e.title), ['Two', 'Off', 'old'])
+  assert.deepEqual(optionValues(rows, keys), [2, false, 'old'])
+  keys.delete('"old"')
+  assert.deepEqual(optionValues(rows, keys), [2, false])
+  keys.clear()
+  assert.deepEqual(optionValues(rows, keys), [])
 })

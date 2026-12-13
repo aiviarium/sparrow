@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { headerActions, href, projectAreas, scopedAreas, tabKey, target } from '../targets.js'
+import { headerActions, href, pickerRows, projectAreas, scopedAreas, tabKey, target } from '../targets.js'
 
 test('links carry only the type and wire value, including cross-facet inputs', () => {
   const link = { facet: 'example.notes', view: 'inspect', input: { type: 76, value: 'blue/#1', schema: {} } }
@@ -38,4 +38,13 @@ test('header buttons leave ambiguous, dangerous and extra commands in the named 
   const result = headerActions(commands)
   assert.deepEqual(result.buttons, [commands[0], commands[4]])
   assert.deepEqual(result.menu, [commands[1], commands[2], commands[3], commands[5]])
+})
+
+test('toolbar keeps the highlighted project on refresh and searches facet ids with paging last', () => {
+  const items = [{ id: 'a', label: 'Notes', keywords: ['example.notes'], current: true },
+    { id: '', label: 'All resources' }, { id: 'next', label: 'More', more: true }]
+  assert.equal(pickerRows(items, '').index, 0)
+  assert.equal(pickerRows(items, '', '').index, 1)
+  assert.deepEqual(pickerRows(items, ' example.no ').rows.map(r => r.id), ['a', 'next'])
+  assert.equal(pickerRows(items.slice(0, 2), 'xyz').index, -1)
 })

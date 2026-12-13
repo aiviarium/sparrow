@@ -31,7 +31,7 @@ function drafts(root, signal) {
   const value = input => input.type === 'checkbox' || input.type === 'radio' ? input.checked : input.value
   const remember = ({ target: input, type }) => {
     const form = input.form
-    if (!form?.matches('form.form') || !input.matches('input,textarea,select')) return
+    if (input.hasAttribute?.('data-filter') || !form?.matches('form.form') || !input.matches('input,textarea,select')) return
     if (!edits.has(form)) edits.set(form, new Map())
     const fields = edits.get(form)
     if (!fields.has(input)) fields.set(input, {

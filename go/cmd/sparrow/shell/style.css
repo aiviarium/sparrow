@@ -687,3 +687,34 @@ dialog.palette .panel { width: min(40rem, calc(100vw - 1.5rem)); padding: 0; ove
   .row-acts { margin-left: 0; opacity: 1; }
 }
 @media print { #side, #top, #dock, #toasts { display: none; } #app { display: block; height: auto; } }
+
+/* A filter narrows the visible choices without clearing any checked keys. */
+.checklist { display:grid; gap:.4rem; min-width:0; }
+.option-tools { display:flex; align-items:center; gap:.75rem; }
+.option-tools input { flex:1; min-width:0; }
+.option-tools button { display:inline-flex; align-items:center; gap:.3rem; white-space:nowrap; font-size:.9em; }
+.option-tools button[aria-pressed=true] { background:var(--hover); color:var(--accent); }
+.option-list { border:1px solid var(--line); border-radius:var(--radius); max-height:min(20rem,40dvh); overflow:auto; overscroll-behavior:contain; padding:.25rem; }
+.option-list label { display:flex; align-items:flex-start; gap:.55rem; padding:.4rem .5rem; border-radius:5px; cursor:pointer; }
+.option-list label:is(:hover,:focus-within) { background:var(--hover); }
+.option-list input { flex:none; margin:.23rem 0 0; }
+.option-list span { min-width:0; overflow-wrap:anywhere; }
+.option-list strong { font-weight:550; }
+.option-list small { color:var(--muted); margin-left:.55rem; }
+.option-list small:last-child { display:block; margin:0; }
+.checklist > button { justify-self:start; }
+
+/* The API explorer uses the ordinary section, form and result controls. */
+.explorer > .page-head .method-tools { display:flex; align-items:center; gap:1rem; margin-top:.6rem; }
+.method-tools input { min-width:0; max-width:24rem; flex:1; }
+.explorer > .page-body { gap:.45rem; }
+.explorer > .page-body > details.section { border:1px solid var(--line); border-radius:var(--radius); gap:0; }
+.explorer > .page-body > details.section > summary { padding:.72rem 1rem; border-radius:inherit; flex-wrap:nowrap; }
+.explorer > .page-body > details.section > summary:hover { background:var(--hover); }
+.explorer > .page-body > details.section > summary::before { flex:none; margin:0; }
+.explorer > .page-body > details.section > summary .titles { display:flex; align-items:center; flex-wrap:wrap; gap:.25rem .75rem; min-width:0; overflow-wrap:anywhere; }
+.explorer > .page-body > details.section > summary h2 { font-size:1rem; font-weight:550; }
+.explorer > .page-body > details.section > summary .sub { font: .9rem var(--mono, monospace); }
+.explorer > .page-body > details.section > .flow { padding:.9rem 1rem; border-top:1px solid var(--line); align-items:center; }
+.explorer > .page-body > details.section > .flow > .btn { flex:0 1 auto; }
+.explorer > .page-body > details.section > .flow > p { flex:1 1 24rem; }

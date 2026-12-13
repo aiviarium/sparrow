@@ -2,14 +2,15 @@
 // (sparrow.heron.tools.theia.sidebar, sparrow.heron.tools.theia.workbench).
 import { BaseWidget } from '@theia/core/lib/browser/widgets'
 import { createContainer, shell } from './workbench.js'
+import { picker } from './picker.js'
 import { Part } from './part.js'
 import { installTabMenu } from './tab-menu.js'
 import { href, tabKey, target, projectAreas, scopedAreas } from './targets.js'
 import { connect, nav, model } from '../../../go/cmd/sparrow/shell/session.js'
 import { areas, heldUnder, opens, projects, titleOf } from '../../../go/cmd/sparrow/shell/nav.js'
 import { watchSection } from '../../../go/cmd/sparrow/shell/sections.js'
-import { explorer, listed } from '../../../go/cmd/sparrow/shell/view.js'
-import { closeOverlays, el, env, icon, menu, toast } from '../../../go/cmd/sparrow/shell/dom.js'
+import { listed } from '../../../go/cmd/sparrow/shell/view.js'
+import { closeOverlays, el, env, icon, menu, mod, put, toast } from '../../../go/cmd/sparrow/shell/dom.js'
 import { Page } from '../../../go/cmd/sparrow/shell/draw.js'
 
 const glyphs = new Map()
@@ -36,14 +37,49 @@ let previous = new Set()
 let generation = 0
 let serial = 0
 const button = (label, name, click) => el('button', { type: 'button', title: label, 'aria-label': label, onclick: click }, icon(name), el('span', {}, label))
-const switcher = el('select', { 'aria-label': 'Switch project', title: 'Switch project' })
+const switcher = button('Switch project', 'layers')
+switcher.className = 'hub-picker'
+const find = button('Go to…', 'search')
+find.className = 'hub-find'
+find.append(el('kbd', {}, mod + ' K'))
 const tools = button('API explorer', 'braces')
-const bar = el('header', { class: 'hub-bar' }, el('div', { class: 'hub-picker' }, icon('folder-kanban'), switcher, icon('chevron-down')), el('span', { class: 'hub-title' }), tools, button('Sign out', 'log-out', () => env.signOut()))
+const account = button('Hub and account', 'user-round')
+const hub = el('strong')
+const accountMenu = menu(account, [{ label: 'Sign out', icon: 'log-out', run: () => env.signOut() }])
+accountMenu.list.classList.add('hub-account')
+accountMenu.list.prepend(el('div', { role: 'presentation' }, icon('server'), hub))
+const bar = el('header', { class: 'hub-bar' }, switcher, find, el('div', { class: 'hub-tools' }, tools, account))
 const toolbar = new BaseWidget()
 toolbar.addClass('hub-toolbar')
 toolbar.node.append(bar)
 shell.topPanel.addWidget(toolbar)
-let apiMenu
+const scopes = picker(switcher, 'hub-scopes', 'Switch project', scopeItems, 'left')
+const places = picker(find, 'hub-places', 'Search places and tabs', destinations, 'center')
+const apis = picker(tools, 'hub-apis', 'Search APIs', () => listed(model).map(f => ({
+  id: f.name, label: f.title, detail: f.name !== f.title ? f.name : undefined, icon: f.icon ?? 'braces', keywords: [f.name],
+  run: () => editor({ api: f.name }, f.title, f.icon),
+})), 'right')
+document.addEventListener('keydown', event => {
+  if (!model || event.key.toLowerCase() !== 'k' || !(event.metaKey || event.ctrlKey) || event.altKey || event.shiftKey ||
+    document.querySelector('dialog[open]')) return
+  event.preventDefault()
+  find.click()
+})
+
+function destinations() {
+  const entries = [...tabs.values()].map(tab => ({
+    id: tab.id, label: tab.title.label, detail: tab.scope ? 'Tab · ' + tab.scope : 'Open tab',
+    icon: 'panel-right', run: () => { if (!tab.isDisposed) void shell.activateWidget(tab.id) },
+  }))
+  for (const { widget, parts } of side.values()) {
+    for (const part of parts) {
+      if (!part.place.open && !part.place.collection && !part.direct) continue
+      entries.push({ id: part.id, label: part.title.label, detail: widget.title.label, icon: part.place.icon,
+        keywords: [...(part.place.keywords ?? []), widget.title.label], run: part.open })
+    }
+  }
+  return entries
+}
 
 const narrow = matchMedia('(max-width: 640px)')
 function fitEditor() {
@@ -65,6 +101,10 @@ function editor(t, title, symbol, refresh = false) {
   if (!model || !t) return
   const facet = t.api ?? t.facet
   if (!model.facets[facet]) return toast('This place is unavailable.', { tone: 'caution' })
+  if (t.api) {
+    title = model.facets[facet].title + ' API'
+    symbol = 'braces'
+  }
   const key = tabKey(selected?.id, t)
   const old = tabs.get(key)
   if (old) {
@@ -75,7 +115,8 @@ function editor(t, title, symbol, refresh = false) {
   tabs.set(key, tab)
   tab.id = 'hub-tab-' + ++serial
   tab.title.label = title ?? model.facets[facet].title
-  tab.title.caption = [selected?.entry?.title, tab.title.label].filter(Boolean).join(' / ')
+  tab.scope = selected?.entry?.title
+  tab.title.caption = [tab.scope, tab.title.label].filter(Boolean).join(' / ')
   tab.title.closable = true
   tab.title.iconClass = glyph(symbol ?? model.facets[facet].icon)
   tab.addClass('hub-page')
@@ -90,7 +131,7 @@ function editor(t, title, symbol, refresh = false) {
   tab.node.append(page.el)
   tabMenu.track(tab, t, page)
   tab.disposed.connect(() => { page.dispose(); tabs.delete(key) })
-  if (t.api) page.show(explorer(model, model.facets[t.api]))
+  if (t.api) page.explore()
   else if (t.built) page.show(t.built, t)
   else void page.open({ ...t, label: title })
   void shell.addWidget(tab, { area: 'main' }).then(() => !tab.isDisposed && shell.activateWidget(tab.id))
@@ -104,30 +145,30 @@ function open(node, held, state, title) {
 }
 
 const projectId = (node, entry) => JSON.stringify([node.key, entry.id])
-function choices() {
-  const current = selected?.id
-  const options = [new Option('All resources', '')]
+function scopeItems() {
+  const options = [{ id: '', label: 'All resources', icon: 'layers', current: !selected, run: () => select() }]
   for (const { node, snapshot } of catalogs.values()) {
-    for (const e of snapshot.entries) if (e.id != null) options.push(new Option(e.title, projectId(node, e)))
-    if (snapshot.more) options.push(new Option('Load more…', node.key))
+    for (const entry of snapshot.entries) {
+      if (entry.id == null) continue
+      const id = projectId(node, entry)
+      options.push({ id, label: entry.title, icon: node.icon ?? 'folder', current: id === selected?.id,
+        run: () => { if (snapshot.current()) select(node, entry) } })
+    }
+    if (snapshot.more) options.push({ id: node.key, label: 'Load more…', icon: 'chevron-down', more: true, run: () => snapshot.more() })
   }
-  if (current && !options.some(o => o.value === current)) {
-    const pending = new Option('Choose a project…', current)
-    pending.disabled = true
-    options.unshift(pending)
-  }
-  switcher.replaceChildren(...options)
-  switcher.value = current ?? ''
+  return options
 }
 
-switcher.onchange = () => {
-  const id = switcher.value
-  if (!id) return select()
-  for (const { node, snapshot } of catalogs.values()) {
-    if (node.key === id) { switcher.value = selected?.id ?? ''; return snapshot.more?.() }
-    const e = snapshot.entries.find(e => projectId(node, e) === id)
-    if (e && snapshot.current()) return select(node, e)
+function choices() {
+  const title = selected ? selected.entry?.title ?? 'Choose a project…' : 'All resources'
+  const name = selected?.node.icon ?? (selected ? 'folder' : 'layers')
+  if (switcher.dataset.name !== name || switcher.querySelector('span').textContent !== title) {
+    put(switcher, icon(name) ?? icon('folder'), el('span', {}, title), icon('chevron-down'))
+    switcher.dataset.name = name
+    switcher.title = title + ' · Switch project'
+    switcher.setAttribute('aria-label', 'Switch project, ' + title)
   }
+  scopes.refresh()
 }
 
 function select(node, entry) {
@@ -188,15 +229,18 @@ function reset(keepScope = false) {
   for (const tab of tabs.values()) tab.dispose()
   for (const entry of catalogs.values()) entry.feed.dispose()
   catalogs.clear()
-  apiMenu?.dispose()
+  for (const p of [scopes, places, apis]) p.close()
+  if (accountMenu.list.matches(':popover-open')) accountMenu.list.hidePopover()
+  hub.textContent = ''
+  document.title = 'Sparrow · Theia'
   if (!keepScope) previous.clear()
   selected = keepScope && selected ? { id: selected.id, node: selected.node } : undefined
   choices()
 }
 
 function mount() {
-  bar.querySelector('.hub-title').textContent = model.title
-  apiMenu = menu(tools, listed(model).map(f => ({ label: f.title, icon: f.icon, run: () => editor({ api: f.name }, f.title, f.icon) })))
+  hub.textContent = model.title
+  document.title = model.title + ' · Theia'
   for (const path of projects(model, nav)) {
     const node = path.at(-1)
     const source = { node, snapshot: { entries: [] } }
@@ -208,7 +252,9 @@ function mount() {
         if (entry && !selected.held) {
           selected = { id: selected.id, node, entry, held: heldUnder(model, { node, thing: true, key: entry.id }) }
           void layout(true)
-        } else if (!entry && !snapshot.more && selected.held) {
+        } else if (entry) {
+          selected.entry = entry
+        } else if (!snapshot.more && selected.held) {
           clearSide()
           closeOverlays()
           selected = { id: selected.id, node }
