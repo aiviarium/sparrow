@@ -45,6 +45,17 @@ func TestDeriveNodes(t *testing.T) {
 	}
 }
 
+func TestMainCollection(t *testing.T) {
+	f := machines()
+	m := &f.Services[0].Methods[0]
+	m.Name = "main"
+	m.Annotations = schema.Annotations{AnnotationEffect: []byte{0x64, 'r', 'e', 'a', 'd'}}
+	nodes := DeriveNodes(NavFacet{Facet: f, Allowed: all})
+	if len(nodes) != 2 || nodes[1].ID != "collection.main" || nodes[1].In.Node != nodes[0].ID || nodes[1].Collection.ID != "main" {
+		t.Errorf("a collection named main needs its own node under the facet: %+v", nodes)
+	}
+}
+
 // The hub leaves out the nodes an owner writes wrong
 // (sparrow.views.navigation.authored.malformed_nodes).
 func TestAuthoredNodes(t *testing.T) {

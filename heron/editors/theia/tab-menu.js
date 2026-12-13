@@ -1,5 +1,5 @@
 // Context actions for the main editor groups (sparrow.heron.tools.theia.editor_tabs).
-import { confirm, el, menu, toast } from '../../../go/cmd/sparrow/shell/dom.js'
+import { confirm, el, menu, overlayRoot, toast } from '../../../go/cmd/sparrow/shell/dom.js'
 import { formatLocation, parseLocation } from '../../../go/cmd/sparrow/shell/nav.js'
 import { href } from './targets.js'
 
@@ -112,15 +112,14 @@ export function installTabMenu(shell) {
       if (popup?.list === list) popup = undefined
     }
     popup = { list, tab, dispose }
-    list.addEventListener('keydown', ev => {
-      if (ev.key === 'Escape') {
-        ev.preventDefault()
-        list.hidePopover()
-        focused?.focus({ preventScroll: true })
-      }
+    list.addEventListener('toggle', ev => {
+      if (ev.newState !== 'closed') return
+      dispose()
+      // The positioning anchor cannot take focus. Preserve a new target
+      // (including a confirmation dialog) when the action has one.
+      if (document.activeElement === document.body && focused?.isConnected) focused.focus({ preventScroll: true })
     })
-    list.addEventListener('toggle', ev => { if (ev.newState === 'closed') dispose() })
-    document.body.append(anchor, list)
+    overlayRoot().append(anchor, list)
     list.showPopover()
   }
 

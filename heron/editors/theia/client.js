@@ -17,6 +17,8 @@ import { listed } from '../../../go/cmd/sparrow/shell/view.js'
 import { closeOverlays, confirm, el, env, icon, menu, mod, put, toast } from '../../../go/cmd/sparrow/shell/dom.js'
 import { Page } from '../../../go/cmd/sparrow/shell/draw.js'
 
+const gate = document.getElementById('gate')
+env.overlayRoot = document.body.appendChild(el('div', { class: 'hub-overlays' }, gate))
 const files = createVirtualWorkspace(container, env)
 const glyphs = new Map()
 const icons = document.head.appendChild(el('style'))
@@ -54,7 +56,6 @@ const accountMenu = menu(account, [{ label: 'Sign out', icon: 'log-out', run: ()
 accountMenu.list.classList.add('hub-account')
 accountMenu.list.prepend(el('div', { role: 'presentation' }, icon('server'), hub))
 const bar = el('header', { class: 'hub-bar' }, switcher, find, el('div', { class: 'hub-tools' }, tools, account))
-const gate = document.getElementById('gate')
 const login = button('Connect to hub', 'log-in', () => {
   gate.hidden = false
   document.getElementById('token').focus()

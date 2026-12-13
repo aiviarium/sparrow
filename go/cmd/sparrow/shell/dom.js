@@ -23,6 +23,9 @@ export const failed = (text) => el('p', { class: 'error', role: 'alert' }, text)
 /** What the page's parts reach each other by: set by app.js (the model, the calls, going to a place). */
 export const env = { model: null, call: null, go: null, follow: null, token: () => '' }
 
+// An embedded renderer can keep top-layer elements inside its style scope.
+export const overlayRoot = () => env.overlayRoot ?? document.body
+
 // -- Icons.
 
 const NS = 'http://www.w3.org/2000/svg'
@@ -84,7 +87,7 @@ let lastSuccess
 
 /** A message that goes by itself, with a way to undo what it says: it stays while it is hovered or has focus, and longer with an undo. Returns what dismisses it. */
 export function toast(text, { tone = 'info', undo, ms = undo ? 9000 : 5000 } = {}) {
-  const box = $('toasts') ?? document.body.appendChild(el('div', { id: 'toasts', 'aria-live': 'polite' }))
+  const box = $('toasts') ?? overlayRoot().appendChild(el('div', { id: 'toasts', 'aria-live': 'polite' }))
   let timer
   const t = el('div', { class: 'toast tone-' + tone, role: tone === 'critical' ? 'alert' : 'status' }, toneIcon(tone), el('span', { class: 'say' }, text))
   const dismiss = () => {
@@ -121,7 +124,7 @@ export function toast(text, { tone = 'info', undo, ms = undo ? 9000 : 5000 } = {
 export function modal(content, { kind = 'dialog', label, wide } = {}) {
   const d = el('dialog', { class: `modal ${kind}${wide ? ' wide' : ''}`, 'aria-label': label })
   d.append(el('div', { class: 'panel' }, content))
-  document.body.append(d)
+  overlayRoot().append(d)
   const closed = new Promise((done) => d.addEventListener('close', () => { d.remove(); done(d.returnValue) }, { once: true }))
   d.addEventListener('click', (ev) => { if (ev.target === d) d.close('') })
   d.showModal()
@@ -222,7 +225,7 @@ export function menu(trigger, items, { align = 'end' } = {}) {
   // press dismisses it on pointer down and reopens it on click.
   trigger.popoverTargetElement = list
   trigger.addEventListener('click', () => {
-    if (!list.isConnected) (trigger.closest('dialog') ?? document.body).append(list)
+    if (!list.isConnected) (trigger.closest('dialog') ?? overlayRoot()).append(list)
   })
   list.addEventListener('toggle', (ev) => { if (ev.newState === 'closed') list.remove() })
   return { list, replace, dispose: () => list.remove() }

@@ -165,7 +165,7 @@ body { background:var(--frame) }
 .hub-entry :is(.hub-more,.hub-toggle) span { display:none }
 .hub-toggle[aria-expanded=true] svg { transform:rotate(90deg) }
 .hub-nested { padding-left:15px }
-.hub-page.lm-Widget { display:block; background:var(--bg); color:var(--text); overflow:auto; font-size:14px; container-type:inline-size }
+.hub-page.lm-Widget { display:block; background:var(--bg); color:var(--text); overflow:auto; scrollbar-gutter:stable; font-size:14px; container-type:inline-size }
 .hub-page > .page { width:100%; padding:1.75rem clamp(1.25rem,3cqw,3rem) 2rem; grid-template-columns:minmax(0,1fr) }
 .hub-page .page-head h1 { font-size:1.45rem }
 .hub-page .page-head h1 .icon { color:var(--muted) }
@@ -198,6 +198,12 @@ body { background:var(--frame) }
 @container (max-width: 24rem) { .hub-page dl.fields { grid-template-columns:minmax(0,1fr) } }
 .hub-page .card dl { gap:.4rem .8rem }
 .hub-page :is(dt,dd,.meta,.idv) { min-width:0; max-width:100%; overflow-wrap:anywhere }
+.hub-page .section { grid-template-columns:minmax(0,1fr) }
+.hub-page details.section > summary { padding-inline:.5rem; border-radius:7px }
+.hub-page details.section > summary::before { margin:0; flex:none }
+.hub-page details.section > summary:hover { background:var(--hover) }
+.hub-page details.section:not([open]) { gap:0 }
+.hub-page .section .empty { padding:1.5rem 1rem }
 .hub-page .each { display:grid; gap:1rem }
 .hub-page .each > .btn { justify-self:start }
 dialog.sheet .panel:has(.form .fields > .row:only-child textarea) { width:min(48rem,100vw) }
@@ -206,7 +212,7 @@ dialog.sheet .form .fields > .row:only-child textarea { height:max(9rem,calc(100
 .hub-page :is(.card,.table-wrap,.form-card) { border-radius:11px }
 .hub-page .page-head h1 .icon { color:var(--accent-ink) }
 .hub-page button.btn, .presented button.btn { border-radius:7px; font-size:13px; font-weight:550; min-height:30px }
-.hub-page .emph-secondary, .presented .emph-secondary { background:var(--field); border-color:var(--line-strong) }
+:is(.hub-page, .presented) .btn.emph-secondary { background:var(--field); border-color:var(--line-strong) }
 :is(.hub-page, .presented) :is(input:not([type=checkbox],[type=radio],[type=range]), textarea, select) { background-color:var(--field); border-radius:7px; }
 .theia-app-main .lm-TabBar { background:var(--bg) !important }
 .theia-app-main .lm-TabBar-tab:not(.lm-mod-current) { background:transparent !important }
@@ -217,6 +223,7 @@ dialog.sheet .form .fields > .row:only-child textarea { height:max(9rem,calc(100
 @media (forced-colors:active) { .hub-popover [aria-selected], .hub-bar button[aria-expanded=true] { outline:1px solid Highlight } }
 .theia-app-main .lm-TabBar-tabIcon.hub-icon { display:grid; place-items:center; width:17px; font-size:14px; margin-right:6px; color:var(--muted) }
 
+.hub-overlays { display:contents }
 #gate { position:fixed; z-index:10000; inset:0 }
 #gate[hidden], html[data-signed=in] .hub-bar > button:last-of-type,
 html:not([data-signed=in]) .hub-bar > :is(.hub-picker,.hub-find,.hub-tools) { display:none }

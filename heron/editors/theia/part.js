@@ -27,7 +27,7 @@ export class Part extends BaseWidget {
     this.row = host.button(this.title.label, node.icon, this.open)
     this.row.className = 'hub-item'
     this.tree = new Branch(node, held, host, this.node, this.actions)
-    this.tree.onList = collection => this.setDirect(directPage(model, nav, node, collection))
+    this.tree.onList = (collection, error) => error && !collection ? this.direct : this.setDirect(directPage(model, nav, node, collection))
     this.title.changed.connect(() => {
       this.node.setAttribute('aria-label', this.title.label)
       if (this.launch) {
@@ -212,7 +212,7 @@ class Branch {
     for (const e of entries) {
       if (e.id == null) continue
       const row = link(e.title, node.icon, () => {
-        for (const el of this.node.querySelectorAll('[aria-current]')) el.removeAttribute('aria-current')
+        for (const item of this.node.querySelectorAll('[aria-current]')) item.removeAttribute('aria-current')
         row.setAttribute('aria-current', 'true')
         follow(e)
       }, e.key)
@@ -236,7 +236,10 @@ class Branch {
     for (const [key, branch] of this.branches) if (!next.has(key)) branch.stop()
     this.branches = next
     if (more) rows.push(link('Load more…', 'ellipsis', more, 'more'))
-    if (error) commands.push({ label: 'Retry', icon: 'refresh-cw', run: () => { this.stop(); this.start() } })
+    if (error) commands.unshift({
+      label: 'Retry ' + titleOf(model, node) + (error.message ? ' — ' + error.message : ''),
+      icon: 'refresh-cw', run: () => { this.stop(); this.start() },
+    })
     const tools = this.tools ?? toolbar()
     const grouped = headerActions(commands)
     const buttons = grouped.buttons.map(a => link(a.label, a.icon, a.run, 'action:' + a.label))
@@ -247,7 +250,7 @@ class Branch {
       buttons.push(trigger)
     }
     put(tools, buttons)
-    const direct = this.onList?.(collection)
+    const direct = this.onList?.(collection, error)
     if (!this.tools && commands.length) rows.unshift(tools)
     if (!direct) put(this.node, rows)
     if (focus) [...tools.querySelectorAll('[data-key]'), ...this.node.querySelectorAll('[data-key]')].find(r => r.dataset.key === focus)?.focus({ preventScroll: true })

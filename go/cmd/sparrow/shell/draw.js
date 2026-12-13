@@ -162,21 +162,27 @@ function succeeded(n, cx, result, { say = true } = {}) {
   cx.afterCall()
 }
 
+function partial(completed, n) {
+  return `${completed} of ${n.each.length} calls succeeded. Submitting the selection again repeats them.`
+}
+
 async function doAction(n, cx, signal) {
   if (n.confirm && !(await confirm(n.confirm, n.label, n.emphasis === 'danger'))) return
   if (signal.aborted) return
+  let completed = 0
   try {
     if (!n.me) return cx.apply(n.write, n.at) // a button that only switches what's shown makes no call
     let result
     for (const x of n.each ?? [n]) { // a bulk command calls once for each thing chosen, in the order they stand, as one press
       result = await env.call(x.me, formInput(env.model, x, {}), signal)
       if (x.me.outStream) for await (const y of result) void y
+      if (n.each) completed++
       if (signal.aborted) return
     }
     if (n.me.download && result.bytes) save({ type: result.type, bytes: true, data: result.bytes }, n.label)
     succeeded(n, cx, n.me.download ? undefined : result)
   } catch (e) {
-    if (e.name !== 'AbortError') toast(failureText(n, e), { tone: 'critical', ms: 9000 })
+    if (e.name !== 'AbortError') toast((completed ? partial(completed, n) + ' ' : '') + failureText(n, e), { tone: 'critical', ms: 9000 })
   }
 }
 
@@ -259,15 +265,21 @@ function formView(n, cx, { life, memo, done, cancel, mode, key }) {
     show()
     lock(false)
   }
-  if (n.load) {
-    fields.append(skeleton('lines', 3))
+  const load = () => {
+    put(fields, skeleton('lines', 3))
     lock(true)
     env.call(n.load.me, n.load.input, life.signal).then((r) => {
       loaded = true
       edit = beginForm(env.model, n, { schema: n.load.me.output, value: r })
       start()
-    }, (e) => { if (e.name !== 'AbortError') put(fields, failure(n.f, e)) })
-  } else start()
+    }, (e) => {
+      if (e.name === 'AbortError') return
+      lock(false)
+      put(fields, failure(n.f, e, load))
+    })
+  }
+  if (n.load) load()
+  else start()
 
   box.addEventListener('submit', async (ev) => {
     ev.preventDefault()
@@ -287,10 +299,12 @@ function formView(n, cx, { life, memo, done, cancel, mode, key }) {
     if (n.confirm && !(await confirm(n.confirm, n.label, n.emphasis === 'danger'))) return
     if (life.signal.aborted) return
     lock(true)
+    let completed = 0
     try {
       let result
       for (const x of n.each ?? [edit ?? n]) {
         result = await env.call(x.me, formInput(env.model, x, all), life.signal)
+        if (n.each) completed++
         if (life.signal.aborted) return
       }
       if (n.me.outStream) {
@@ -314,7 +328,7 @@ function formView(n, cx, { life, memo, done, cancel, mode, key }) {
       else if (mode !== 'inline') cancelButton?.replaceChildren('Close')
     } catch (e) {
       lock(false)
-      if (e.name !== 'AbortError') out.replaceChildren(failure(n.f, e))
+      if (e.name !== 'AbortError') put(out, completed > 0 && note(partial(completed, n)), failure(n.f, e))
     }
   })
 
@@ -589,6 +603,22 @@ const PARTS = {
 
 // -- The page.
 
+// Let fast first reads settle together. Reveal slow ones with their usual
+// placeholders. Never hide an existing page on refresh or reconnect.
+function firstPaint(body) {
+  const reveal = () => {
+    observer.disconnect()
+    clearTimeout(deadline)
+    body.style.removeProperty('visibility')
+  }
+  const observer = new MutationObserver(() => {
+    if (!body.querySelector('.skeleton')) reveal()
+  })
+  const deadline = setTimeout(reveal, 120)
+  body.style.visibility = 'hidden'
+  observer.observe(body, { childList: true, subtree: true })
+}
+
 /**
  * A view open on a page: its head, its commands and its elements, its state, and the stream of the hub's `open` that keeps it up to date
  * (rendering.changes). It is the context its parts draw in: `set` and `apply` write the state, `reload` makes the calls of the view
@@ -628,6 +658,7 @@ export class Page {
     this.opened = { facet, view, input }
     this.memo.clear()
     this.state = undefined
+    if (!this.body.hasChildNodes()) firstPaint(this.body)
     put(this.body, skeleton('lines', 4))
     this.heading({ title: label ?? '', summary: undefined, actions: [] })
     let route = viewsRoute(env.model, facet)
@@ -663,7 +694,7 @@ export class Page {
           said = "The facet's own views aren't available; this is the hub's view of it."
           continue
         }
-        return this.fail(e, () => this.open({ facet, view, input, address, label }))
+        return this.fail(e, () => this.open({ facet, view, input, address, label, item }))
       }
     }
   }

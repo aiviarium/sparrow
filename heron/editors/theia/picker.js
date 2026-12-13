@@ -1,6 +1,6 @@
 // The same keyboard and filtering behaviour for every toolbar picker
 // (sparrow.heron.tools.theia.toolbar).
-import { el, icon, put } from '../../../go/cmd/sparrow/shell/dom.js'
+import { el, icon, overlayRoot, put } from '../../../go/cmd/sparrow/shell/dom.js'
 import { pickerRows } from './targets.js'
 
 export function picker(trigger, id, label, items, align) {
@@ -9,7 +9,7 @@ export function picker(trigger, id, label, items, align) {
     'aria-controls': id, 'aria-expanded': 'true', 'aria-autocomplete': 'list', autocomplete: 'off', spellcheck: false, autofocus: true })
   const popup = el('div', { class: 'hub-popover', popover: 'auto' },
     el('div', { class: 'hub-filter' }, icon('search'), input, el('kbd', {}, 'Esc')), list)
-  document.body.append(popup)
+  overlayRoot().append(popup)
   trigger.popoverTargetElement = popup
   trigger.setAttribute('aria-haspopup', 'listbox')
   trigger.setAttribute('aria-expanded', 'false')
@@ -63,10 +63,17 @@ export function picker(trigger, id, label, items, align) {
     const open = ev.newState === 'open'
     trigger.setAttribute('aria-expanded', String(open))
     if (open) {
+      popup.style.visibility = 'hidden'
       input.value = ''
       draw(false)
       window.addEventListener('resize', position)
-      requestAnimationFrame(() => { if (visible()) { position(); mark(active); input.focus({ preventScroll: true }) } })
+      requestAnimationFrame(() => {
+        if (!visible()) return
+        position()
+        popup.style.removeProperty('visibility')
+        mark(active)
+        input.focus({ preventScroll: true })
+      })
     } else {
       window.removeEventListener('resize', position)
       rows = []

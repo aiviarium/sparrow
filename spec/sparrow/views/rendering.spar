@@ -252,7 +252,7 @@ rendering: section {
     }
 
     collection_bulk: rule(parts.renderer) {
-      must {{ draw a collection's `bulk` commands while a person has chosen one or more of its entries, and make a bulk command's call once for each thing chosen, in the order the entries stand, with the thing at hand, as one press; let a person choose several entries of a collection with `bulk` and no `select` as if it had a `select` with `many` }}
+      must {{ draw a collection's `bulk` commands while a person has chosen one or more of its entries, and make a bulk command's call once for each thing chosen, in the order the entries stand, with the thing at hand, as one press. On failure stop and say how many calls have succeeded. Advise the person that submitting the selection again repeats them. Let a person choose several entries of a collection with `bulk` and no `select` as if it had a `select` with `many` }}
     }
 
     collection_groups: rule(parts.renderer) {
@@ -549,7 +549,7 @@ rendering: section {
     }
 
     loading: rule(parts.renderer) {
-      must {{ show, where the call of a `show`, `collection`, `record`, `content`, `metric`, a form's `load`, a field's `options` or a node's things or badge is made and has yielded nothing yet, that it's loading, in the element's place and in its shape, without moving what stands around it once it's filled }}
+      must {{ show, where the call of a `show`, `collection`, `record`, `content`, `metric`, a form's `load`, a field's `options` or a node's things or badge is made and has yielded nothing yet, that it's loading, in the element's place and in its shape, without moving what stands around it once it's filled. Let the first reads of a newly opened page settle together before painting its body, without waiting on a slow call or hiding content on later updates }}
     }
 
     empty_values: rule(parts.renderer) {

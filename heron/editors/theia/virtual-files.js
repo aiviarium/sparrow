@@ -210,5 +210,6 @@ export class ProjectFiles {
       const relative = uri.relative(resource)?.toString() ?? ''
       if (!excludes.some(glob => match(glob, relative))) this.changed.fire([{ type: changeTypes[kind], resource }])
     }
+    if (!signal.aborted) this.watchError.fire()
   }
 }

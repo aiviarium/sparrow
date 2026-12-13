@@ -116,6 +116,8 @@ test('watch only forwards changes in scope and stops at disposal and sign-out', 
     yield { path: '/south/old', kind: 'deleted' }
     yield { path: '/north/Read me.md', kind: 'changed' }
   })
+  let ended = 0
+  provider.onFileWatchError(() => ended++)
   const changes = []
   provider.onDidChangeFile(events => changes.push(...events))
   const watch = provider.watch(file.parent, { recursive: true, excludes: ['**/*.tmp'] })
@@ -125,6 +127,7 @@ test('watch only forwards changes in scope and stops at disposal and sign-out', 
   assert.equal(changes[0].type, FileChangeType.UPDATED)
   assert.equal(calls[0].reopen, true)
   assert.deepEqual(calls[0].input, { path: '/north', recursive: true })
+  assert.equal(ended, 1)
   watch.dispose()
   assert.equal(calls[0].signal.aborted, true)
   provider.watch(file.parent, { recursive: true })
@@ -132,6 +135,7 @@ test('watch only forwards changes in scope and stops at disposal and sign-out', 
   assert.equal(calls[1].signal.aborted, true)
   await new Promise(resolve => setImmediate(resolve))
   assert.equal(changes.length, 1)
+  assert.equal(ended, 1)
   provider.dispose()
 })
 

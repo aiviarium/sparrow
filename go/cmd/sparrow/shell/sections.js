@@ -12,6 +12,7 @@ export function watchSection({ model, nav, node, held, call, signal, entries }, 
   let view
   let plan
   let shown
+  let ended
   const to = opens(model, nav, node, { held })
 
   const dispose = () => {
@@ -19,11 +20,11 @@ export function watchSection({ model, nav, node, held, call, signal, entries }, 
     life.abort()
     reads?.abort()
   }
-  const publish = (next) => {
+  const publish = ({ error, ...next }) => {
     if (life.signal.aborted) return
     const generation = reads
     const current = () => !life.signal.aborted && !generation?.signal.aborted && shown === snapshot
-    const snapshot = { facet: to.facet, actions: [], entries: [], ...next, current }
+    const snapshot = { facet: to.facet, actions: [], entries: [], ...next, error: error ?? ended, current }
     shown = snapshot
     emit(snapshot)
   }
@@ -120,7 +121,12 @@ export function watchSection({ model, nav, node, held, call, signal, entries }, 
         replace(patched.view, patched.sets)
       } else if (update.view && (!plan || JSON.stringify(update.view) !== JSON.stringify(view))) replace(update.view)
     }
-    if (!view) fail(new Error('The hub sent no view.'))
+    if (!view) return fail(new Error('The hub sent no view.'))
+    if (life.signal.aborted || !plan) return
+    // Keep the last list and in-flight reads. A later result must still
+    // offer a reconnect until the person asks to open the view again.
+    ended = new Error('Live updates ended.')
+    if (shown?.current()) publish(shown)
   }
   if (signal?.aborted) dispose()
   else {

@@ -43,7 +43,9 @@ const gate = shellFile('index.html').match(/<section id="gate"[^]*?<\/section>/)
 const styles = shellFile('style.css')
 const start = styles.indexOf('*, *::before')
 if (start < 0) throw new Error('Missing shell base rules')
-const scope = '#gate, #toasts, .hub-toolbar, .hub-page, .hub-section, .hub-commands, .hub-popover, dialog.modal, .menu[popover]'
+// Scoped selectors match descendants. Keep the dialog, menu and gate
+// inside the scope so the rules for their outer boxes also apply.
+const scope = '.hub-overlays, .hub-toolbar, .hub-page, .hub-section, .hub-commands'
 writeFileSync(resolve(frontend, 'hub.css'), styles.slice(0, start) + '@scope (' + scope + ') {\n' + styles.slice(start) + '\n}')
 writeFileSync(index, readFileSync(index, 'utf8')
   .replace('<head>', '<head><link rel="icon" href="data:,"><link rel="stylesheet" href="./hub.css">')

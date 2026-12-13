@@ -152,3 +152,19 @@ test('permission loss withdraws a live section and cannot be undone by a stale r
   assert.equal(count, 2)
   watcher.dispose()
 })
+
+test('a section whose view ends keeps late rows and reports the end until reopened', async () => {
+  const s = source()
+  const view = read('builds.pipeline')
+  let finish
+  let last
+  const entries = () => new Promise(resolve => { finish = resolve })
+  const watcher = watchSection({ ...s, call: () => [{ view }], entries }, x => { last = x })
+  await flush()
+  finish({ entries: [{ id: 'b_1' }] })
+  await flush()
+  assert.equal(last.entries[0].id, 'b_1')
+  assert.match(last.error.message, /ended/)
+  watcher.dispose()
+  assert.equal(last.current(), false)
+})

@@ -112,7 +112,11 @@ func DeriveNodes(nf NavFacet) []NavNode {
 		}
 		c := e.Collection
 		nodes[0].Kind = NodeArea
-		nodes = append(nodes, NavNode{ID: c.ID, Kind: NodeCollection, Purpose: PurposeBrowse, Title: d.plainTitle(c.Call.Method), In: in, Collection: &c})
+		id := c.ID
+		if id == main.ID {
+			id = "collection." + id
+		}
+		nodes = append(nodes, NavNode{ID: id, Kind: NodeCollection, Purpose: PurposeBrowse, Title: d.plainTitle(c.Call.Method), In: in, Collection: &c})
 	}
 	for _, v := range slices.Sorted(maps.Keys(nf.Views)) {
 		if v != "" && nf.Views[v] == 0 {
