@@ -96,7 +96,7 @@ MapEntry = Path Eq Expr
 ParenExpr = LParen Expr RParen
 CastExpr = LParen Type RParen Expr
 BinaryExpr = lhs:Expr rhs:Expr
-UnaryExpr = KwNot? Minus? Expr
+UnaryExpr = KwNot? Minus? Expr Question?
 IfExpr = KwIf cond:Expr then:Code KwElse? else:Code? elseIf:IfExpr?
 ForExpr = KwFor Ident KwIn Expr Code
 

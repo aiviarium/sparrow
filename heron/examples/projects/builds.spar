@@ -82,50 +82,77 @@ acme_builds: sparrow.facet("acme.builds", version = "1.0.0", case = camel) {
 
   // A project's pipeline: its numbers, its builds a page at a time, and the
   // log of the one picked.
-  view("pipeline", {
-    title = "Pipeline",
-    icon = "workflow",
-    input = ProjectId,
-    width = wide,
-    state = [{name = "build", type = BuildId}],
-    actions = [
-      {form = {id = "start", call = {method = start_build, set = [{to = [project], from = {input = []}}]}, label = "Start a build", icon = "play",
-        emphasis = primary, present = dialog, fields = [{path = [ref], label = "Branch or tag"}],
-        result = {fields = [[id], [state]]}, write = [{state = "build", from = {item = [id]}}]}},
-    ],
-    body = [
-      {grid = {id = "stats", columns = 3, density = compact, body = [
-        {metric = {id = "total", call = {method = build_stats, set = [{to = [project], from = {input = []}}]}, path = [builds], label = "Builds"}},
-        {metric = {id = "passed", call = {method = build_stats, set = [{to = [project], from = {input = []}}]}, path = [passed], label = "Passed", of = [builds]}},
-        {metric = {id = "median", call = {method = build_stats, set = [{to = [project], from = {input = []}}]}, path = [median_duration], label = "Median time"}},
-      ]}},
-      {split = {id = "runs", panes = [
-        {id = "list", width = medium, body = [
-          {collection = {
-            id = "builds",
-            call = {method = list_builds, set = [{to = [project], from = {input = []}}]},
-            path = [builds], key = [id], layout = timeline, query = [query], search = true,
-            item = {title = [ref], status = [state], time = [started_at], badges = [[tests_failed]]},
-            filters = [{path = [state], label = "State"}],
-            page = {token = [page_token], next = [next_page_token]},
-            select = {state = "build"},
-            actions = [
-              {action = {id = "cancel", call = {method = cancel_build, set = [{to = [id], from = {item = [id]}}]}, label = "Cancel", icon = "circle-stop",
-                when = {compare = {source = {item = [state]}, value = "running"}}}},
-            ],
-            empty = "No builds yet: start one.",
-          }},
-        ]},
-        {id = "log", title = "Log", body = [
-          {show = {
-            id = "log-lines", when = {holds = {state = {name = "build"}}},
-            call = {method = build_log, set = [{to = [id], from = {state = {name = "build"}}}]},
-            display = {key = [n], fields = [[n], [text]]},
-          }},
-        ]},
-      ]}},
-    ],
-  })
+  @display("Pipeline")
+  pipeline: view(name = "pipeline", icon = "workflow", input = ProjectId, width = wide) {{
+    <state id="build" type={BuildId?} />
+    <actions>
+      <form
+        method="start_build"
+        id="start"
+        label="Start a build"
+        emphasis="primary"
+        icon="play"
+        present="dialog"
+      >
+        <bind field="project" value={input} />
+        <input field="ref" label="Branch or tag" />
+        <result fields={["id", "state"]} />
+        <success>
+          <set target={build} value={result.id} />
+        </success>
+      </form>
+    </actions>
+
+    <grid id="stats" columns={3} density="compact">
+      <metric call={build_stats(project = input)} id="total" label="Builds" path="builds" />
+      <metric
+        call={build_stats(project = input)}
+        id="passed"
+        label="Passed"
+        of="builds"
+        path="passed"
+      />
+      <metric
+        call={build_stats(project = input)}
+        id="median"
+        label="Median time"
+        path="median_duration"
+      />
+    </grid>
+    <split id="runs">
+      <pane id="list" width="medium">
+        <collection
+          call={list_builds(project = input)}
+          id="builds"
+          empty="No builds yet: start one."
+          key="id"
+          layout="timeline"
+          path="builds"
+          query="query"
+          search
+          select={build}
+        >
+          <entry title="ref" badges={["tests_failed"]} status="state" time="started_at" />
+          <filter field="state" label="State" />
+          <views.page next="next_page_token" token="page_token" />
+          <actions>
+            <button
+              call={cancel_build(id = item.id)}
+              id="cancel"
+              label="Cancel"
+              icon="circle-stop"
+              when={item.state == "running"}
+            />
+          </actions>
+        </collection>
+      </pane>
+      <pane id="log" title="Log">
+        <value call={build_log(id = build)} id="log-lines" when={holds(build)}>
+          <display fields={["n", "text"]} key="n" />
+        </value>
+      </pane>
+    </split>
+  }}
 
   nav("project-builds", {kind = collection, for = {kind = "project", facet = "acme.projects"}, title = "Builds", icon = "hammer",
     purpose = operate, keywords = ["ci", "pipeline"],

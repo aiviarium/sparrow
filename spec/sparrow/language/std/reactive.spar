@@ -1,0 +1,25 @@
+@display("std/reactive")
+reactive: feature {
+  | The values a document keeps and computes, and the markup that shows its parts by
+  | them. A Sparrow view is written with it through `std/views`, which re-exports it, and
+  | Heron's `std/site` shares its conditions, repetition and tabs: its `if`, `else`, `for`,
+  | `tabs` and `tab` each extend this package's kind of that name.
+  |
+  | An `Expression` is a Sparrow expression whose names and types the projection
+  | checks where it knows the facet, enclosing item and result in scope.
+  |
+  | Its surface is declared in `std/reactive/package.spar`: `state`, `read` and `derived`,
+  | each a [value kind](#language.schemas.bound_names.value_kind_term) whose nodes a body
+  | names, `if` and `else`, `for`, whose `as` [binds](#language.schemas.bound_names.binds_term)
+  | the item, and `tabs` and `tab`. What a view does with them is specified in
+  | [reactive markup](#sparrow.views.reactive).
+
+  reactive_values: rule(system.checker) {
+    must {{ read `name: state(Type, initial = value)`, `name: read(call)` and `name: derived(expression)`, and the elements `<state id="name" type={Type} initial={value}/>`, `<read id="name" call={call}/>` and `<derived id="name" value={expression}/>`, as nodes named `name` of the body they stand in }}
+    then {{ structure and markup declare the same values, and the expressions, inserts and attributes below them name them }}
+  }
+
+  optional_type_argument: rule(system.checker) {
+    must {{ take the type of a state as an expression, an optional one as `T?` and a list as `List(T)` }}
+  }
+}

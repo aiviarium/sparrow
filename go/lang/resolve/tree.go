@@ -367,6 +367,33 @@ type Package struct {
 	Node *Node
 	// Git is the import of a package installed from git, or nil.
 	Git *GitImport
+	// Reexports are the packages its package node names in `reexports`,
+	// among those it imports: a tree that imports it sees their names too,
+	// after its own.
+	Reexports []*Package
+}
+
+// visible calls f for the package and each package it re-exports, however
+// deep, once each, until f returns false.
+func (p *Package) visible(f func(*Package) bool) bool {
+	seen := map[*Package]bool{}
+	var walk func(*Package) bool
+	walk = func(q *Package) bool {
+		if q == nil || seen[q] {
+			return true
+		}
+		seen[q] = true
+		if !f(q) {
+			return false
+		}
+		for _, r := range q.Reexports {
+			if !walk(r) {
+				return false
+			}
+		}
+		return true
+	}
+	return walk(p)
 }
 
 // Display names a package in a message: its package node's name and
@@ -383,8 +410,18 @@ func (p *Package) Display() string {
 }
 
 // Lookup returns a name the package makes visible: its root's named nodes,
-// and the members of its `package` nodes.
+// the members of its `package` nodes, and the names of the packages it
+// re-exports.
 func (p *Package) Lookup(name string) *Node {
+	var out *Node
+	p.visible(func(q *Package) bool {
+		out = q.lookupOwn(name)
+		return out == nil
+	})
+	return out
+}
+
+func (p *Package) lookupOwn(name string) *Node {
 	if p.Tree == nil {
 		return nil
 	}
@@ -404,15 +441,19 @@ func (p *Package) Lookup(name string) *Node {
 
 // each calls f for every node the package makes visible under a name: a
 // root node, then members of its package nodes, as `http` is both std/http's
-// package node and its annotation.
+// package node and its annotation; then those of the packages it re-exports.
 func (p *Package) each(name string, f func(*Node) bool) bool {
+	if p.Tree != nil && p.Alias != "" && name == p.Alias && !f(p.Tree.Root) {
+		return false
+	}
+	return p.visible(func(q *Package) bool { return q.eachOwn(name, f) })
+}
+
+func (p *Package) eachOwn(name string, f func(*Node) bool) bool {
 	if p.Tree == nil {
 		return true
 	}
 	root := p.Tree.Root
-	if p.Alias != "" && name == p.Alias && !f(root) {
-		return false
-	}
 	if c := root.Child(name); c != nil && !eachSignature(c, f) {
 		return false
 	}
@@ -449,21 +490,24 @@ func (p *Package) Each(name string, f func(*Node) bool) { p.each(name, f) }
 func (p *Package) EachName(f func(name string, n *Node)) { p.names(f) }
 
 func (p *Package) names(f func(string, *Node)) {
-	if p.Tree == nil {
-		return
-	}
-	for _, c := range p.Tree.Root.Children {
-		if c.Name != "" {
-			f(c.Name, c)
+	p.visible(func(q *Package) bool {
+		if q.Tree == nil {
+			return true
 		}
-		if isPackageNode(c) {
-			for _, m := range c.Children {
-				if m.Name != "" {
-					f(m.Name, m)
+		for _, c := range q.Tree.Root.Children {
+			if c.Name != "" {
+				f(c.Name, c)
+			}
+			if isPackageNode(c) {
+				for _, m := range c.Children {
+					if m.Name != "" {
+						f(m.Name, m)
+					}
 				}
 			}
 		}
-	}
+		return true
+	})
 }
 
 // isPackageNode reports whether a root node declares a package, as in

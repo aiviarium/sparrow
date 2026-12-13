@@ -2,6 +2,7 @@ include(
   "./descriptions.spar",
   "./model.spar",
   "./state.spar",
+  "./reactive.spar",
   "./serving.spar",
   "./derived.spar",
   "./navigation.spar",
@@ -53,9 +54,8 @@ no_layout: nongoal {{
 }}
 
 no_code: nongoal {{
-  Scripts, expressions or templates in a view. Its conditions compare values at hand with
-  literals, and nothing else in it computes. What it can't say is a gap in the description,
-  filled by a new element in a later version, or drawn by [code](#views.code) the facet
+  Executable programs in a view. A renderer evaluates only the typed value operations
+  that the interface defines. Code assets require separate approval.
   brings as an asset and the view names.
 }}
 

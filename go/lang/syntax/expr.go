@@ -126,10 +126,26 @@ func (p *parser) postfix() {
 			p.tok(Dot, 1)
 			p.tok(Ident, p.identLen())
 			p.wrap(m, FieldExpr)
+		case p.peek(0) == '?' && p.optionalAhead():
+			// A type made optional where a value stands, as the type
+			// argument of state(ReadingId?).
+			p.tok(Question, 1)
+			p.wrap(m, UnaryExpr)
+			return
 		default:
 			return
 		}
 	}
+}
+
+// optionalAhead reports whether the `?` at the cursor ends a value inside
+// brackets: a `,` or a closing bracket follows it, after spaces.
+func (p *parser) optionalAhead() bool {
+	switch p.nextNonSpace(1) {
+	case ',', ')', ']', '}':
+		return true
+	}
+	return false
 }
 
 // primary parses one primary expression and reports whether calls and

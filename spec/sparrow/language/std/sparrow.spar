@@ -13,7 +13,12 @@ sparrow: feature {
   | `view(name, value)`, `nav(id, value)` and `views_from(name)` statements of a facet, with
   | the `View` and `NavNode` types of `sparrow.views` they're checked against, and the
   | `view_assets` argument that writes a facet's views as assets
-  | ([descriptions and views](#language.apis.sparrow.descriptions)).
+  | ([descriptions and views](#language.apis.sparrow.descriptions)). 3.1 adds a declared view,
+  | `tonight: view(name = "") { … }`, named after its declaration unless `name` says
+  | otherwise, with an optional `input`, which [binds](#language.schemas.bound_names.binds_term)
+  | `input` in it, `width` and `fill`, and the state, reads, derived values and markup of
+  | [std/views](#language.std.views) in its body or text; a facet takes the `element`
+  | declarations of `std/views` too. A view written as a map means what it did.
   | The `facet` and `interface` kinds and their `service` blocks, their `method` and
   | `notification` entries, the `tag` placement, the facet's `tag`, `type_id`, `sigil`,
   | `sparse`, `reserved`, `retired`, `code`, `annotation` and `method_annotation`

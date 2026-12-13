@@ -11,6 +11,9 @@ schema: feature {
   | [Fragments](#language.schemas.funcs_and_templates.fragments), with the [fragment file](#language.core_format.files.fragment_file) a fragment's
   | `source` names. The `directive` flag and the `import` and
   | `include` kinds it marks are specified in [Directives](#language.core_format.imports.directives).
+  | Version 1.2 adds the `binds` flag, a kind's `value` argument and the kinds that extend
+  | `kind`, specified in [Bound names and values](#language.schemas.bound_names), and a
+  | package's `reexports`, specified in [re-exported packages](#language.core_format.imports.packages.reexported_packages).
   | Its types are specified where their behaviour is:
   |
   | | Export                  | Specified in                                                                                                |

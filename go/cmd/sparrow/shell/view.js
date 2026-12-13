@@ -556,12 +556,16 @@ const ID_RE = /^[A-Za-z0-9_.-]{1,64}$/
 const LITERALS = { bool: 'boolean', int: 'integer', text: 'string' }
 
 // The value a source reaches, with its schema, or the problem. A literal alone has the type of its kind; the part of a value that is absent has no value.
-function sourceAt(m, from, at) {
+// `typeOnly` checks a source and gives its schema with no value, so a read it names isn't made. A read with no value
+// yet, or one that failed, throws `Waiting` (sparrow.views.reactive.dependencies).
+function sourceAt(m, from, at, typeOnly = false) {
   const [k] = Object.keys(from ?? {})
   if (k === 'value') {
     const [[t, v]] = Object.entries(from.value)
     return { schema: { type: LITERALS[t] }, value: v }
   }
+  if (k === 'read') return at.reads instanceof ReadScope ? at.reads.read(m, from.read, typeOnly) : { error: `the read ${from.read?.name} is in a view without reads` }
+  if (k === 'compute') return computeAt(m, from.compute, at, typeOnly)
   let src
   let path
   if (k === 'state') {
@@ -635,11 +639,18 @@ export const writeState = (state, name, value) => (state[name] ? { ...state, [na
  * (writes, write_timing); `{error}` where one doesn't resolve. A write with no `from` unsets.
  */
 export function applyWrites(m, state, writes = [], at = {}) {
+  return writeValues(m, state, writes, at, false)
+}
+
+// During planning, resolve the sources into a temporary state in write order. Let the enclosing node
+// wait for any missing read before offering the command. The real writes use the values at execution.
+function writeValues(m, state, writes, at, planning) {
   let st = state
   for (const w of writes) {
     const s = st[w.state]
     if (!s) return { error: `the state ${w.state} isn't declared` }
-    const r = w.from ? take(m, s.schema, w.from, { ...at, state: st }, undefined) : {}
+    const value = () => w.from ? take(m, s.schema, w.from, { ...at, state: st }, undefined) : {}
+    const r = planning ? value() : waiting(value, (e) => ({ error: e.message }))
     if (r.error) return { error: `a write to ${w.state}: ${r.error}` }
     st = writeState(st, w.state, r.v)
   }
@@ -689,6 +700,391 @@ export function test(m, cond, at = {}) {
   throw new Error("a condition of a kind this renderer doesn't know")
 }
 
+// -- Reads and computed values (sparrow.views.reactive).
+//
+// A view declares its reads, each a name and a call; a source `{read: {name, path}}` reaches the value of one, and
+// `{compute: {op, args}}` computes from other sources. A read is made only where an active element's source needs it
+// (dependencies): planning a view with a `ViewReads` finds which ones, by evaluating its sources. Once a read answers,
+// the host plans the view again.
+
+/** What a source needs and doesn't have yet: a read still on its way, or one that failed (`problem`). */
+class Waiting extends Error {
+  constructor(read, problem) {
+    super(problem ? `the read ${read} failed: ${problem.detail || words(problem.code ?? 'error')}` : `the read ${read} has no value yet`)
+    this.read = read
+    this.problem = problem
+  }
+}
+
+// What `fn` gives, or what `or` makes of the Waiting it throws.
+function waiting(fn, or) {
+  try {
+    return fn()
+  } catch (e) {
+    if (e instanceof Waiting) return or(e)
+    throw e
+  }
+}
+
+// A pending condition hides or disables its element. A rejected one explains the failure there.
+function condition(m, cond, at) {
+  return waiting(() => test(m, cond, at), (e) => {
+    if (e.problem) throw e
+    return false
+  })
+}
+
+// The node in place of an element whose source waits: loading, or the read's failure.
+const waitNode = (e) => (e.problem ? { t: 'note', text: e.message, read: e.read, problem: e.problem } : { t: 'note', text: 'Loading…', read: e.read, loading: true })
+
+/** Whether a method is a read a view may make by itself (typed_bindings): idempotent, of effect read, with one value in and one out, no bytes. */
+const safeRead = (me) => me.idempotent && me.effect === 'read' && !me.inStream && !me.outStream && !me.download && me.upload === undefined
+
+// Whether an input lacks what its call needs: a required field, however deep, or the whole of a required one. A list
+// or a map absent is empty.
+function missing(m, s, v) {
+  const u = shape(m, s)
+  const k = kind(u)
+  if (k === 'struct' && v === undefined && !u.required?.length) return false
+  if (v === undefined || v === null) return !['unit', 'list', 'map'].includes(k) && !s?.anyOf?.some((x) => x.type === 'null')
+  if (k !== 'struct') return false
+  return members(m, u).some(([name, , c]) => (v[name] === undefined ? (u.required ?? []).includes(name) && missing(m, c, undefined) : missing(m, c, v[name])))
+}
+
+const same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null)
+
+// The ways into a ViewReads that planning uses, and no one else.
+let readUse, readTouch, readSweep
+
+/**
+ * The reads of one open view (sparrow.views.reactive.dependencies): `run(method, input, signal)` makes a call, and
+ * `changed()` is called, once for any number of reads that answer together, where the view is to be planned again. A
+ * read is shared by every source that names it with the same input, made only where a plan needs it, and dropped,
+ * its call aborted, where two plans in a row don't. An answer that comes after its read was dropped, made again or
+ * disposed is ignored; one equal to the value before changes nothing.
+ */
+export class ViewReads {
+  #run
+  #changed
+  #entries = new Map()
+  #epoch = 0
+  #disposed = false
+  #queued = false
+
+  static {
+    readUse = (r, name, me, input) => r.#use(name, me, input)
+    readTouch = (r, e) => { e.seen = r.#epoch }
+    readSweep = (r) => r.#sweep()
+  }
+
+  constructor(run, changed) {
+    this.#run = run
+    this.#changed = changed
+  }
+
+  /** Whether any read is on its way. */
+  get busy() {
+    return [...this.#entries.values()].some((e) => e.ctl)
+  }
+
+  /** The reads of these names made again, of all where none are named; each keeps its value until the answer replaces it, unless the answer says access is lost. */
+  refresh(names) {
+    const want = names && new Set(names)
+    for (const e of this.#entries.values()) if (!want || want.has(e.name)) this.#fetch(e)
+  }
+
+  /** Every read stopped and forgotten; `changed` isn't called again. */
+  dispose() {
+    this.#disposed = true
+    for (const e of this.#entries.values()) e.ctl?.abort()
+    this.#entries.clear()
+  }
+
+  // The entry of a read for its input, made where there is none.
+  #use(name, me, input) {
+    if (this.#disposed) return { status: 'loading' }
+    const key = JSON.stringify([name, me.id, input ?? null])
+    let e = this.#entries.get(key)
+    if (!e) {
+      e = { key, name, me, input, status: 'loading' }
+      this.#entries.set(key, e)
+      this.#fetch(e)
+    }
+    e.seen = this.#epoch
+    return e
+  }
+
+  // After a plan: the reads neither it nor anything since the plan before used are dropped.
+  #sweep() {
+    for (const [key, e] of this.#entries) {
+      if (e.seen >= this.#epoch) continue
+      e.ctl?.abort()
+      this.#entries.delete(key)
+    }
+    this.#epoch++
+  }
+
+  #fetch(e) {
+    e.ctl?.abort()
+    const ctl = (e.ctl = new AbortController())
+    const live = () => !this.#disposed && e.ctl === ctl && this.#entries.get(e.key) === e
+    Promise.resolve()
+      .then(() => (live() ? this.#run(e.me, e.input, ctl.signal) : ctl))
+      .then((v) => {
+        if (v === ctl || !live()) return
+        e.ctl = undefined
+        const kept = e.status === 'ready' && same(e.value, v)
+        Object.assign(e, { status: 'ready', value: v, error: undefined })
+        if (!kept) this.#notify()
+      }, (err) => {
+        if (!live()) return
+        e.ctl = undefined
+        const p = err?.problem ?? { detail: err?.message ?? String(err) }
+        if (e.status === 'ready' && !lostAccess(p)) { e.error = p; return } // a refresh that fails keeps what was shown (identity)
+        Object.assign(e, { status: 'failed', value: undefined, error: p })
+        this.#notify()
+      })
+  }
+
+  #notify() {
+    if (this.#queued || this.#disposed) return
+    this.#queued = true
+    queueMicrotask(() => {
+      this.#queued = false
+      if (!this.#disposed) this.#changed()
+    })
+  }
+}
+
+// The reads of one plan of a view: its declarations, the ViewReads that makes them, if any, and the view's input and
+// state, in which a read's call is filled (typed_bindings). Its fields are its own, so a copy of a node's `at` carries
+// none of it.
+class ReadScope {
+  #f
+  #decls
+  #live
+  #scope
+  #memo = new Map()
+  #stack = new Set()
+
+  constructor(f, decls, live, scope) {
+    this.#f = f
+    this.#decls = Array.isArray(decls) ? decls : []
+    this.#live = live
+    this.#scope = scope
+  }
+
+  has(name) {
+    return this.#decls.some((d) => d?.name === name)
+  }
+
+  read(m, x, typeOnly) {
+    const name = x?.name
+    const path = x?.path ?? []
+    const ds = this.#decls.filter((d) => d?.name === name)
+    if (ds.length !== 1) return { error: ds.length ? `the read ${name} is declared twice` : `the read ${name} isn't declared` }
+    const me = this.#f.methods[ds[0].call?.method]
+    if (!me) return { error: `the read ${name} calls a method the facet doesn't have` }
+    if (!safeRead(me)) return { error: `the read ${name} calls ${me.title}, which isn't a read a view makes by itself` }
+    const t = typeAt(m, me.output, path)
+    if (!t) return { error: `[${path}] leads nowhere from the read ${name}` }
+    if (typeOnly) return { schema: t.schema }
+    const r = this.#resolve(m, ds[0], me)
+    if (r.error) return r
+    const e = r.entry
+    if (!e) return { schema: t.schema, value: undefined } // suspended: its call lacks what it needs
+    if (e.status === 'loading') throw new Waiting(name)
+    if (e.status === 'failed') throw new Waiting(name, e.error)
+    return { schema: t.schema, value: valueAt(m, me.output, e.value, path) }
+  }
+
+  // The entry of a read for the input its call is filled with now; none where it lacks what it needs.
+  #resolve(m, d, me) {
+    const hit = this.#memo.get(d.name)
+    if (hit) {
+      if (hit.entry && this.#live) readTouch(this.#live, hit.entry)
+      return hit
+    }
+    if (!this.#live) return { error: `the read ${d.name} needs a renderer that makes reads` }
+    if (this.#stack.has(d.name)) return { error: `the read ${d.name} depends on itself` }
+    this.#stack.add(d.name)
+    try {
+      const r = fill(m, me.input, d.call.set, { ...this.#scope, reads: this })
+      const out = r.error ? { error: `the read ${d.name}: ${r.error}` } : missing(m, me.input, r.input) ? {} : { entry: readUse(this.#live, d.name, me, r.input) }
+      this.#memo.set(d.name, out)
+      return out
+    } finally {
+      this.#stack.delete(d.name)
+    }
+  }
+}
+
+// The operations a view computes with (sparrow.views.reactive.operations), with the least and most arguments each takes.
+const OPS = {
+  null: [0, 0], not: [1, 1], size: [1, 1], if: [3, 3], '-': [1, 2], '/': [2, 2], '%': [2, 2],
+  '+': [2, Infinity], '*': [2, Infinity], and: [2, Infinity], or: [2, Infinity],
+  '==': [2, 2], '!=': [2, 2], '<': [2, 2], '<=': [2, 2], '>': [2, 2], '>=': [2, 2],
+}
+const INT = { type: 'integer' }
+const BOOL = { type: 'boolean' }
+
+class Bad extends Error {}
+
+// The type of a computation and, unless `typeOnly`, its value, or the problem (operations): its arguments are checked
+// first, all of them, and only those the value needs are evaluated, so an alternative not taken reads nothing. A
+// literal beside a typed value reads as that value's type. An absent operand of arithmetic leaves the result absent, as
+// does a division by zero or a result no number holds.
+function computeAt(m, x, at, typeOnly) {
+  const op = x?.op
+  const args = Array.isArray(x?.args) ? x.args : []
+  const arity = Object.hasOwn(OPS, op) ? OPS[op] : undefined
+  if (!arity) return { error: `${JSON.stringify(op)} is no operation a view computes` }
+  if (args.length < arity[0] || args.length > arity[1]) return { error: `${op} takes ${arity[0] === arity[1] ? arity[0] : `${arity[0]} or more`} arguments, not ${args.length}` }
+  const ts = args.map((a) => sourceAt(m, a, at, true))
+  const bad = ts.find((t) => t.error)
+  if (bad) return { error: `${op}: ${bad.error}` }
+  // A literal beside a typed value reads as its type.
+  const lits = []
+  if (args.length === 2 || op === 'if') {
+    const [i, j] = op === 'if' ? [1, 2] : [0, 1]
+    for (const [a, b] of [[i, j], [j, i]]) {
+      if (!args[a].value || args[b].value) continue
+      if (kind(shape(m, ts[b].schema)) === 'unit') continue
+      const lit = literal(m, ts[b].schema, args[a].value)
+      if (!lit) return { error: `${op}: the literal ${JSON.stringify(args[a].value)} doesn't read as the value beside it` }
+      lits[a] = lit.v
+      ts[a] = { schema: ts[b].schema }
+    }
+  }
+  const ks = ts.map((t) => kind(shape(m, t.schema)))
+  const all = (k) => ks.every((x) => x === k)
+  const comparable = () => sig(m, ts[0].schema) === sig(m, ts[1].schema)
+  let schema
+  switch (op) {
+    case 'null': schema = { type: 'null' }; break
+    case 'not': case 'and': case 'or':
+      if (!all('bool')) return { error: `${op} takes bools` }
+      schema = BOOL
+      break
+    case '==': case '!=':
+      if (!comparable() && !ks.includes('unit')) return { error: `${op} compares values of different types` }
+      schema = BOOL
+      break
+    case '<': case '<=': case '>': case '>=':
+      if (!comparable() || !['number', 'text', 'enum'].includes(ks[0])) return { error: `${op} orders numbers, texts or values of one enum alike` }
+      schema = BOOL
+      break
+    case '+': case '-': case '*': case '/': case '%':
+      if (op === '+' && all('text')) { schema = { type: 'string' }; break }
+      if (!all('number')) return { error: `${op} takes numbers${op === '+' ? ', or texts' : ''}` }
+      schema = ts.every((t) => shape(m, t.schema).type === 'integer') ? INT : { type: 'number' }
+      break
+    case 'size':
+      if (!['list', 'map', 'text', 'bytes'].includes(ks[0])) return { error: 'size takes a list, a map, a text or bytes' }
+      schema = { type: 'integer', minimum: 0 }
+      break
+    case 'if':
+      if (ks[0] !== 'bool') return { error: 'if takes a bool first' }
+      if (sig(m, ts[1].schema) !== sig(m, ts[2].schema) && ks[1] !== 'unit' && ks[2] !== 'unit') return { error: 'if gives values of different types' }
+      schema = ks[1] === 'unit' ? ts[2].schema : ts[1].schema
+      break
+  }
+  if (typeOnly) return { schema }
+  const val = (i) => {
+    if (i in lits) return lits[i]
+    const r = sourceAt(m, args[i], at)
+    if (r.error) throw new Bad(r.error)
+    return r.value ?? undefined
+  }
+  try {
+    return { schema, value: evaluate(m, op, args.length, ts, schema, val) }
+  } catch (e) {
+    if (e instanceof Bad) return { error: `${op}: ${e.message}` }
+    throw e
+  }
+}
+
+// The value of an operation whose types are checked, `val(i)` the value of its i-th argument.
+function evaluate(m, op, n, ts, schema, val) {
+  const each = (fn) => Array.from({ length: n }, (_, i) => fn(i))
+  const order = (a, b) => (kind(shape(m, ts[0].schema)) === 'enum' ? shape(m, ts[0].schema).enum.indexOf(a) - shape(m, ts[0].schema).enum.indexOf(b) : typeof a === 'string' ? byPoints(a, b) : a - b)
+  switch (op) {
+    case 'null': return undefined
+    case 'not': return val(0) !== true
+    case 'and': for (let i = 0; i < n; i++) if (val(i) !== true) return false; return true
+    case 'or': for (let i = 0; i < n; i++) if (val(i) === true) return true; return false
+    case '==': return same(val(0), val(1))
+    case '!=': return !same(val(0), val(1))
+    case '<': case '<=': case '>': case '>=': {
+      const [a, b] = [val(0), val(1)]
+      if (a === undefined || b === undefined) return false
+      const d = order(a, b)
+      return { '<': d < 0, '<=': d <= 0, '>': d > 0, '>=': d >= 0 }[op]
+    }
+    case 'size': {
+      const v = val(0)
+      if (v === undefined) return 0
+      if (kind(shape(m, ts[0].schema)) === 'bytes') return bytesLength(v)
+      return typeof v === 'string' ? [...v].length : Array.isArray(v) ? v.length : Object.keys(v).length
+    }
+    case 'if': return val(0) === true ? val(1) : val(2)
+  }
+  const vs = each(val)
+  if (vs.some((v) => v === undefined)) return undefined
+  if (schema.type === 'string') return vs.join('')
+  const int = schema.type === 'integer'
+  let r
+  switch (op) {
+    case '+': r = vs.reduce((a, b) => a + b); break
+    case '*': r = vs.reduce((a, b) => a * b); break
+    case '-': r = n === 1 ? -vs[0] : vs[0] - vs[1]; break
+    case '/': r = vs[1] === 0 ? undefined : int ? Math.trunc(vs[0] / vs[1]) : vs[0] / vs[1]; break
+    case '%': r = vs[1] === 0 ? undefined : vs[0] % vs[1]; break
+  }
+  return r === undefined || (int ? !Number.isSafeInteger(r) : !Number.isFinite(r)) ? undefined : r + 0 // no -0
+}
+
+// Inserted data as Markdown that reads as the text alone (operations: inserted values are data).
+const literalMarkdown = (s) => s.replace(/\s*\r?\n\s*/g, ' ').replace(/[\\`*_~[\]()!<>&#+\-.|{}=]/g, '\\$&')
+
+// The Markdown parts make (text_parts): a text literal as it is authored, any other source as its value's text, escaped.
+function partsText(m, parts, at) {
+  return parts.map((p) => {
+    if (p?.value && 'text' in p.value) return p.value.text
+    const r = sourceAt(m, p, at)
+    if (r.error) throw new Error(r.error)
+    return literalMarkdown(format(m, r.schema, r.value))
+  }).join('')
+}
+
+// The elements a template draws (Display.template): those of its `each` for every item its source holds, in place of
+// the display, each slotted under the item's key, so a renderer keeps an item's nodes where items move, come or go
+// (identity). An item with no key is slotted by its place.
+function template(m, f, x, at, slot) {
+  const r = x.from ? sourceAt(m, x.from, at) : at.item ?? { error: 'a template without a source has no item at hand' }
+  if (r.error) throw new Error(r.error)
+  const d = x.display
+  const path = d.path ?? []
+  const part = typeAt(m, r.schema, path)
+  if (!part) throw new Error(`the display's path [${path}] leads nowhere`)
+  const list = kind(shape(m, part.schema)) === 'list'
+  const item = list ? itemsOf(m, part.schema) : part.schema
+  if (d.key && !typeAt(m, item, d.key)) throw new Error(`the template's key [${d.key}] leads nowhere from its items`)
+  const v = valueAt(m, r.schema, r.value, path)
+  const items = list ? v ?? [] : v === undefined ? [] : [v]
+  const seen = new Map()
+  const out = []
+  items.forEach((value, i) => {
+    const k = d.key ? valueAt(m, item, value, d.key) : undefined
+    let name = k === undefined ? `#${i}` : JSON.stringify(k)
+    const nth = seen.get(name) ?? 0
+    seen.set(name, nth + 1)
+    if (nth) name += `~${nth}`
+    for (const { id: _, ...n } of plan(m, f, d.each ?? [], { ...at, item: { schema: item, value } })) out.push({ ...n, slot: `${slot}[${name}]${n.slot}` })
+  })
+  return out
+}
+
 // A call's input, filled from what is at hand.
 function fill(m, s, set = [], at) {
   let input
@@ -722,8 +1118,14 @@ function resolveCall(m, f, c, at) {
   return { me, ...fill(m, me.input, c.set, at) }
 }
 
-// What a node reads its value from: the result of its call, or the item at hand.
-function source(m, f, call, at, what) {
+// What a node reads its value from: the result of its call, the value of its `from`, or the item at hand.
+function source(m, f, x, at, what) {
+  const call = x.call
+  if (x.from) {
+    if (call) return { error: `${what} has both a call and a source` }
+    const r = sourceAt(m, x.from, at)
+    return r.error ? r : { schema: r.schema, value: r.value }
+  }
   if (!call) return at.item ? { schema: at.item.schema, value: at.item.value } : { error: `${what} without a call has no item at hand` }
   const c = resolveCall(m, f, call, at)
   if (c.error) return c
@@ -751,7 +1153,13 @@ export function commands(m, f, elements = [], at = {}) {
 }
 
 /** What a node says of itself apart from the elements it holds: whether the node it was is the one it is. */
-const sigOf = (t, x, n, at) => JSON.stringify([n.t, n.text, Object.fromEntries(Object.entries(x ?? {}).filter(([k]) => !CHILDREN[t]?.includes(k))), n.t === 'link' ? n.input?.value : (n.input ?? n.base), n.entries?.map((e) => e.name), n.enabled, at.item?.value])
+// A node whose value comes `from` a source says that value too, as it may come of state or a read, and one whose text
+// or label is made of parts says what they make.
+const sigOf = (t, x, n, at) => JSON.stringify([n.t, n.text, Object.fromEntries(Object.entries(x ?? {}).filter(([k]) => !CHILDREN[t]?.includes(k))), n.t === 'link' ? n.input?.value : (n.input ?? n.base), n.entries?.map((e) => e.name), n.enabled, at.item?.value, ...(x?.parts ? [n.label] : []), ...(x?.from && !n.me ? [n.value] : []),
+  ...(n.t === 'tabs' ? [n.tabs.map(({ slot, title, icon }) => [slot, title, icon])] : []),
+  ...(n.t === 'menu' ? [n.items.map((item) => item.sig)] : []),
+  ...(n.capability ? [n.arguments] : []),
+])
 
 /**
  * The elements of a view as what to draw, one node each, and notes where one doesn't resolve. An element whose `when` is
@@ -759,7 +1167,7 @@ const sigOf = (t, x, n, at) => JSON.stringify([n.t, n.text, Object.fromEntries(O
  * else its kind, its method and how many of them came before it, and a `sig`, which changes with whatever the node
  * itself says, apart from the elements it holds.
  */
-export function plan(m, f, elements, at = {}) {
+export function plan(m, f, elements, at = {}, deferTabs = false) {
   const out = []
   const seen = new Map()
   for (const el of elements) {
@@ -771,11 +1179,16 @@ export function plan(m, f, elements, at = {}) {
     seen.set(base, nth + 1)
     const slot = id === undefined ? `${base}~${nth}` : base
     try {
-      if (x?.when && !test(m, x.when, at)) continue
-      const n = element(m, f, el, at)
-      if (n) out.push({ ...n, slot, ...(id === undefined ? {} : { id }), sig: sigOf(t, x, n, at) })
+      if (x?.when && !condition(m, x.when, at)) continue // shown once what it tests is known
+      if (t === 'show' && x?.display?.template && !x.call) {
+        out.push(...template(m, f, x, at, slot))
+        continue
+      }
+      const n = element(m, f, el, at, deferTabs)
+      if (n) out.push(Object.assign(n, { slot, ...(id === undefined ? {} : { id }), sig: sigOf(t, x, n, at) }))
     } catch (e) { // an element this renderer can't read stays in its place, and the others stand (call_errors)
-      out.push({ ...note(`an element can't be drawn: ${e.message}`), slot, sig: e.message })
+      if (e instanceof Waiting) out.push({ ...waitNode(e), slot, ...(id === undefined ? {} : { id }), sig: e.message })
+      else out.push({ ...note(`an element can't be drawn: ${e.message}`), slot, sig: e.message })
     }
   }
   return out
@@ -888,52 +1301,155 @@ function core(list, memo) {
 // Whether a stack's body is a portable baseline (portable_baseline): not empty, and core however deep.
 const portable = (body, memo) => Array.isArray(body) && body.length > 0 && core(body, memo)
 
-// The elements of a list with each stack's enhancement chosen, and whether the renderer draws every one of them.
-function settle(list, supports, memo) {
+// The elements of a list with each stack's enhancement chosen and each element the renderer doesn't draw expanded, and
+// whether the renderer draws every one of them as it is.
+function settle(list, c) {
   let ok = true
-  const out = list.map((el) => {
-    const r = settleOne(el, supports, memo)
+  const out = []
+  for (const el of list) {
+    const r = settleOne(el, c)
     ok &&= r.ok
-    return r.el
-  })
+    if (r.els) out.push(...r.els)
+    else out.push(r.el)
+  }
   return { list: out, ok }
 }
 
 // One element with its stacks' enhancements chosen, in every list of elements it holds: a stack's first branch with a
-// body, whose requirements the renderer meets and all of whose elements it draws, else its body (enhancement_chosen),
-// its enhancements ignored where its body isn't a portable baseline (no_baseline); and whether the renderer draws all it
-// holds.
-function settleOne(el, supports, memo) {
+// body, whose requirements the renderer meets and all of whose elements it draws as they are, else its body
+// (enhancement_chosen), its enhancements ignored where its body isn't a portable baseline (no_baseline); an element of a
+// variant the renderer doesn't draw as its portable expansion (expansion), which counts as not drawn, so a branch that
+// needs one is passed over for the next; and whether the renderer draws all it holds.
+function settleOne(el, c) {
+  const { supports, memo } = c
   const [t] = Object.keys(el ?? {})
   const x = el?.[t]
   if (!x || typeof x !== 'object') return { el, ok: supports.has(t) }
+  if (t === 'stack' && x.capability) {
+    const { capability, arguments: args, ...rest } = x
+    if (!RENDERS.has(capability) && supports.has(capability) && portable(x.body, memo)) {
+      return { el: { stack: { ...rest, capability, arguments: args } }, ok: true }
+    }
+    return settleOne({ stack: rest }, c)
+  }
   if (t === 'stack' && 'enhancements' in x) {
     const { enhancements, ...rest } = x
     for (const e of portable(x.body, memo) && Array.isArray(enhancements) ? enhancements : []) {
-      if (!Array.isArray(e?.body) || !e.body.length || !(e.requires ?? []).every((c) => supports.has(c))) continue
-      const r = settle(e.body, supports, memo)
+      if (!Array.isArray(e?.body) || !e.body.length || !(e.requires ?? []).every((r) => supports.has(r))) continue
+      const r = settle(e.body, c)
       if (r.ok) return { el: { stack: { ...rest, body: r.list } }, ok: supports.has(t) }
     }
-    return settleOne({ stack: rest }, supports, memo)
+    return settleOne({ stack: rest }, c)
+  }
+  if (!supports.has(t) && Object.hasOwn(EXPAND, t) && CORE.every((k) => supports.has(k))) {
+    return { els: settle(EXPAND[t](x, c), c).list, ok: false }
   }
   let ok = supports.has(t)
   const y = held(t, x, (l) => {
-    const r = settle(l, supports, memo)
+    const r = settle(l, c)
     ok &&= r.ok
     return r.list
   })
   return { el: { [t]: y }, ok }
 }
 
+// -- Portable expansion (sparrow.views.reactive.expansion): an element of a built-in variant a renderer that draws the
+// core elements doesn't, as core elements that show what it shows, from the same call or source made once, with its
+// commands and its selection, its id and condition on the element in its place. What they hold is expanded in turn.
+
+const own = (x) => ({ ...(x.id === undefined ? {} : { id: x.id }), ...(x.when ? { when: x.when } : {}) })
+const from = (x) => (x.call ? { call: x.call } : x.from ? { from: x.from } : {})
+const box = (x, body, more = {}) => (body.length ? [{ stack: { ...own(x), ...more, body } }] : [])
+const line = (s, role) => (s ? [{ text: { text: s, role } }] : [])
+const row = (els = []) => (els.length ? [{ stack: { axis: 'horizontal', wrap: true, body: els } }] : [])
+const TONE_WORDS = { info: 'Note', positive: 'Done', caution: 'Caution', critical: 'Critical' }
+
+// The schema of what a collection's call or source gives, where the view at hand says: none for the item at hand.
+function sourceSchema({ m, f, v }, x) {
+  if (!m || !f) return undefined
+  const at = (s, p) => (s && typeAt(m, s, p ?? [])?.schema)
+  if (x.call) return f.methods[x.call.method]?.output
+  if (x.from?.read) return at(f.methods[(v.reads ?? []).find((r) => r.name === x.from.read.name)?.call?.method]?.output, x.from.read.path)
+  if (x.from?.state) {
+    const d = (v.state ?? []).find((d) => d.name === x.from.state.name)
+    const s = d && typeById(f, d.type)
+    return at(s && d.many ? { type: 'array', items: s } : s, x.from.state.path)
+  }
+  return undefined
+}
+
+const EXPAND = {
+  section: (x) => box(x, [...line(x.title, 'heading'), ...line(x.summary, 'caption'), ...row(x.actions), ...(x.body ?? [])]),
+  card: (x) => box(x, [...line(x.title, 'subheading'), ...line(x.summary, 'caption'), ...(x.body ?? []), ...row([...(x.open ? [{ link: x.open }] : []), ...(x.actions ?? [])])]),
+  tabs: (x) => box(x, (x.tabs ?? []).map((section) => ({ section }))),
+  grid: (x) => box(x, x.body ?? [], { axis: 'horizontal', wrap: true, ...(x.density ? { density: x.density } : {}) }),
+  split: (x) => box(x, (x.panes ?? []).flatMap((p) => box(p, [...line(p.title, 'subheading'), ...(p.body ?? [])])), { axis: 'horizontal', wrap: true }),
+  divider: (x) => [{ text: { ...own(x), text: x.label ?? '—', role: 'caption' } }],
+  icon: (x) => (x.label ? [{ text: { ...own(x), text: x.label, role: 'caption' } }] : []),
+  media: (x) => [{ link: { ...own(x), url: x.url, label: x.alt || 'Open media' } }],
+  embed: (x) => box(x, x.fallback ?? []), // drawn nowhere but by its fallback (embed_fallback)
+  // A menu's commands where the menu stands, each shown only where the menu would be.
+  menu: (x) => (x.items ?? []).map((el) => {
+    const [t] = Object.keys(el ?? {})
+    const y = el?.[t]
+    return !x.when || !y || typeof y !== 'object' ? el : { [t]: { ...y, when: y.when ? { all: [x.when, y.when] } : x.when } }
+  }),
+  notice: (x) => box(x, [...line(x.title ?? TONE_WORDS[x.tone], 'subheading'), { text: { text: x.text ?? '', parts: [{ value: { text: x.text ?? '' } }] } }, ...row(x.actions)]),
+  metric: (x, c) => {
+    const s = x.path?.length && sourceSchema(c, x)
+    const p = s && typeAt(c.m, s, x.path)
+    const label = x.label ?? (p ? title(p.schema, p.names.at(-1)) : x.path?.length ? undefined : x.call ? c.f?.methods[x.call.method]?.title : x.from?.read && !x.from.read.path?.length ? words(x.from.read.name) : undefined)
+    const parts = [...(label ? [{ value: { text: `${literalMarkdown(label)}: ` } }] : []), { item: x.path ?? [] }, ...(x.of ? [{ value: { text: ' of ' } }, { item: x.of }] : [])]
+    return [{ show: { ...own(x), ...from(x), display: { template: true, latest: true, each: [{ text: { text: label ?? '', parts } }] } } }]
+  },
+  content: (x) => [{ show: { ...own(x), ...from(x), display: x.actions?.length
+    ? { template: true, each: [{ show: { display: { ...(x.path ? { path: x.path } : {}) } } }, ...row(x.actions)] }
+    : { ...(x.path ? { path: x.path } : {}) } } }],
+  record: (x) => {
+    const fields = x.groups?.length ? [...new Set([x.item?.title, ...x.groups.flatMap((g) => g.fields ?? [])].filter(Boolean).map((p) => JSON.stringify(p)))].map((p) => JSON.parse(p)) : undefined
+    const path = x.path ? { path: x.path } : {}
+    return [{ show: { ...own(x), ...from(x), display: x.actions?.length
+      ? { ...path, template: true, each: [{ show: fields ? { display: { fields } } : {} }, ...row(x.actions)] }
+      : { ...path, ...(fields ? { fields } : {}) } } }]
+  },
+  // A collection as a show of its things, each with its open link, its commands and, for one chosen, a button that
+  // chooses it, pressed already for the one chosen; with filters or a query, as a form that asks them and shows the
+  // result so. Its commands and the form it adds with stand before it.
+  collection: (x, c) => {
+    const s = sourceSchema(c, x)
+    const thing = s && c.m && thingType(c.m, s, x.path ?? [])
+    const key = x.key ?? (thing ? rolesOf(c.m, thing).id?.[0] : undefined)
+    const sel = x.select && !x.select.many && key && { name: x.select.state }
+    const entry = [...(x.open ? [{ link: x.open }] : []), ...(x.actions ?? []),
+      ...(sel ? [{ action: { label: 'Select', write: [{ state: sel.name, from: { item: key } }], enabled: { holds: { compute: { op: '!=', args: [{ state: sel }, { item: key }] } } } } }] : [])]
+    const it = x.item && [x.item.title, x.item.subtitle, x.item.summary, x.item.status, x.item.time, x.item.person, ...(x.item.badges ?? [])].filter(Boolean)
+    const fields = x.each ? undefined : x.columns ?? (it?.length ? it : undefined)
+    const me = x.call && c.f?.methods[x.call.method]
+    const streamKey = me?.outStream && key && [[...(x.path ?? []), ...key], key].find((p) => typeAt(c.m, me.output, p))
+    const display = {
+      ...(x.path ? { path: x.path } : {}), ...(fields ? { fields } : {}), ...(x.each ? { template: true } : {}),
+      ...(x.each || entry.length ? { each: [...(x.each ?? []), ...row(entry)] } : {}),
+      ...(!x.call && x.each && key ? { key } : streamKey ? { key: streamKey, ...(x.remove ? { remove: x.remove } : {}) } : {}),
+    }
+    const asked = [...(x.filters ?? []), ...(x.query ? [{ path: x.query, label: 'Search' }] : [])]
+    const main = x.call && asked.length
+      ? { form: { call: x.call, label: 'Filter', submit: 'Show', present: 'inline', fields: asked, result: display } }
+      : { show: { ...from(x), display } }
+    const head = [...row(x.commands), ...(x.add ? [{ form: x.add }] : [])]
+    return head.length ? box(x, [...head, main]) : [{ [Object.keys(main)[0]]: { ...own(x), ...Object.values(main)[0] } }]
+  },
+}
+
 /**
  * A view with each stack that has enhancements holding the one a renderer that draws the element variants of `supports`
  * draws (sparrow.views.enhancements): the first with a body whose `requires` it meets and every element of which, nested
- * ones too, it draws, a nested stack's chosen the same way; else the stack's body. A copy: the view stays as it was, and
- * so does any element it draws as before.
+ * ones too, it draws, a nested stack's chosen the same way; else the stack's body. Where the renderer draws the core
+ * elements and not some built-in variant, each element of it is its portable expansion; `m` and `f`, where given, find
+ * the keys a collection's things leave out. A copy: the view stays as it was, and so does any element it draws as before.
  */
-export function resolveView(v, supports = RENDERS) {
-  const memo = new WeakMap() // core's answer for each list of elements, for this view alone
-  return held('view', { ...v, body: v.body ?? [] }, (l) => settle(l, supports, memo).list)
+export function resolveView(v, supports = RENDERS, m, f) {
+  const c = { supports, memo: new WeakMap(), m, f, v } // memo: core's answer for each list of elements, for this view alone
+  return held('view', { ...v, body: v.body ?? [] }, (l) => settle(l, c).list)
 }
 
 /**
@@ -941,8 +1457,16 @@ export function resolveView(v, supports = RENDERS) {
  * with), its commands and its body as nodes, for the input a link built (`input`, {type, schema, value}) and the `item` at hand
  * where it is a view built from a node, with the enhancements of its stacks that a renderer drawing `supports` draws. A view and an input of different types, or state that doesn't resolve, is a note in place of the body.
  */
-export function planView(m, f, view, input, state, item, supports = RENDERS) {
-  const v = resolveView(view, supports)
+export function planView(m, f, view, input, state, item, supports = RENDERS, reads) {
+  try {
+    return viewPlan(m, f, view, input, state, item, supports, reads)
+  } finally {
+    if (reads instanceof ViewReads) readSweep(reads) // the reads this plan, or what was drawn of the one before, didn't use are dropped
+  }
+}
+
+function viewPlan(m, f, view, input, state, item, supports, reads) {
+  const v = resolveView(view, supports, m, f)
   const out = { title: v.title ?? f.title, summary: v.summary, icon: v.icon ?? f.icon, width: v.width, fill: !!v.fill, state: {}, actions: [], body: [] }
   const typed = viewInput(f, v, input)
   if (!typed && (input || v.input !== undefined)) {
@@ -952,20 +1476,32 @@ export function planView(m, f, view, input, state, item, supports = RENDERS) {
   const init = initialState(m, f, v, typed)
   if (init.error) return { ...out, body: [note(init.error)] }
   out.state = state ?? init.state
-  const at = { ...(typed ? { input: typed } : {}), ...(item ? { item } : {}), state: out.state, ids: idsOf(view), purpose: purposeOf(v) }
+  const scope = { ...(typed ? { input: typed } : {}), state: out.state }
+  const at = { ...scope, ...(item ? { item } : {}), ids: idsOf(view), purpose: purposeOf(v) }
+  if (v.reads?.length) at.reads = new ReadScope(f, v.reads, reads instanceof ViewReads ? reads : undefined, scope)
   out.actions = commands(m, f, v.actions, at)
   out.body = plan(m, f, v.body, at)
   return out
 }
 
-function element(m, f, el, at) {
+function element(m, f, el, at, deferTabs) {
   const [t] = Object.keys(el)
   const x = el[t]
   switch (t) {
-    case 'text': return { t, text: x.text, role: x.role ?? 'body' }
+    case 'text': return Array.isArray(x.parts) ? { t, text: partsText(m, x.parts, at), role: x.role ?? 'body', markdown: true } : { t, text: x.text, role: x.role ?? 'body' }
     case 'notice': return { t, tone: TONES.includes(x.tone) ? x.tone : 'neutral', title: x.title, text: x.text, actions: commands(m, f, x.actions, at) }
-    case 'section': return { t, title: x.title, summary: x.summary, icon: x.icon, collapsed: !!x.collapsed, emphasis: x.emphasis, actions: commands(m, f, x.actions, at), body: plan(m, f, x.body ?? [], at) }
-    case 'tabs': return { t, state: x.state && stateFor(m, at, x.state, 'text'), tabs: plan(m, f, (x.tabs ?? []).map((section) => ({ section })), at) }
+    case 'section': {
+      const header = { t, title: x.title, summary: x.summary, icon: x.icon, collapsed: !!x.collapsed, emphasis: x.emphasis }
+      if (!deferTabs) return { ...header, actions: commands(m, f, x.actions, at), body: plan(m, f, x.body ?? [], at) }
+      // A host reads every tab title, but only draws the bodies it has mounted. Start their reads on demand.
+      let actions, body
+      return {
+        ...header,
+        get actions() { return actions ??= commands(m, f, x.actions, at) },
+        get body() { return body ??= plan(m, f, x.body ?? [], at) },
+      }
+    }
+    case 'tabs': return { t, state: x.state && stateFor(m, at, x.state, 'text'), tabs: plan(m, f, (x.tabs ?? []).map((section) => ({ section })), at, !!at.reads) }
     case 'link': return link(m, f, x, at)
     case 'show': return show(m, f, x, at)
     case 'form': case 'action': return form(t, m, f, x, at)
@@ -974,7 +1510,16 @@ function element(m, f, el, at) {
     case 'content': return content(m, f, x, at)
     case 'metric': return metric(m, f, x, at)
     case 'embed': return embed(m, f, x, at)
-    case 'stack': return { t, axis: x.axis ?? 'vertical', wrap: !!x.wrap, align: x.align, justify: x.justify, density: x.density ?? 'regular', body: plan(m, f, x.body ?? [], at) }
+    case 'stack':
+      if (x.capability) {
+        const args = Object.fromEntries((x.arguments ?? []).map(({ name, source }) => {
+          const value = sourceAt(m, source, at)
+          if (value.error) throw new Error(value.error)
+          return [name, value]
+        }))
+        return { t, axis: 'vertical', wrap: false, density: 'regular', capability: x.capability, arguments: args, body: [] }
+      }
+      return { t, axis: x.axis ?? 'vertical', wrap: !!x.wrap, align: x.align, justify: x.justify, density: x.density ?? 'regular', body: plan(m, f, x.body ?? [], at) }
     case 'grid': return { t, columns: x.columns, tile: x.tile ?? 'narrow', density: x.density ?? 'regular', body: plan(m, f, x.body ?? [], at) }
     case 'card': return card(m, f, x, at)
     case 'split': return { t, panes: plan(m, f, (x.panes ?? []).map((pane) => ({ pane })), at) }
@@ -1024,7 +1569,8 @@ function otherLink(m, f, x, at, out) {
 
 // A link: to a view of the facet, of another, or to a web address. Its `present` says where the view it opens is drawn.
 function link(m, f, x, at) {
-  const out = { t: 'link', view: x.view ?? '', label: x.label ?? (x.view ? words(x.view) : 'Main view'), icon: x.icon, emphasis: EMPHASES.includes(x.emphasis) ? x.emphasis : 'secondary', menu: !!x.menu, present: PRESENTS.includes(x.present) ? x.present : 'page' }
+  const md = Array.isArray(x.parts) ? partsText(m, x.parts, at) : undefined // a label of parts: its Markdown, and its text alone
+  const out = { t: 'link', view: x.view ?? '', label: md !== undefined ? plainText(md) : x.label ?? (x.view ? words(x.view) : 'Main view'), ...(md !== undefined ? { markdown: md } : {}), icon: x.icon, emphasis: EMPHASES.includes(x.emphasis) ? x.emphasis : 'secondary', menu: !!x.menu, present: PRESENTS.includes(x.present) ? x.present : 'page' }
   if (x.url) { // opened outside the renderer, where it reaches a web address or a mail address (link_urls)
     const r = sourceAt(m, x.url, at)
     if (r.error) return note(r.error)
@@ -1148,7 +1694,11 @@ export function patchView(view, patches) {
       const held = items && (x.elements ?? []).map((el) => asHeld(el, BARE[place])).filter(Boolean)
       if (items && at >= 0) {
         items.splice(at, 0, ...held)
-        if (owner.t === 'stack' && held.length) delete owner.x.enhancements // what was added is drawn (inserted_stack)
+        if (owner.t === 'stack' && held.length) { // what was added is drawn (inserted_stack)
+          delete owner.x.enhancements
+          delete owner.x.capability
+          delete owner.x.arguments
+        }
         ok = true
       }
     } else if (k === 'replace') {
@@ -1352,7 +1902,7 @@ function asker(m, f, me, at, filter = false) {
 }
 
 // The entries a form or a collection asks, those whose `when` is true (when_shown).
-const askedFields = (m, fields, at) => fields.filter((ff) => !ff.when || test(m, ff.when, at))
+const askedFields = (m, fields, at) => fields.filter((ff) => !ff.when || condition(m, ff.when, at))
 
 // -- Keys to choose (sparrow.views.rendering.calls.key_options).
 
@@ -1401,11 +1951,12 @@ export const choicesOf = (entries, target = {}) => entries
   .map((e) => ({ title: target.title ? `${e.title} (${target.title})` : e.title, value: e.id }))
 
 // The problem of the writes of an action or a form, with `at` as the values at hand when they are made (write_types).
-function writeProblem(m, writes = [], at) {
+function writeProblem(m, writes = [], at, enabled) {
+  if (enabled && at.reads) return writeValues(m, at.state, writes, at, true).error
   for (const w of writes) {
     const s = at.state?.[w.state]
     if (!s) return `the write names the state ${w.state}, which the view doesn't declare`
-    const r = w.from && sourceAt(m, w.from, at)
+    const r = w.from && sourceAt(m, w.from, at, true) // its type: what a write reads is read when it is made
     if (r?.error) return r.error
     const items = kind(shape(m, s.schema)) === 'list' && sig(m, shape(m, s.schema).items)
     if (r && sig(m, r.schema) !== sig(m, s.schema) && sig(m, r.schema) !== items) return `the write to ${w.state} is from a value of another type`
@@ -1425,17 +1976,22 @@ function form(t, m, f, x, at) {
   const { me, input: base } = c
   const label = x.label ?? me?.title
   if (label === undefined) return note('an action with no call has no label')
-  const bad = writeProblem(m, x.write, { ...at, item: me ? { schema: me.output } : at.item })
+  const enabled = !x.enabled || condition(m, x.enabled, at)
+  const bad = writeProblem(m, x.write, { ...at, item: me ? { schema: me.output } : at.item }, enabled) ?? writeProblem(m, x.failure, at, enabled)
   if (bad) return note(bad)
+  // The reads a success makes again (dependencies): each one the view declares.
+  const stale = Array.isArray(x.refresh) ? x.refresh.find((name) => !(at.reads instanceof ReadScope && at.reads.has(name))) : undefined
+  if (stale !== undefined) return note(`${label} refreshes the read ${stale}, which the view doesn't declare`)
   const undo = x.undo && resolveCall(m, f, x.undo, at)
   if (undo?.error) return note(undo.error)
   const emphasis = EMPHASES.includes(x.emphasis) ? x.emphasis : me?.effect === 'delete' ? 'danger' : 'secondary'
   // A danger command with no question of its own and nothing to undo it asks one (confirm_first, descriptions.effects).
   const on = at.item ? thingTitle(m, at.item) : undefined
   const out = {
-    t, me, f, at, label, icon: x.icon ?? me?.icon, emphasis, menu: !!x.menu, enabled: x.enabled ? test(m, x.enabled, at) : true,
+    t, me, f, at, label, icon: x.icon ?? me?.icon, emphasis, menu: !!x.menu, enabled,
     confirm: x.confirm ?? (me && emphasis === 'danger' && !x.undo ? `${label}${on ? ': ' + on : ''}?` : undefined),
     result: x.result, then: x.then, write: x.write ?? [], undo: undo && { me: undo.me, input: undo.input }, base, entries: [],
+    ...(Array.isArray(x.refresh) ? { refresh: x.refresh } : {}), failure: x.failure ?? [],
   }
   if (t === 'action') return out
   out.present = PRESENTS.includes(x.present) ? x.present : at.purpose === x ? 'inline' : 'dialog'
@@ -1503,7 +2059,7 @@ const overlaps = (a, b) => a.slice(0, b.length).every((tag, i) => tag === b[i])
  * A second opening of the same command has a separate snapshot.
  */
 export function beginForm(m, node, item) {
-  const r = node.initial ? fill(m, node.me.input, node.initial, { ...node.at, item }) : {}
+  const r = node.initial ? waiting(() => fill(m, node.me.input, node.initial, { ...node.at, item }), () => ({})) : {}
   let base = node.base
   for (const path of node.kept ?? []) {
     const v = valueAt(m, node.me.input, r.input, path)
@@ -1578,7 +2134,7 @@ export function progressUpdates(refresh) {
 
 /** The view a form's `then` opens with the result at hand: a link node, or a note. */
 export function thenLink(m, node, result) {
-  return link(m, node.f, node.then, { ...node.at, item: { schema: node.me.output, value: result } })
+  return waiting(() => link(m, node.f, node.then, { ...node.at, item: { schema: node.me.output, value: result } }), waitNode)
 }
 
 // -- Collections (sparrow.views.rendering.collections).
@@ -1646,7 +2202,7 @@ function followOf(m, x, { me, schema }, thing, key) {
 }
 
 function collection(m, f, x, at) {
-  const s = source(m, f, x.call, at, 'a collection')
+  const s = source(m, f, x, at, 'a collection')
   if (s.error) return note(s.error)
   if (x.follow && s.me && s.me.effect !== 'read') return note("a log to follow must name a read")
   const path = x.path ?? []
@@ -1745,7 +2301,7 @@ export function entryOf(m, node, value, index = 0) {
     ...(parent === undefined ? {} : { parent: JSON.stringify(parent) }),
     ...(group === undefined ? {} : { group: { value: group, ...badge(m, typeAt(m, node.thing, node.group).schema, group) } }),
     ...(node.layout === 'table' ? { cells: node.columns.map((c) => draw(m, node.f, c.schema, valueAt(m, node.thing, value, c.path))) } : {}),
-    open: node.open && link(m, node.f, node.open, at), actions: commands(m, node.f, node.actions, at),
+    open: node.open && waiting(() => link(m, node.f, node.open, at), waitNode), actions: commands(m, node.f, node.actions, at),
   }
 }
 
@@ -1893,7 +2449,7 @@ export function isChosen(node, entry, value = node.select?.value) {
 // -- Records (sparrow.views.rendering.records).
 
 function record(m, f, x, at) {
-  const s = source(m, f, x.call, at, 'a record')
+  const s = source(m, f, x, at, 'a record')
   if (s.error) return note(s.error)
   const path = x.path ?? []
   const part = typeAt(m, s.schema, path)
@@ -1975,7 +2531,7 @@ export function recordOf(m, node, value = node.value) {
 // -- Content and metrics.
 
 function content(m, f, x, at) {
-  const s = source(m, f, x.call, at, 'a content')
+  const s = source(m, f, x, at, 'a content')
   if (s.error) return note(s.error)
   const path = x.path ?? []
   if (!typeAt(m, s.schema, path)) return note(`the content's path [${path}] leads nowhere`)
@@ -1992,13 +2548,13 @@ export function contentOf(m, node, value = node.value) {
 }
 
 function metric(m, f, x, at) {
-  const s = source(m, f, x.call, at, 'a metric')
+  const s = source(m, f, x, at, 'a metric')
   if (s.error) return note(s.error)
   const path = x.path ?? []
   const part = typeAt(m, s.schema, path)
   if (!part) return note(`the metric's path [${path}] leads nowhere`)
   if (x.of && kind(shape(m, typeAt(m, s.schema, x.of)?.schema ?? {})) !== 'number') return note('the metric\'s `of` is no number')
-  return { t: 'metric', f, at, ...s, path, shown: part.schema, label: x.label ?? (part.names.length ? title(part.schema, part.names.at(-1)) : (s.me?.title ?? '')), of: x.of }
+  return { t: 'metric', f, at, ...s, path, shown: part.schema, label: x.label ?? (part.names.length ? title(part.schema, part.names.at(-1)) : (s.me?.title ?? (x.from?.read && !x.from.read.path?.length ? words(x.from.read.name) : ''))), of: x.of }
 }
 
 /** A metric's value: its `label`, `text` by its type and unit, `tone` where the value has one, and its `share` of `of`, from 0 to 1; none where the value is absent. */
@@ -2021,6 +2577,11 @@ export function metricOf(m, node, value = node.value) {
  */
 export function markdown(text) {
   return blocks(text.replace(/\r\n?/g, '\n').split('\n'))
+}
+
+/** The text alone of a line of Markdown, as a heading or a label shows it. */
+export function plainText(md) {
+  return plain(inline(md))
 }
 
 const LIST = /^( {0,3})([-+*]|\d{1,9}[.)])([ \t]+|$)(.*)$/
@@ -2348,11 +2909,13 @@ export function present(m, f, s, v, display = {}, at = {}) {
   // A single struct with its own presentation does not need a second,
   // automatic dump of all its fields (views.rendering.elements.display_options).
   const paths = display.fields ?? (struct && !list && display.each?.length ? [] : undefined)
+  // A template draws its `each` alone for each item (Display.template).
+  const own = !display.template
   const blocks = (list ? (value ?? []) : value === undefined ? [] : [value]).map((x) => ({
-    ...(cols ? { cells: cells(m, f, shape(m, item), cols, x) } : { tree: paths ? fields(m, f, item, x, paths) : draw(m, f, item, x) }),
+    ...(!own ? {} : cols ? { cells: cells(m, f, shape(m, item), cols, x) } : { tree: paths ? fields(m, f, item, x, paths) : draw(m, f, item, x) }),
     each: display.each ? plan(m, f, display.each, { ...at, item: { schema: item, value: x } }) : [],
   }))
-  return { head: cols?.map((c) => c.title), blocks, list }
+  return { head: own ? cols?.map((c) => c.title) : undefined, blocks, list }
 }
 
 // The parts of an item a display names, in its order, those that are present.

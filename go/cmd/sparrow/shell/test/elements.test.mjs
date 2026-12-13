@@ -569,3 +569,15 @@ test('a selected variant supplies nested parameters without calling the template
   assert.deepEqual(formInput(m, n, { style: 'long', settings: encoded }), { style: 'long', settings: encoded })
   assert.deepEqual(formInput(m, n, {}), {})
 })
+
+test('a custom presentation consumes typed values only when the renderer supports it', () => {
+  const view = { state: [{ name: 'done', type: 2, initial: { value: { int: 4 } } }], body: [{ stack: {
+    capability: 'progress', arguments: [{ name: 'current', source: { state: { name: 'done' } } }],
+    body: [{ text: { text: 'Progress', parts: [{ state: { name: 'done' } }] } }],
+  } }] }
+  assert.equal(planView(notes, nf, view).body[0].body[0].text, '4')
+  const [native] = planView(notes, nf, view, undefined, undefined, undefined, new Set(['stack', 'text', 'progress'])).body
+  assert.equal(native.capability, 'progress')
+  assert.equal(native.arguments.current.value, 4)
+  assert.deepEqual(native.body, [])
+})

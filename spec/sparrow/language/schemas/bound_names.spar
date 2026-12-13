@@ -1,0 +1,35 @@
+@display("Bound names and values")
+bound_names: section {
+  | Some kinds stand for data their package computes rather than for facts the checker
+  | knows: the state, reads and derived values of a document, the item a repetition
+  | is at, the result of a command. A package says so in its schema, and the checker
+  | resolves their names and leaves what lies past them to that package.
+
+  binds_term: term {{
+    A parameter of a kind flagged `<binds>`, as `for(each: Any, as<binds>?: String)`.
+    Its argument makes a name visible in the body of the node that passes it: the text
+    of a `String` parameter's argument, and any other parameter's own name, as a view's
+    `input<binds>?: Any` makes `input`.
+  }}
+
+  bound_visible: rule(system.checker) {
+    must {{ resolve a name a [binds](#language.schemas.bound_names.binds_term) argument binds in the node's text, its members' arguments and text, and the content and attributes of a tag of its kind, ahead of the names of the scope around it, and nowhere else }}
+    then {{ `<for each={readings} as="entry">$entry.name</for>` checks, and `$entry` outside it is unknown }}
+  }
+
+  value_kind_term: term {{
+    A kind declared with `value = true`, as `state(type: Any, initial?: Any): kind(value =
+    true)`, or one that extends such a kind. Each node of it stands for a value its
+    package computes.
+  }}
+
+  past_values: rule(system.checker) {
+    must {{ resolve a path whose name names a node of a [value kind](#language.schemas.bound_names.value_kind_term) to that node, and leave the names after it, the members of its value, to the package that declares the kind }}
+    then {{ `$reading.name` and `{readings.size}` check where `reading` and `readings` are a view's values, and the Sparrow projection checks their members against their types }}
+  }
+
+  kind_kinds: rule(system.checker) {
+    must {{ read a node of a kind that extends `kind`, as std/views' `element`, as a kind: its parameters are its arguments, its body what that kind accepts, and its categories those it lists in `in`, or else those of the kind it's declared with }}
+    example {{ `progress(label: String, current: Int, total: Int): element { … }` makes `<progress label="Saving" current={n} total={10}/>` a tag wherever a block is accepted }}
+  }
+}

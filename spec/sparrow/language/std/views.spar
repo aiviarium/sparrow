@@ -1,0 +1,25 @@
+@display("std/views")
+views: feature {
+  | The markup a [Sparrow view](#sparrow.views) is written in, inside a facet's `view`. It
+  | [re-exports](#language.core_format.imports.packages.reexported_packages) `std/reactive`, so a
+  | tree that imports `std/views@1` writes a view's state, reads, derived values, conditions,
+  | repetition and tabs with it.
+  |
+  | Its surface is declared in `std/views/package.spar`: an element for each element of
+  | `sparrow.views` that `std/doc` doesn't already write, as `stack`, `grid`, `card`,
+  | `split` and `pane`, `value`, `metric`, `record`, `content`, `collection` and its `item`,
+  | `input`, `button`, `form` with its `bind`, `success` and `failure`, `set`, `refresh`,
+  | `open`, `menu`, `icon`, `media` and `embed`, and `element`, with which an author
+  | declares an element of their own and its `fallback`. A section, a list, a table, a
+  | callout, details and a divider are `std/doc`'s. What each element means in a view is
+  | specified in [reactive markup](#sparrow.views.reactive).
+
+  native_elements: rule(system.checker) {
+    must {{ read each element of `std/views` as a kind element of the body it stands in, its attributes the kind's arguments, a reference to a method resolved as a link is, and a braced attribute an expression in the scope of the view }}
+    then {{ `<button set={count} value={count + 1}>Increment</button>` names the state `count` twice, and an unknown name in it is reported where it's written }}
+  }
+
+  own_elements: rule(system.checker) {
+    must {{ read a node declared with `element`, as `progress(label: String, current: Int, total: Int): element { … }`, as a kind that declares an element, with its `capability` and its parameters in scope in its `fallback` }}
+  }
+}

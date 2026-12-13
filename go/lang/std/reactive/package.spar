@@ -1,0 +1,65 @@
+// std/reactive: the values a document keeps and computes, and the markup
+// that shows its parts by them: state, reads of idempotent calls, derived
+// values, conditions, repetition and tabs. std/views builds Sparrow views
+// with it, and std/site its pages. Each value is a node of the body that
+// declares it, named in the expressions, inserts and attributes below it;
+// what a path past it reaches is its value's, which the package that
+// renders the document checks.
+import("std/schema@1")
+
+reactive: package(version = "1.0", requires = ["std/doc@2"]) {
+  /// A Sparrow expression checked in its context by the projection; as
+  /// `Expression(Bool)`, one of that type.
+  Expression(T?: Any): type
+
+  /// A value the document keeps, of `type`, as `count: state(Int, initial =
+  /// 0)` or `selected: state(ReadingId?)`: `initial` where it's given, and
+  /// otherwise none. Commands write it, inputs bind it.
+  state(type: Any, initial?: Any): kind(value = true)
+
+  /// The result of an idempotent call, as `readings:
+  /// read(journal.list_readings())`, read while something that shows it
+  /// is shown, again when a command refreshes it or an argument changes.
+  read(call: Expression): kind(value = true)
+
+  /// A value computed from others, as `total: derived(readings.size)`:
+  /// field selection, literals, size, comparison, arithmetic, `and`, `or`,
+  /// `not`, `if` and `null`, never a call.
+  derived(value: Expression): kind(value = true)
+
+  /// Shows its content when its test holds, and its `else` otherwise.
+  if(test: Expression(Bool)): kind(in = [doc.block, doc.inline]) {
+    accept(prose)
+    accept(kind = else, max = 1)
+    accept(category = doc.block)
+    accept(category = doc.inline)
+  }
+
+  /// What an `if` shows when its test doesn't hold.
+  else: kind {
+    accept(prose)
+    accept(category = doc.block)
+    accept(category = doc.inline)
+  }
+
+  /// Repeats its content for each item of `each`, the item named by `as`
+  /// inside it, and kept by its member `key` as items come and go.
+  for(each: Any, as<binds>?: String, key?: String): kind(in = [doc.block, doc.inline]) {
+    accept(prose)
+    accept(category = doc.block)
+    accept(category = doc.inline)
+  }
+
+  /// Alternatives of which one is shown at a time; with `state`, the id of
+  /// the one shown is kept there.
+  tabs(state?: Ref(state)): kind(in = [doc.block]) {
+    accept(kind = tab)
+  }
+
+  /// One of the alternatives of `tabs`, under its title.
+  tab(title?: String, icon?: String): kind {
+    accept(prose)
+    accept(category = doc.block)
+    accept(category = doc.inline)
+  }
+}

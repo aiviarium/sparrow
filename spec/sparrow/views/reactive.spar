@@ -1,0 +1,56 @@
+@display("Reactive markup")
+reactive: section {
+  | A view is a semantic document. Its author writes Sparrow markup or structure.
+  | A reader receives the same typed view in either case. The names of fields and
+  | methods resolve against the facet when the view is built.
+
+  semantic_tree: rule(parts.owner) {
+    must {{ give equivalent structure and markup the same meaning, using the language's kinds, prose, inserts and references. A view declares its input, state, reads and derived values alongside its content. A named view takes its name from its declaration unless it gives one explicitly }}
+    then {{ an empty explicit name selects the main view. Existing view values retain their meaning }}
+  }
+
+  detailed_elements: rule(parts.owner) {
+    must {{ express the detailed options of the existing elements as kind arguments and nested content. A method, its arguments and field paths resolve against the same schema as a value-authored view. Use actions for commands, entry for the parts of a collection item, group for fields of a record and step for fields of a form. Each, bulk, group_actions, filters, options, sort, page, follow, initial, parameters, result and undo retain the corresponding semantics of the view interface }}
+    then {{ a declaration may bind a method directly on the element that displays it, including a stream. An author may name a shared read instead when several elements depend on the same result }}
+  }
+
+  typed_bindings: rule(parts.owner) {
+    must {{ resolve each name and path in its lexical scope. Check argument, input, result, state and field types. Reject cycles, unknown operations, effects in value positions and automatic calls without an idempotent read declaration }}
+    then {{ a derived value depends only on the sources of its computation. A repeated item and a successful result are local to their bodies. holds(x) means x != null in every element }}
+  }
+
+  dependencies: rule(parts.renderer) {
+    must {{ evaluate only dependencies of active elements. Share a named read within one open view for the same arguments. Suspend it where a required argument is missing. Invalidate dependents on a change and ignore stale results. An unchanged value requires no update }}
+    then {{ a successful command applies its writes together and refreshes the reads it names, or follows the ordinary refresh rule when it names none. A failed command keeps edits. A failure effect runs only on failure }}
+  }
+
+  allowed_reads: rule(parts.node) {
+    must {{ remove automatic reads the caller cannot make and reads that depend on them, including reads of a missing method or one that no longer has idempotent read semantics. Remove the elements that consume those reads, leaving independent siblings in place }}
+  }
+
+  operations: rule(parts.renderer) {
+    must {{ evaluate typed sources using only field selection, literals, size, comparison, arithmetic, boolean operations, conditional selection and interpolation. Treat inserted values as data. Report invalid operations locally. Never evaluate received text as code }}
+  }
+
+  source_values: rule(parts.renderer) {
+    must {{ resolve a read source from the named read's output along its path. A compute source applies its operation to its arguments in order. The null operation takes no arguments, size and not take one, if takes a boolean and two alternatives. The binary operators are `+`, `-`, `*`, `/`, `%`, `==`, `!=`, `<`, `<=`, `>`, `>=`, `and` and `or`. Select only the needed branch of if and short circuit boolean operations }}
+  }
+
+  text_parts: rule(parts.renderer) {
+    must {{ draw the parts of text and view links where given, in order, instead of their fixed wording. Only authored literal text can introduce Markdown. A display with template draws only its each elements, once per item. A collection, record, metric or content with a from source draws that source in place of a call }}
+  }
+
+  identity: rule(parts.renderer) {
+    must {{ keep an element by its id and a repeated item by its key across insertions and reordering. Preserve compatible drafts, focus, selection and scroll. A refresh keeps current content until replacement except on access loss or removal }}
+  }
+
+  custom_elements: rule(parts.renderer) {
+    must {{ use the capability of a stack only when the renderer explicitly supports that custom presentation. Resolve its named arguments as typed sources. Otherwise draw its fallback body, choosing any nested enhancements in turn. Never treat a capability name as code or an asset }}
+    then {{ inserting elements into a stack clears its custom presentation as well as its enhancements }}
+  }
+
+  expansion: rule(parts.owner) {
+    must {{ supply a finite portable expansion for each enhancement authored in markup, checking nested fallbacks for cycles. Keep essential information and commands available. An embedded asset needs an explicit fallback and remains subject to approval }}
+    then {{ each renderer chooses its supported presentation before starting its reads }}
+  }
+}

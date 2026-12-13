@@ -4,6 +4,7 @@ include(
   "./modes.spar",
   "./categories.spar.md",
   "./flags.spar",
+  "./bound_names.spar",
   "./annotations.spar",
   "./overloads.spar.md",
   "./generics.spar.md",

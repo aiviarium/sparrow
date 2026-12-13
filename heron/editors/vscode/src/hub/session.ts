@@ -3,7 +3,7 @@
 // again and sends the page as blocks; the webview keeps what it drew for every block of the same id, so what a person
 // entered, chose and scrolled stays (hub_patches). Nothing here touches VS Code, so the tests compare the messages.
 import {
-  applyWrites, carryState, checkForm, fileName, formInput, initialState, kind, lostAccess, markdown, patchView, planView, reloadable, shape, thenLink, writeState,
+  ViewReads, applyWrites, carryState, checkForm, fileName, formInput, initialState, kind, lostAccess, markdown, patchView, planView, reloadable, shape, thenLink, writeState,
   type CodeEntry, type Download, type Facet, type FormNode, type LinkNode, type Node, type PatchJson, type State, type Typed, type ViewJson, type ViewNode, type WriteJson, type At,
 } from "../../../../../go/cmd/sparrow/shell/view.js";
 import { downloadTarget } from "./download";
@@ -73,6 +73,8 @@ export class Scope {
   /** The element that fills the view, where it is alone in it. */
   fills?: Node;
   private start?: Record<string, unknown>;
+  private reads?: ViewReads;
+  private replanning = false;
 
   constructor(
     readonly s: Session,
@@ -115,8 +117,41 @@ export class Scope {
     this.replan();
   }
 
+  /**
+   * The named reads of the view (sparrow.views.reactive.dependencies): one set while it stays open, shared by every plan
+   * of it, which plans the view again once a read answers. Answers that come together are planned once.
+   */
+  private readsOf(): ViewReads | undefined {
+    if (this.s.closed) return undefined;
+    if (!this.reads) {
+      this.reads = new ViewReads((me, input, signal) => this.calls.call(me, input, signal), () => {
+        if (this.replanning) return;
+        this.replanning = true;
+        queueMicrotask(() => {
+          this.replanning = false;
+          if (this.reads && !this.s.closed) this.replan();
+        });
+      });
+      this.s.readers.add(this);
+    }
+    return this.reads;
+  }
+
+  /** The named reads made again: those `names` names, or all of them. */
+  refresh(names?: string[]) {
+    this.reads?.refresh(names);
+  }
+
+  /** The view's reads stop, and what they answered is let go. */
+  dispose() {
+    this.reads?.dispose();
+    this.reads = undefined;
+    this.s.readers.delete(this);
+  }
+
   /** The hub no longer serves this view to the caller. Keep the selection for a retry. */
   withdraw() {
+    this.dispose(); // what was read is no longer the caller's to see
     this.plan = this.view = this.item = this.headId = this.fills = undefined;
     this.error = undefined;
     for (const [id, r] of this.s.cmds) if (r.scope === this) this.s.cmds.delete(id);
@@ -142,7 +177,7 @@ export class Scope {
     const { view, f } = this;
     if (!view || !f) return;
     try {
-      this.plan = planView(this.calls.model, f, view, this.input, this.state, this.item, this.s.env.supports);
+      this.plan = planView(this.calls.model, f, view, this.input, this.state, this.item, this.s.env.supports, this.readsOf());
       this.state = this.plan.state;
       this.error = undefined;
       const first = this.plan.body[0];
@@ -330,6 +365,8 @@ export class Session {
   readonly ui = new Map<string, unknown>();
   /** The tabs drawn, by id, for a choice of one to write the state. */
   readonly tabs = new Map<string, { scope: Scope; n: Extract<Node, { t: "tabs" }> }>();
+  /** The views of the page, its own and those drawn in it, that hold named reads. */
+  readonly readers = new Set<Scope>();
   private overlays: Over[] = [];
   // A preview panel can outlive its session. Its old controls must never
   // match those of the next target while that target is opening.
@@ -447,8 +484,14 @@ export class Session {
     this.timer ??= setTimeout(() => this.flush(), this.placeholder || this.checking ? 0 : this.env.delay);
   }
 
-  /** Reads again what may have changed. */
+  /** Whether the editor of the view closed. */
+  get closed(): boolean {
+    return this.lifetime.signal.aborted;
+  }
+
+  /** Reads again what may have changed: the calls of the elements and the named reads of every view of the page. A read answering never comes here, so reads don't refresh in a loop. */
   reload() {
+    for (const s of [...this.readers]) s.refresh();
     this.reloadBelow(new Set([""]));
   }
 
@@ -626,7 +669,10 @@ export class Session {
     return doneWords[n.me?.effect ?? "run"] ?? "Done";
   }
 
-  /** What follows a call that succeeded (rendering.calls): its writes, the view it opens, a way to undo it, and the calls of the views made again. */
+  /**
+   * What follows a call that succeeded (rendering.calls, sparrow.views.reactive.dependencies): its writes together, the view
+   * it opens, a way to undo it, and the reads it names made again, or the calls of the views where it names none.
+   */
   succeeded(n: FormNode, scope: Scope, result: unknown, o: { say?: boolean; close?: string } = {}) {
     const { host } = this.env;
     if (o.close) this.close(o.close);
@@ -637,15 +683,23 @@ export class Session {
     else if (then) host.warn(then.text);
     const undos = (n.each ?? [n]).map((x) => x.undo).filter((u) => !!u);
     const text = `${n.label}: ${this.doneText(n).toLowerCase()}.`;
+    const after = () => {
+      if (n.refresh?.length) scope.refresh(n.refresh);
+      else this.reload();
+      this.env.changed?.();
+    };
     if (undos.length)
       host.done(text, async () => {
         for (const u of undos) await scope.calls.call(u.me, u.input, new AbortController().signal);
-        this.reload();
-        this.env.changed?.();
+        after();
       });
     else if (o.say !== false && !then) host.done(text);
-    this.reload();
-    this.env.changed?.();
+    after();
+  }
+
+  /** A command that failed writes what it says it writes on failure, and only then (sparrow.views.reactive.dependencies); what was entered stays. */
+  failure(n: FormNode, scope: Scope) {
+    if (n.failure?.length && !this.closed) scope.apply(n.failure, n.at);
   }
 
   /** A command outside a form owns its call until its result dialog or its editor closes. */
@@ -681,6 +735,7 @@ export class Session {
       this.succeeded(n, scope, result, { say: got.kind === "done" && got.show === undefined });
     } catch (e) {
       if (this.lifetime.signal.aborted) return;
+      this.failure(n, scope);
       const p = problemV(scope.calls.model, n.f, e);
       host.fail(`${n.label} failed: ${p.detail || p.title}`, p.signIn ? hub : undefined);
     } finally {
@@ -720,6 +775,7 @@ export class Session {
       this.succeeded(n, scope, got.kind === "done" ? got.result : undefined, { say: got.kind === "done" && got.show === undefined });
     } catch (e) {
       if (this.lifetime.signal.aborted) return;
+      this.failure(n, scope);
       const p = problemV(scope.calls.model, n.f, e);
       host.fail(`${n.label} failed: ${p.detail || p.title}`, p.signIn ? hub : undefined);
     }
@@ -802,6 +858,7 @@ export class Session {
     clearTimeout(this.timer);
     for (const o of this.overlays) o.part.dispose();
     for (const p of [...this.parts.values()]) this.retire(p);
+    for (const s of [...this.readers]) s.dispose();
   }
 }
 

@@ -9,8 +9,10 @@
 // `removed(…)`. An interface is the same with every id written, since
 // conformance compares ids and shapes byte for byte.
 import("std/schema@1", "std/apis@3")
+import("std/reactive@1", as = reactive)
+import("std/views@1", as = views)
 
-sparrow: package(version = "3.0", requires = ["std/types@3", "std/apis@3"]) {
+sparrow: package(version = "3.1", requires = ["std/types@3", "std/apis@3", "std/reactive@1", "std/views@1"]) {
   /// Sparrow's status codes (core 8), numbered as its spec numbers them:
   /// gRPC's codes from 0 to 16, then the protocol's own. An error is
   /// answered with one from `cancelled` to `unauthenticated`; `ok` and the
@@ -89,6 +91,7 @@ sparrow: package(version = "3.0", requires = ["std/types@3", "std/apis@3"]) {
     accept(kind = view)
     accept(kind = views_from)
     accept(kind = nav)
+    accept(kind = views.element)
     accept(binding = types.type, kind = struct)
     accept(binding = types.error, kind = struct)
     accept(binding = types.union, kind = union)
@@ -205,8 +208,20 @@ sparrow: package(version = "3.0", requires = ["std/types@3", "std/apis@3"]) {
   symbol(name: String, id?: Int): kind
 
   /// A view of the facet by name, the main view where the name is empty,
-  /// written in its `sparrow.views` annotation.
-  view(name: String, value: View): kind
+  /// written in its `sparrow.views` annotation: as a map, `view("", { … })`,
+  /// or declared with its content, as `tonight: view(name = "") { … }`,
+  /// named after its declaration unless `name` says otherwise. A declared
+  /// view holds the state, reads and derived values of std/reactive and the
+  /// markup of std/views, in structure or in its text; with `input`, the
+  /// type of the value it's opened with, which it names `input`.
+  view(name?: String, value?: View, input<binds>?: Any, icon?: String, summary?: String, rest?: String, width?: views.Width, fill?: Bool): kind {
+    accept(prose)
+    accept(kind = reactive.state)
+    accept(kind = reactive.read)
+    accept(kind = reactive.derived)
+    accept(category = doc.block)
+    accept(category = doc.inline)
+  }
 
   /// The facet of the same node that builds the views of this one, written
   /// as its `sparrow.views` annotation.

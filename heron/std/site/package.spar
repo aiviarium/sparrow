@@ -1,8 +1,9 @@
 // std/site: the site generator's configuration, page kinds and lenses, and
 // the markup only a site renders. A tree enters it as `site { … }`.
 import("std/schema@1", "std/grammar@1", "std/spec@3")
+import("std/reactive@1", as = reactive)
 
-site: package(version = "2.0", requires = ["std/doc@2", "std/spec@3"]) {
+site: package(version = "2.0", requires = ["std/doc@2", "std/spec@3", "std/reactive@1"]) {
   /// The site generator's configuration.
   config: kind {
     /// The theme package: `npm:<name>@<major>`, found in node_modules, a
@@ -137,9 +138,10 @@ site: package(version = "2.0", requires = ["std/doc@2", "std/spec@3"]) {
     description?: String
   }
 
-  /// One of the alternatives of `tabs`. A site's `tab` flag and this kind
-  /// are one name, each found where it's written, the kind first.
-  tab<overload>(title: String): kind {
+  /// One of the alternatives of `tabs`, std/reactive's tab on a page. A
+  /// site's `tab` flag and this kind are one name, each found where it's
+  /// written, the kind first.
+  tab<overload>(title: String): kind(extends = reactive.tab) {
     accept(prose)
     accept(category = doc.block)
     accept(category = doc.inline)
@@ -250,6 +252,9 @@ site: package(version = "2.0", requires = ["std/doc@2", "std/spec@3"]) {
   }
 
   // --- Markup only a site renders, which std/doc@1 held ---
+  //
+  // Its tabs, conditions and repetition are std/reactive's, which a
+  // Sparrow view shares: each extends the kind of that package.
 
   /// The title of a part of a page.
   title: kind {
@@ -258,7 +263,7 @@ site: package(version = "2.0", requires = ["std/doc@2", "std/spec@3"]) {
   }
 
   /// Alternatives, such as one example per language.
-  tabs: kind(in = [doc.block]) {
+  tabs: kind(in = [doc.block], extends = reactive.tabs) {
     accept(kind = tab)
   }
 
@@ -275,21 +280,22 @@ site: package(version = "2.0", requires = ["std/doc@2", "std/spec@3"]) {
   excerpt(of: Ref(Any)): kind(in = [doc.block])
 
   /// Shows a block when its test holds, with an optional else.
-  if(test: Bool): kind(in = [doc.block, doc.inline]) {
+  if(test: Bool): kind(in = [doc.block, doc.inline], extends = reactive.if) {
     accept(prose)
     accept(kind = else, max = 1)
     accept(category = doc.block)
     accept(category = doc.inline)
   }
 
-  else: kind {
+  else: kind(extends = reactive.else) {
     accept(prose)
     accept(category = doc.block)
     accept(category = doc.inline)
   }
 
-  /// Repeats a block for each item, with index and last available inside.
-  for(each: List(Any), as?: String): kind(in = [doc.block, doc.inline]) {
+  /// Repeats a block for each item, named by `as` inside it, with index
+  /// and last available inside.
+  for(each: List(Any), as<binds>?: String): kind(in = [doc.block, doc.inline], extends = reactive.for) {
     accept(prose)
     accept(category = doc.block)
     accept(category = doc.inline)

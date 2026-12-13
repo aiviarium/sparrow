@@ -374,6 +374,7 @@ details.section.emph-danger:not([open]) { padding-block: 0.3rem; }
 .stack.align-center { align-items: center; } .stack.align-end { align-items: flex-end; } .stack.align-stretch { align-items: stretch; }
 .stack.justify-center { justify-content: center; } .stack.justify-end { justify-content: flex-end; } .stack.justify-between { justify-content: space-between; }
 .stack > * { min-width: 0; }
+.flow > .btn, .stack.vertical > .btn { align-self: flex-start; max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
 .stack.horizontal > .flow, .stack.horizontal > * { flex: 0 1 auto; }
 /* The declared columns are a maximum. As a pane narrows, let tiles wrap
    before any of them shrinks below the requested width. */

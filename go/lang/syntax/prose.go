@@ -752,6 +752,15 @@ func (p *parser) tag(cx *inlineCtx) bool {
 	base := s.diags // the diagnostics before this element's own
 	for {
 		p.ws()
+		// An opening tag may span lines, as its content can.
+		for !cx.single && cx.prefix != "///" && p.atNewline() && (cx.prefix == "" || p.contLine(cx.prefix)) {
+			p.newline()
+			p.ws()
+			if cx.prefix != "" {
+				p.prefixTok(cx.prefix)
+				p.ws()
+			}
+		}
 		if p.at("/>") {
 			p.tok(TagSelfEnd, 2)
 			p.wrap(m, Tag)

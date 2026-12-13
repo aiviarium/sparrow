@@ -2,6 +2,7 @@ package viewsiface
 
 import (
 	"reflect"
+	"slices"
 
 	"github.com/aiviarium/sparrow/go/schema"
 )
@@ -22,6 +23,7 @@ func Served(f *schema.Facet, v *View, allowed func(*schema.Method) bool) *View {
 		return true
 	})
 	s := newServer(f, allowed)
+	v.Reads = s.reads(v.Reads)
 	v.Actions = s.elements(v.Actions)
 	v.Body = s.elements(v.Body)
 	if v.Body == nil {
@@ -39,6 +41,7 @@ func Served(f *schema.Facet, v *View, allowed func(*schema.Method) bool) *View {
 type server struct {
 	d       *deriver
 	methods map[uint64]*schema.Method
+	denied  map[string]bool
 }
 
 func newServer(f *schema.Facet, allowed func(*schema.Method) bool) *server {
@@ -62,6 +65,60 @@ func (s *server) may(c *Call) bool {
 	return m == nil || s.d.allowed(m)
 }
 
+// A change of schema or caller can make a dependency unavailable after
+// compilation (sparrow.views.reactive.allowed_reads). Follow the reverse
+// edges once, regardless of the order of the declarations.
+func (s *server) reads(rs []Read) []Read {
+	if len(rs) == 0 {
+		return rs
+	}
+	users := map[string][]string{}
+	var queue []string
+	for i := range rs {
+		r := &rs[i]
+		m := s.methods[r.Call.Method]
+		if m == nil || !isRead(m) || !s.may(&r.Call) {
+			queue = append(queue, r.Name)
+		}
+		walk(&r.Call, func(x any) bool {
+			if src, ok := x.(*Source); ok && src.Tag == SourceRead {
+				users[src.Read.Name] = append(users[src.Read.Name], r.Name)
+			}
+			return true
+		})
+	}
+	if len(queue) == 0 {
+		return rs
+	}
+	s.denied = map[string]bool{}
+	for len(queue) > 0 {
+		name := queue[0]
+		queue = queue[1:]
+		if !s.denied[name] {
+			s.denied[name] = true
+			queue = append(queue, users[name]...)
+		}
+	}
+	return slices.DeleteFunc(rs, func(r Read) bool { return s.denied[r.Name] })
+}
+
+func (s *server) unavailable(x any) bool {
+	if len(s.denied) == 0 {
+		return false
+	}
+	denied := false
+	walk(x, func(p any) bool {
+		switch v := p.(type) {
+		case *Element:
+			return false // Children are filtered individually.
+		case *Source:
+			denied = denied || v.Tag == SourceRead && s.denied[v.Read.Name]
+		}
+		return !denied
+	})
+	return denied
+}
+
 // elements is es without the elements the caller may not use
 // (sparrow.views.serving.authored_served.allowed_elements); nil stays nil.
 func (s *server) elements(es []Element) []Element {
@@ -82,7 +139,7 @@ func (s *server) elements(es []Element) []Element {
 // or where it's a container that held elements and holds none after.
 func (s *server) keep(e *Element) bool {
 	x := e.Variant()
-	if x == nil {
+	if x == nil || s.unavailable(x) {
 		return false
 	}
 	for _, c := range ownCalls(e) {

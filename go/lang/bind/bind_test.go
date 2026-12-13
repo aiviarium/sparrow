@@ -2,6 +2,7 @@ package bind_test
 
 import (
 	"fmt"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -9,7 +10,49 @@ import (
 	"github.com/aiviarium/sparrow/go/lang/bind"
 	"github.com/aiviarium/sparrow/go/lang/check"
 	"github.com/aiviarium/sparrow/go/lang/resolve"
+	"github.com/aiviarium/sparrow/go/lang/types"
 )
+
+// A facet's named view is one of its statements, beside a view written as
+// a map, with the arguments of its kind slot.
+func TestNamedViewStmt(t *testing.T) {
+	p := filepath.Join(t.TempDir(), "index.spar")
+	src := `import("std/sparrow@3", "std/views@1")
+
+notes: service {
+  @effect(read)
+  list(): call(List(String))
+}
+
+notes_facet: sparrow.facet("example.notes") {
+  service(notes) {
+    list = method<idempotent>()
+  }
+  view("", {title = "Notes", body = []})
+  detail: view(input = String) {
+    | Detail.
+  }
+}
+`
+	if err := os.WriteFile(p, []byte(src), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	id, _ := resolve.Canonical(p)
+	tr := resolve.New(resolve.NewLoader()).Resolve(id)
+	c, ds := types.Check(tr)
+	if ds.HasErrors() || tr.Diags.HasErrors() {
+		t.Fatalf("doesn't check: %v %v", tr.Diags, ds)
+	}
+	var got []string
+	for _, f := range bind.All(tr, c).Facets {
+		for _, s := range f.StmtsOf("view") {
+			got = append(got, s.Node.Name+":"+s.Args.String(-1, "input"))
+		}
+	}
+	if strings.Join(got, " ") != ":"+" detail:String" {
+		t.Errorf("view statements %q", got)
+	}
+}
 
 func TestParcelsBindings(t *testing.T) {
 	id, _ := resolve.Canonical(filepath.Join("..", "..", "..", "heron", "examples", "parcels", "index.spar"))

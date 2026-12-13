@@ -94,7 +94,23 @@ export interface Model {
 
 export interface CallJson { method: number; set?: AssignJson[] }
 export interface AssignJson { to: Path; from: SourceJson }
-export type SourceJson = { item: Path } | { input: Path } | { value: LiteralJson } | { state: { name: string; path?: Path } }
+export type SourceJson =
+  | { item: Path } | { input: Path } | { value: LiteralJson } | { state: { name: string; path?: Path } }
+  /** The value of one of the view's reads, or the part of it a path reaches; absent while the read lacks a required argument. */
+  | { read: { name: string; path?: Path } }
+  /** A value computed from others (sparrow.views.reactive.operations). */
+  | { compute: ExpressionJson }
+/**
+ * An operation and its arguments, typed strictly: `+` adds numbers or joins texts, `- * / %` take numbers (`-` alone
+ * negates; integers divide to an integer, and by zero to absent), `== !=` compare values of one type or with `null`,
+ * `< <= > >=` order numbers, texts or an enum's values, `and or not` take bools, `size` counts a list, a map, a text or
+ * bytes, `if` chooses between two values of one type by a bool, and `null` (no arguments) is absent. A literal beside
+ * a typed value reads as its type.
+ */
+export interface ExpressionJson { op: Operation; args?: SourceJson[] }
+export type Operation = '+' | '-' | '*' | '/' | '%' | '==' | '!=' | '>' | '>=' | '<' | '<=' | 'and' | 'or' | 'not' | 'size' | 'if' | 'null'
+/** A read a view makes by itself: a named call of an idempotent read, filled from the view's input, state and other reads. */
+export interface ReadJson { name: string; call: CallJson }
 export type LiteralJson = { bool: boolean } | { int: number } | { text: string }
 export type ConditionJson =
   | { holds: SourceJson }
@@ -106,7 +122,8 @@ export interface WriteJson { state: string; from?: SourceJson }
 export interface StateJson { name: string; type: number; many?: boolean; initial?: SourceJson }
 /** What every element may say of itself. */
 export interface Common { id?: string; when?: ConditionJson }
-export interface DisplayJson { path?: Path; fields?: Path[]; latest?: boolean; each?: ElementJson[]; key?: Path; remove?: Path }
+/** With `template`, only `each` is drawn for each item, keyed by `key`; a show of a `from` source plans those elements in its place. */
+export interface DisplayJson { path?: Path; fields?: Path[]; latest?: boolean; each?: ElementJson[]; key?: Path; remove?: Path; template?: boolean }
 export interface ShowJson extends Common { call?: CallJson; from?: SourceJson; display?: DisplayJson }
 export interface ChoiceJson { value: LiteralJson; label?: string; icon?: string }
 export interface FormFieldJson {
@@ -116,6 +133,10 @@ export interface FormFieldJson {
 export interface ActionJson extends Common {
   call?: CallJson; label?: string; icon?: string; emphasis?: Emphasis; menu?: boolean; enabled?: ConditionJson; confirm?: string
   result?: DisplayJson; then?: ViewLinkJson; write?: WriteJson[]; undo?: CallJson
+  /** The reads a success makes again; with none named, the ordinary refresh follows. */
+  refresh?: string[]
+  /** The writes made where the call fails. */
+  failure?: WriteJson[]
 }
 export interface StepJson { title?: string; summary?: string; fields: FormFieldJson[] }
 export interface FormJson extends Omit<ActionJson, 'call' | 'undo'> {
@@ -124,6 +145,8 @@ export interface FormJson extends Omit<ActionJson, 'call' | 'undo'> {
 export interface ViewLinkJson extends Common {
   view?: string; label?: string; icon?: string; facet?: SourceJson; input?: { type?: number; set: AssignJson[] }
   emphasis?: Emphasis; menu?: boolean; present?: Present; url?: SourceJson
+  /** In place of `label`: text literals as authored Markdown, other sources as their values' text. */
+  parts?: SourceJson[]
 }
 export interface SectionJson extends Common { title?: string; summary?: string; icon?: string; collapsed?: boolean; actions?: ElementJson[]; emphasis?: Emphasis; body: ElementJson[] }
 export interface ItemJson { title?: Path; subtitle?: Path; summary?: Path; status?: Path; time?: Path; person?: Path; image?: Path; badges?: Path[] }
@@ -132,14 +155,15 @@ export interface FollowJson { after: Path; done?: Path; total?: Path; note?: Pat
 export interface Progress { done?: number; total?: number; note?: string }
 export interface CollectionJson extends Common {
   follow?: FollowJson
-  call?: CallJson; path?: Path; key?: Path; remove?: Path; item?: ItemJson; columns?: Path[]; layout?: Layout; parent?: Path; group?: Path
+  /** `from` is the value its things are of, in place of `call`; so for a record, a content and a metric. */
+  call?: CallJson; from?: SourceJson; path?: Path; key?: Path; remove?: Path; item?: ItemJson; columns?: Path[]; layout?: Layout; parent?: Path; group?: Path
   open?: ViewLinkJson; actions?: ElementJson[]; commands?: ElementJson[]; bulk?: ElementJson[]; group_actions?: ElementJson[]; add?: FormJson
   query?: Path; filters?: FormFieldJson[]; page?: { token: Path; next: Path }; empty?: string; select?: { state: string; many?: boolean }
   each?: ElementJson[]; sort?: SortJson[]; search?: boolean; density?: Density
 }
-export interface RecordJson extends Common { call?: CallJson; path?: Path; item?: ItemJson; groups?: { title?: string; fields: Path[]; columns?: number }[]; actions?: ElementJson[] }
-export interface ContentJson extends Common { call?: CallJson; path?: Path; media_type?: string; actions?: ElementJson[] }
-export interface MetricJson extends Common { call?: CallJson; path?: Path; label?: string; of?: Path }
+export interface RecordJson extends Common { call?: CallJson; from?: SourceJson; path?: Path; item?: ItemJson; groups?: { title?: string; fields: Path[]; columns?: number }[]; actions?: ElementJson[] }
+export interface ContentJson extends Common { call?: CallJson; from?: SourceJson; path?: Path; media_type?: string; actions?: ElementJson[] }
+export interface MetricJson extends Common { call?: CallJson; from?: SourceJson; path?: Path; label?: string; of?: Path }
 export interface NoticeJson extends Common { tone: Tone; title?: string; text: string; actions?: ElementJson[] }
 export interface PaneJson extends Common { title?: string; width?: Width; body: ElementJson[] }
 export interface InputJson extends Common {
@@ -147,7 +171,8 @@ export interface InputJson extends Common {
   min?: LiteralJson; max?: LiteralJson; step?: LiteralJson
 }
 export type ElementJson =
-  | { text: Common & { text: string; role?: TextRole } }
+  /** `parts`, in place of `text`: text literals as authored Markdown, other sources as their values' text, escaped. */
+  | { text: Common & { text: string; role?: TextRole; parts?: SourceJson[] } }
   | { show: ShowJson }
   | { form: FormJson }
   | { action: ActionJson }
@@ -160,7 +185,7 @@ export type ElementJson =
   | { notice: NoticeJson }
   | { tabs: Common & { tabs: SectionJson[]; state?: string } }
   | { embed: Common & { web: string; height?: number; fallback?: ElementJson[] } }
-  | { stack: Common & { axis?: 'vertical' | 'horizontal'; wrap?: boolean; align?: 'start' | 'center' | 'end' | 'stretch'; justify?: 'start' | 'center' | 'end' | 'between'; density?: Density; body: ElementJson[]; enhancements?: EnhancementJson[] } }
+  | { stack: Common & { axis?: 'vertical' | 'horizontal'; wrap?: boolean; align?: 'start' | 'center' | 'end' | 'stretch'; justify?: 'start' | 'center' | 'end' | 'between'; density?: Density; body: ElementJson[]; enhancements?: EnhancementJson[]; capability?: string; arguments?: { name: string; source: SourceJson }[] } }
   | { grid: Common & { columns?: number; tile?: Width; density?: Density; body: ElementJson[] } }
   | { card: Common & { title?: string; summary?: string; icon?: string; actions?: ElementJson[]; emphasis?: Emphasis; open?: ViewLinkJson; body: ElementJson[] } }
   | { split: Common & { panes: PaneJson[] } }
@@ -173,7 +198,7 @@ export type ElementJson =
 export interface EnhancementJson { requires?: string[]; body: ElementJson[] }
 export interface ViewJson {
   title?: string; summary?: string; icon?: string; input?: number; state?: StateJson[]; actions?: ElementJson[]; body: ElementJson[]
-  width?: Width; fill?: boolean; rest?: string
+  width?: Width; fill?: boolean; rest?: string; reads?: ReadJson[]
 }
 export type PatchJson =
   | { insert: { into?: string; before?: string; elements: ElementJson[] } }
@@ -192,15 +217,19 @@ export interface State { [name: string]: StateValue }
 
 // -- Nodes: what to draw.
 
-/** What is at hand for the elements of a view: the item an entry or a record is for, the view's input and its state. */
-export interface At { item?: Typed; input?: Typed; state?: State; ids?: Set<string>; purpose?: object }
+/** What is at hand for the elements of a view: the item an entry or a record is for, the view's input and its state, and the view's reads, opaque, whose values its sources reach (none in a copy). */
+export interface At { item?: Typed; input?: Typed; state?: State; ids?: Set<string>; purpose?: object; reads?: object }
 
 /** What every node says of itself, once planned: its `slot` among its siblings, by which the next plan's node of it is found, and its `sig`, which changes with the node apart from the elements it holds. */
 export interface Planned { slot: string; sig: string; /** The element's `id`, where it has one that is valid and no other element's. */ id?: string }
 
-/** An element that doesn't resolve, in its place. */
-export interface NoteNode { t: 'note'; text: string }
-export interface TextNode { t: 'text'; text: string; role: TextRole }
+/**
+ * An element that doesn't resolve, in its place; or one whose source waits on the view's `read`: `loading` until it
+ * first answers, or its `problem` where it failed or access to it is lost.
+ */
+export interface NoteNode { t: 'note'; text: string; read?: string; loading?: boolean; problem?: { code?: string; status?: number; detail?: string } }
+/** `markdown` where its text is Markdown, made of parts: draw it with `markdown`. */
+export interface TextNode { t: 'text'; text: string; role: TextRole; markdown?: boolean }
 export interface NoticeNode { t: 'notice'; tone: Tone; title?: string; text: string; actions: Node[] }
 export interface SectionNode { t: 'section'; title?: string; summary?: string; icon?: string; collapsed: boolean; emphasis?: Emphasis; actions: Node[]; body: Node[] }
 /** Sections of which one is shown at a time; `state` is the text of the view's state that holds which, where there is one. */
@@ -209,6 +238,8 @@ export interface TabsNode { t: 'tabs'; state?: { name: string; value?: string };
 export interface LinkNode {
   t: 'link'; facet?: string; view: string; label: string; icon?: string; emphasis: Emphasis; menu: boolean; present: Present; url?: string
   input?: { type?: number; schema?: Schema; value: any }
+  /** A label made of parts as Markdown, of which `label` is the text alone. */
+  markdown?: string
 }
 /** One place an entry of a key finds things: a facet's view of a reference, with the prefix of its keys and the facet's title where there are several, or the facet's own things of a key alias. */
 export interface LookupTarget { facet: string; view?: string; alias?: number; prefix?: string; title?: string }
@@ -220,7 +251,7 @@ export interface Ref { facet: string; view: string; prefix?: string }
 export interface ShowNode { t: 'show'; me?: Method; input?: any; scopePath?: Path; value?: any; schema: Schema; display?: DisplayJson; f: Facet; at: At }
 export interface DividerNode { t: 'divider'; label?: string }
 export interface IconNode { t: 'icon'; name: string; tone?: Tone; label?: string }
-export interface StackNode { t: 'stack'; axis: 'vertical' | 'horizontal'; wrap: boolean; align?: string; justify?: string; density: Density; body: Node[] }
+export interface StackNode { t: 'stack'; capability?: string; arguments?: Record<string, Typed>; axis: 'vertical' | 'horizontal'; wrap: boolean; align?: string; justify?: string; density: Density; body: Node[] }
 export interface GridNode { t: 'grid'; columns?: number; tile: Width; density: Density; body: Node[] }
 export interface CardNode { t: 'card'; title?: string; summary?: string; icon?: string; emphasis?: Emphasis; open?: LinkNode | NoteNode | TextNode; actions: Node[]; body: Node[] }
 export interface PaneNode { t: 'pane'; title?: string; width?: Width; body: Node[] }
@@ -288,6 +319,10 @@ export interface FormNode extends Planned {
   then?: ViewLinkJson
   /** The writes to the view's state, made once the call succeeds, or at once with no call. */
   write: WriteJson[]
+  /** The reads of the view made again once the call succeeds (`ViewReads.refresh`); where none, the ordinary refresh. */
+  refresh?: string[]
+  /** The writes made where the call fails; what was entered stays. */
+  failure: WriteJson[]
   /** The call that undoes it, resolved with what is at hand. */
   undo?: { me: Method; input?: any }
   /** The input the view's `set` fills and any values kept for this edit. */
@@ -614,6 +649,8 @@ export function downloaded(me: Method, status: number, type: string | null | und
 export function bodyOf(mediaType: string, v: string, bytes?: boolean): Body
 /** A text of CommonMark as blocks of plain data, with no raw HTML and only safe links. */
 export function markdown(text: string): MdBlock[]
+/** The text alone of a line of Markdown, as a heading or a label shows it. */
+export function plainText(md: string): string
 
 /** The commands of an element: its action, form, link and menu elements as nodes, with `at` at hand. */
 export function commands(m: Model, f: Facet, elements?: ElementJson[], at?: At): Node[]
@@ -627,8 +664,32 @@ export const CORE: readonly string[]
 export const RENDERS: ReadonlySet<string>
 /** A copy of a view with each stack's enhancement chosen for a renderer that draws the element variants of `supports`: its first branch that renderer draws whole, else its body. */
 export function resolveView(v: ViewJson, supports?: ReadonlySet<string>): ViewJson
-/** A view as what to draw, for the input a link built, with `state` where it is kept from a view before (else the state it starts with), `item` at hand where it is built from a node, and the enhancements of its stacks a renderer drawing `supports` draws. */
-export function planView(m: Model, f: Facet, v: ViewJson, input?: ViewInput, state?: State, item?: Typed, supports?: ReadonlySet<string>): ViewNode
+/**
+ * A view as what to draw, for the input a link built, with `state` where it is kept from a view before (else the state it starts with), `item` at hand where it is built from a node, and the enhancements of its stacks a renderer drawing `supports` draws.
+ * With `reads`, the view's reads its active elements need are made, and those neither this plan nor what was drawn of the one before used are dropped; without, a source of a read is a note.
+ */
+export function planView(m: Model, f: Facet, v: ViewJson, input?: ViewInput, state?: State, item?: Typed, supports?: ReadonlySet<string>, reads?: ViewReads): ViewNode
+
+/** How a host makes a read: the call of `method` with `input`, its answer or a thrown error (with the hub's `problem`, where it has one); `signal` aborts it. */
+export type ReadRun = (method: Method, input: any, signal: AbortSignal) => Promise<any>
+
+/**
+ * The reads of one open view (sparrow.views.reactive.dependencies). Make one per open view and give it to every
+ * `planView` of it; plan the view again when `changed` is called, which is once for the reads that answer together,
+ * and only where a value changed. Only idempotent reads of one value are made. A read is shared by every source that
+ * names it with the same input, waits (no call) while its call lacks a required argument, and is dropped, its call
+ * aborted, once plans stop using it; a late answer is ignored. A source of a read with no value yet plans as a
+ * loading note, a failed one as a note with its `problem`.
+ */
+export class ViewReads {
+  constructor(run: ReadRun, changed: () => void)
+  /** Whether any read is on its way. */
+  readonly busy: boolean
+  /** The reads of these names made again, of all where none are named, each keeping its value until its answer replaces it, unless that answer is that access is lost. */
+  refresh(names?: string[]): void
+  /** Every read aborted and forgotten; `changed` isn't called again. */
+  dispose(): void
+}
 
 // -- State and conditions.
 

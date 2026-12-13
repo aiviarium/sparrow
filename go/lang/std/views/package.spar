@@ -1,0 +1,404 @@
+// std/views: the markup a Sparrow view is written in, inside a facet's
+// `view`, beside the state, reads and derived values of std/reactive, which
+// a tree that imports this package sees too. Each element is the native
+// form of an element of `sparrow.views`: its attributes name the facet's
+// methods, the view's values and the item at hand, and its text is the
+// label or content it shows. std/doc's kinds stand as themselves: a
+// section, a list, a table, a callout, details or a divider. The Sparrow
+// projection checks each element against the facet and writes the view.
+import("std/schema@1", "std/reactive@1")
+
+views: package(version = "1.0", requires = ["std/doc@2", "std/reactive@1"], reexports = ["std/reactive@1"]) {
+  /// Which way the elements of a stack follow each other.
+  Axis: types.enum("vertical", "horizontal")
+
+  /// How wide a view or a pane is best drawn.
+  Width: types.enum("narrow", "medium", "wide")
+
+  /// How much a command stands out among others.
+  Emphasis: types.enum("primary", "secondary", "quiet", "danger")
+
+  /// Elements one after the other, down or across.
+  stack(
+    axis?: Axis,
+    wrap?: Bool,
+    align?: String,
+    justify?: String,
+    density?: String,
+    when?: reactive.Expression,
+  ): kind(in = [doc.block]) {
+    accept(prose)
+    accept(category = doc.block)
+    accept(category = doc.inline)
+  }
+
+  /// Elements as tiles, as many to a row as there is room for, or
+  /// `columns`.
+  grid(columns?: Int, density?: String, tile?: String, when?: reactive.Expression): kind(in = [doc.block]) {
+    accept(prose)
+    accept(category = doc.block)
+    accept(category = doc.inline)
+  }
+
+  /// Elements on a surface of their own, under its title.
+  card(title?: String, icon?: String, summary?: String, when?: reactive.Expression): kind(in = [doc.block]) {
+    accept(kind = actions)
+    accept(prose)
+    accept(category = doc.block)
+    accept(category = doc.inline)
+  }
+
+  /// Panes side by side, as a list beside the thing chosen from it.
+  split: kind(in = [doc.block]) {
+    accept(kind = pane)
+  }
+
+  /// One pane of a split.
+  pane(title?: String, width?: Width, when?: reactive.Expression): kind {
+    accept(prose)
+    accept(category = doc.block)
+    accept(category = doc.inline)
+  }
+
+  /// A value as it is: of a read, a state, a derived value or the item at
+  /// hand, or a part of one.
+  value(of?: reactive.Expression, call?: reactive.Expression, from?: reactive.Expression, when?: reactive.Expression): kind(in = [doc.block, doc.inline]) {
+    accept(kind = display)
+  }
+
+  /// One number or state, drawn large under its label.
+  metric(
+    label: String,
+    value?: reactive.Expression,
+    unit?: String,
+    call?: reactive.Expression,
+    path?: String,
+    of?: String,
+    when?: reactive.Expression,
+  ): kind(in = [doc.block, doc.inline])
+
+  /// One thing: its heading, its fields and what can be done with it.
+  record(of?: reactive.Expression, call?: reactive.Expression, path?: String, groups?: List(Any), when?: reactive.Expression): kind(in = [doc.block]) {
+    accept(kind = entry)
+    accept(kind = group)
+    accept(kind = actions)
+  }
+
+  /// A body of text or bytes of a media type: a document, an image, a log.
+  content(of?: reactive.Expression, media_type?: String, call?: reactive.Expression, path?: String, when?: reactive.Expression): kind(in = [doc.block])
+
+  /// Things of one kind, each an entry a person can open and act on: the
+  /// items of `of`, kept by their member `key`, the one chosen written to
+  /// `select`, and each drawn by its `item`.
+  collection(
+    of?: reactive.Expression,
+    key?: String,
+    select?: Ref(reactive.state),
+    searchable?: Bool,
+    layout?: String,
+    empty?: String,
+    call?: reactive.Expression,
+    path?: String,
+    columns?: List(String),
+    density?: String,
+    group?: String,
+    many?: Bool,
+    parent?: String,
+    query?: String,
+    remove?: String,
+    search?: Bool,
+    when?: reactive.Expression,
+  ): kind(in = [doc.block]) {
+    accept(kind = entry)
+    accept(kind = open)
+    accept(kind = actions)
+    accept(kind = commands)
+    accept(kind = add)
+    accept(kind = each)
+    accept(kind = group_actions)
+    accept(kind = bulk)
+    accept(kind = filter)
+    accept(kind = sort)
+    accept(kind = page)
+    accept(kind = follow)
+    accept(kind = item, max = 1)
+  }
+
+  /// How a collection draws each of its items, named by `as` inside it.
+  item(as<binds>?: String): kind {
+    accept(prose)
+    accept(category = doc.block)
+    accept(category = doc.inline)
+  }
+
+  /// One value a person sets: a state it's bound to with `bind`, or in a
+  /// form, a field of the method's input.
+  input(
+    bind?: Ref(reactive.state),
+    field?: String,
+    label?: String,
+    control?: String,
+    placeholder?: String,
+    state?: Ref(reactive.state),
+    help?: String,
+    min?: Int,
+    max?: Int,
+    step?: Int,
+    when?: reactive.Expression,
+  ): kind(in = [doc.block, doc.inline]) {
+    accept(kind = option)
+    accept(kind = choice)
+    accept(kind = options)
+    accept(kind = parameters)
+  }
+
+  /// A button, labelled by its text: it calls a method with `call`, or
+  /// writes `value` to the state `set` names. A call's `success` and
+  /// `failure` say what happens after it.
+  button(
+    call?: reactive.Expression,
+    set?: Ref(reactive.state),
+    value?: reactive.Expression,
+    confirm?: String,
+    enabled?: reactive.Expression,
+    icon?: String,
+    emphasis?: Emphasis,
+    label?: String,
+    menu?: Bool,
+    undo?: reactive.Expression,
+    when?: reactive.Expression,
+  ): kind(in = [doc.block, doc.inline]) {
+    accept(kind = result)
+    accept(prose)
+    accept(category = doc.inline)
+    accept(kind = success, max = 1)
+    accept(kind = failure, max = 1)
+  }
+
+  /// Entries for a method's input and a button, labelled `submit`, that
+  /// makes the call: an `input` for each field a person enters, a `bind`
+  /// for each the view sets.
+  form(
+    method: String,
+    submit?: String,
+    icon?: String,
+    emphasis?: Emphasis,
+    present?: String,
+    label?: String,
+    menu?: Bool,
+    confirm?: String,
+    summary?: String,
+    load?: reactive.Expression,
+    when?: reactive.Expression,
+    enabled?: reactive.Expression,
+  ): kind(in = [doc.block]) {
+    accept(kind = result)
+    accept(kind = step)
+    accept(kind = initial)
+    accept(prose)
+    accept(kind = input)
+    accept(kind = bind)
+    accept(kind = success, max = 1)
+    accept(kind = failure, max = 1)
+  }
+
+  /// A field of a form's input the view sets to `value`.
+  bind(field: String, value: reactive.Expression): kind
+
+  /// What a successful call does, its result named by `as` inside: the
+  /// states it sets, the reads it refreshes, the view it opens.
+  success(as<binds>?: String): kind {
+    accept(prose)
+    accept(kind = set)
+    accept(kind = refresh)
+    accept(kind = value)
+    accept(kind = open)
+  }
+
+  /// The states a failed call sets.
+  failure: kind {
+    accept(prose)
+    accept(kind = set)
+  }
+
+  /// Writes `value` to the state `target` names.
+  set(target: Ref(reactive.state), value?: reactive.Expression): kind
+
+  /// Reads `source` again.
+  refresh(source: Ref(reactive.read)): kind
+
+  /// A way to another view, labelled by its text: of this facet or of
+  /// `facet`, by its name, with its `input`, or to the web address `url`.
+  open(
+    view?: String,
+    input?: reactive.Expression,
+    facet?: reactive.Expression,
+    url?: String,
+    icon?: String,
+    emphasis?: Emphasis,
+    type?: Any,
+    label?: String,
+    menu?: Bool,
+    present?: String,
+    when?: reactive.Expression,
+  ): kind(in = [doc.block, doc.inline]) {
+    accept(kind = bind)
+    accept(prose)
+    accept(category = doc.inline)
+  }
+
+  /// Commands behind one button, labelled `label`.
+  menu(
+    label: String,
+    icon?: String,
+    emphasis?: Emphasis,
+    when?: reactive.Expression,
+  ): kind(in = [doc.block, doc.inline]) {
+    accept(kind = form)
+    accept(kind = button)
+    accept(kind = open)
+  }
+
+  /// An icon, by its name.
+  icon(name: String, tone?: Tone, label?: String): kind(in = [doc.block, doc.inline])
+
+  /// An image, a video or a sound, by its web address.
+  media(url: String, alt?: String, size?: String, when?: reactive.Expression): kind(in = [doc.block])
+
+  /// Code the facet brings as the web asset `web`, run where it's drawn;
+  /// its text is what's drawn wherever it doesn't run.
+  embed(web: String, height?: Int, when?: reactive.Expression): kind(in = [doc.block]) {
+    accept(kind = fallback)
+    accept(prose)
+    accept(category = doc.block)
+    accept(category = doc.inline)
+  }
+
+  /// An element of the author's own, declared as `progress(label: String,
+  /// current: Int, total: Int): element { … }`: its parameters are its
+  /// attributes, and in its body `capability` names what a renderer that
+  /// draws it supports, and `fallback` the portable elements drawn
+  /// wherever none does, with its parameters in scope.
+  element: kind(in = [doc.block, doc.inline], extends = kind) {
+    capability?: String
+    accept(kind = fallback, max = 1)
+  }
+
+  /// The portable expansion of an element of the author's own.
+  fallback: kind {
+    accept(prose)
+    accept(category = doc.block)
+    accept(category = doc.inline)
+  }
+
+  /// The title of a disclosure or section.
+  title: kind(in = [doc.block]) {
+    accept(prose)
+  }
+
+  /// An option of a bound input, labelled by its content.
+  option(value: reactive.Expression, icon?: String): kind {
+    accept(prose)
+  }
+
+  /// A choice for a method field.
+  choice(value: reactive.Expression, label: String, icon?: String): kind
+
+  /// The options read for a field, or the method that describes its parameters.
+  options(call?: reactive.Expression, key?: String, path?: String, search?: Bool): kind {
+    accept(kind = entry)
+  }
+  parameters(method: Int, facet: String, input: List(Int), variants?: String): kind
+
+  /// One step of a form and the fields on it.
+  step(title: String, summary?: String): kind {
+    accept(kind = input)
+  }
+
+  /// The part of the loaded value a form field starts at.
+  initial(field: String, value: reactive.Expression): kind
+
+  /// A command's result, or the parts of a value shown by a display.
+  result(path?: String, fields?: List(String), latest?: Bool): kind
+  display(path?: String, fields?: List(String), key?: String): kind {
+    accept(kind = each)
+  }
+
+  /// The parts of an entry to show, by the members they come from.
+  entry(
+    title?: String,
+    subtitle?: String,
+    summary?: String,
+    time?: String,
+    image?: String,
+    person?: String,
+    status?: String,
+    badges?: List(String),
+  ): kind
+
+  /// A set of fields of a record.
+  group(fields: List(String), title?: String, columns?: Int): kind
+
+  /// A collection's sort, filter, pagination and progress.
+  sort(field: String, label?: String, descending?: Bool): kind
+  filter(field: String, label?: String, help?: String): kind
+  page(next: String, token: String): kind
+  follow(after: String, done?: String, note?: String, total?: String): kind
+
+  /// The form that adds to a collection.
+  add(method: String, label?: String, icon?: String, present?: String): kind {
+    accept(kind = bind)
+    accept(kind = input)
+  }
+
+  /// How to draw each item of a result.
+  each: kind {
+    accept(prose)
+    accept(category = doc.block)
+    accept(category = doc.inline)
+  }
+
+  /// The commands offered on a view, a card, a record or each entry.
+  actions: kind(in = [doc.block]) {
+    accept(kind = button)
+    accept(kind = form)
+    accept(kind = open)
+    accept(kind = menu)
+  }
+
+  /// Commands for the whole collection, a group or the selection.
+  commands: kind {
+    accept(kind = button)
+    accept(kind = form)
+    accept(kind = open)
+    accept(kind = menu)
+  }
+  group_actions: kind {
+    accept(kind = button)
+    accept(kind = form)
+    accept(kind = open)
+  }
+  bulk: kind {
+    accept(kind = button)
+    accept(kind = form)
+  }
+
+  /// A section with a summary, an icon or a condition.
+  section(
+    title?: String,
+    summary?: String,
+    icon?: String,
+    collapsed?: Bool,
+    emphasis?: Emphasis,
+    when?: reactive.Expression,
+  ): kind(in = [doc.block]) {
+    accept(prose)
+    accept(category = doc.block)
+    accept(category = doc.inline)
+  }
+
+  /// Text with an explicit role, a labelled divider or a notice.
+  text(text: String, role?: String, when?: reactive.Expression): kind(in = [doc.block, doc.inline])
+  divider(label?: String): kind(in = [doc.block])
+  notice(text: String, title?: String, tone?: String, when?: reactive.Expression): kind(in = [doc.block])
+}

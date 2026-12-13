@@ -75,6 +75,11 @@ tags: section {
     then {{ the tree records which form each node was written in, and `sparrow fmt` writes it back so }}
   }
 
+  indentation_kept: rule(system.formatter) {
+    must {{ keep the indentation of an element's lines in `{{ }}` prose relative to the block's other lines, as for any line of prose: its attributes on lines of their own, its content and its closing tag }}
+    then {{ nested elements keep their nesting, and an expression in braces that spans lines is laid out as code from its attribute's line }}
+  }
+
   tag_names_a_kind: rule(system.linter) {
     must {{ report tag not a kind where a tag's name resolves to something that isn't a kind, and structure-only tag where its kind is declared `modes = [structure]` }}
   }

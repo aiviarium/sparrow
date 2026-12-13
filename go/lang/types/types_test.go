@@ -147,6 +147,43 @@ func TestBodyAccepts(t *testing.T) {
 	}
 }
 
+// An element that declares a node inside an element of the text that
+// declares none stands in that element's body, which decides what it
+// accepts where its kind takes child kinds; an element is prose only where
+// its content holds text.
+func TestNestedElementAccepts(t *testing.T) {
+	base := "import(\"std/schema@1\")\n" +
+		"screen: kind {\n  accept(prose)\n  accept(kind = pages)\n  accept(kind = blob)\n}\n" +
+		"pages: kind {\n  accept(kind = page, max = 1)\n}\n" +
+		"page: kind {\n  accept(kind = blob)\n}\n" +
+		"blob: kind\n" +
+		"shade: kind {\n  accept(prose)\n}\n"
+	cases := []struct{ src, want string }{
+		// The anonymous <pages> accepts the page; the self-closing and
+		// blank-lined members of a page are no prose.
+		{"s: screen {{\n  Intro.\n  <pages>\n    <page id=\"one\">\n      <blob />\n      <blob/>\n\n    </page>\n  </pages>\n}}\n", ""},
+		// Counted per element around them.
+		{"s: screen {{\n  <pages><page id=\"one\"></page></pages>\n  <pages><page id=\"two\"></page></pages>\n}}\n", ""},
+		{"s: screen {{\n  <pages><page id=\"one\"></page><page id=\"two\"></page></pages>\n}}\n", "pages accepts at most 1 page"},
+		{"s: screen {{\n  <pages><blob id=\"b\" /></pages>\n}}\n", "pages doesn't accept blob; it accepts page"},
+		// Directly in the text, the node's kind decides.
+		{"s: screen {{\n  <page id=\"one\"></page>\n}}\n", "screen doesn't accept page"},
+		// An element that only formats its content leaves it to the node.
+		{"s: screen {{\n  <shade><blob id=\"b\" /></shade>\n}}\n", ""},
+		{"s: screen {{\n  <shade><page id=\"one\"></page></shade>\n}}\n", "screen doesn't accept page"},
+		// Text, an insert or an element in place is still prose.
+		{"s: screen {{\n  <pages>\n    <page id=\"one\">\n      Words.\n    </page>\n  </pages>\n}}\n", "page takes no prose"},
+		{"s: screen {{\n  <pages><page id=\"one\"><shade>x</shade></page></pages>\n}}\n", "page takes no prose"},
+		{"s: screen {{\n  <blob id=\"b\">x</blob>\n}}\n", "blob takes no prose"},
+	}
+	for _, c := range cases {
+		got := strings.Join(check(t, base+c.src), "\n")
+		if c.want == "" && got != "" || !strings.Contains(got, c.want) {
+			t.Errorf("%q: want %q, got %q", c.src, c.want, got)
+		}
+	}
+}
+
 // A call takes the first <overload> whose parameters accept its arguments.
 func TestOverloads(t *testing.T) {
 	base := "import(\"std/schema@1\", \"std/doc@2\")\noverview: section\n" +

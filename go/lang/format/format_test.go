@@ -81,6 +81,54 @@ func TestLayout(t *testing.T) {
 	}
 }
 
+// Elements in {{ }} prose keep their indentation relative to the block:
+// nesting, attributes on lines of their own and closing tags, while the
+// block as a whole is shifted, and a braced expression spanning lines is
+// laid out as code (sparrow.language.markup.tags.indentation_kept).
+func TestElementIndentation(t *testing.T) {
+	nested := "v: view {{\n" +
+		"  <state id=\"n\" type={Int} />\n" +
+		"\n" +
+		"  <split>\n" +
+		"    <pane id=\"a\">\n" +
+		"      <button\n" +
+		"        set={n}\n" +
+		"        value={n + 1}\n" +
+		"      >Add</button>\n" +
+		"      <for each={rows} as=\"row\" key=\"id\">\n" +
+		"        **$row.name** · $row.count\n" +
+		"      </for>\n" +
+		"    </pane>\n" +
+		"  </split>\n" +
+		"}}\n"
+	flat := "n: note {{\n  <details>\n  Text\n\n  - a\n    - b\n  </details>\n}}\n"
+	cases := []struct{ in, want string }{
+		{nested, nested},
+		{flat, flat},
+		{
+			"v: view {{\n      <split>\n        <pane />\n      </split>\n  }}",
+			"v: view {{\n  <split>\n    <pane />\n  </split>\n}}\n",
+		},
+		{
+			"a: b {\nv: view {{\n<if test={x}>\n  <warning>W</warning>\n</if>\n}}\n}",
+			"a: b {\n  v: view {{\n    <if test={x}>\n      <warning>W</warning>\n    </if>\n  }}\n}\n",
+		},
+		{
+			"v: view {{\n  <record\n    of={f(\n  a = 1,\n)}\n  />\n}}\n",
+			"v: view {{\n  <record\n    of={f(\n      a = 1,\n    )}\n  />\n}}\n",
+		},
+	}
+	for _, c := range cases {
+		got := format.Source("t.spar", c.in)
+		if got != c.want {
+			t.Errorf("%q:\n%s", c.in, diff(c.want, got))
+		}
+		if again := format.Source("t.spar", got); again != got {
+			t.Errorf("%q: not idempotent:\n%s", c.in, diff(got, again))
+		}
+	}
+}
+
 func diff(a, b string) string {
 	al, bl := strings.Split(a, "\n"), strings.Split(b, "\n")
 	var sb strings.Builder

@@ -559,18 +559,35 @@ func readPlacement(e ast.Expr, site resolve.Site) *Placement {
 }
 
 // ReadStmt reads an anonymous node of a binding's body as a statement, or
-// nil when it isn't one.
+// a node declared there with a kind, as a facet's `tonight: view(name =
+// "") { … }`; nil when it's neither.
 func ReadStmt(c *types.Checker, n *resolve.Node) *Stmt { return readStmt(c, n) }
 
 func readStmt(c *types.Checker, n *resolve.Node) *Stmt {
-	if n.Decl.N == nil || n.Decl.N.Kind != syntax.Invoke {
+	if n.Decl.N == nil {
 		return nil
 	}
-	inv := ast.Invoke{N: n.Decl.N}
+	var path *syntax.Node
+	var args ast.Args
+	var flags ast.Flags
+	switch n.Decl.N.Kind {
+	case syntax.Invoke:
+		inv := ast.Invoke{N: n.Decl.N}
+		path, args, flags = inv.Path().N, inv.Args(), inv.Flags()
+	case syntax.Declare:
+		// A declared statement names its kind in its slot.
+		t, ok := (ast.Declare{N: n.Decl.N}).Type().(ast.NamedType)
+		if !ok || c.KindOf(n) == nil {
+			return nil
+		}
+		path, args, flags = t.Path().N, t.Args(), t.Flags()
+	default:
+		return nil
+	}
 	k := c.KindOf(n)
 	fn := false
 	if k == nil {
-		if d := c.Refs[inv.Path().N]; d != nil && project.KindPath(c, d) == "core.func" {
+		if d := c.Refs[path]; d != nil && project.KindPath(c, d) == "core.func" {
 			k, fn = d, true
 		}
 	}
@@ -578,9 +595,9 @@ func readStmt(c *types.Checker, n *resolve.Node) *Stmt {
 	if k != nil {
 		name = k.Name
 	} else {
-		name = resolve.PathText(inv.Path().N)
+		name = resolve.PathText(path)
 	}
-	s := &Stmt{Node: n, Kind: name, Func: fn, Args: argsOf(inv.Args(), n.Decl), Flags: flagsOf(inv.Flags())}
+	s := &Stmt{Node: n, Kind: name, Func: fn, Args: argsOf(args, n.Decl), Flags: flagsOf(flags)}
 	if k != nil && k.Parent != nil {
 		s.Pkg = k.Parent.Name
 	}
@@ -592,8 +609,8 @@ func readStmt(c *types.Checker, n *resolve.Node) *Stmt {
 		} else {
 			params = c.KindParams(k, n)
 		}
-		slots := c.ArgSlots(inv.Args(), params, n.Decl.Scope, n.Decl.File)
-		for i, a := range inv.Args().Args() {
+		slots := c.ArgSlots(args, params, n.Decl.Scope, n.Decl.File)
+		for i, a := range args.Args() {
 			if slots[i] < 0 {
 				continue
 			}
@@ -654,12 +671,16 @@ func ReadFacet(c *types.Checker, n *resolve.Node) *Facet {
 	f.Args = argsOf(project.KindArgs(n), n.Decl)
 	f.Flags = project.KindFlags(n)
 	for _, ch := range n.Children {
-		if ch.Shape != resolve.ShapeAnon {
-			continue
-		}
-		if b := Read(c, ch); b != nil {
-			b.Facet = f
-			f.Services = append(f.Services, b)
+		switch ch.Shape {
+		case resolve.ShapeAnon:
+			if b := Read(c, ch); b != nil {
+				b.Facet = f
+				f.Services = append(f.Services, b)
+				continue
+			}
+		case resolve.ShapeDeclared:
+			// A statement declared with a name, as a named view.
+		default:
 			continue
 		}
 		if s := readStmt(c, ch); s != nil {

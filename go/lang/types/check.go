@@ -46,6 +46,11 @@ type Checker struct {
 	fragDiags map[*resolve.Node]map[string]bool
 	// pkgKind is std/schema's package, once found.
 	pkgKind *resolve.Node
+	// bound holds the names the `<binds>` parameters of the nodes and tags
+	// around what's being checked make visible.
+	bound map[string]bool
+	// bindingParams caches each kind's `<binds>` parameters.
+	bindingParams map[*resolve.Node][]Param
 }
 
 // New returns a checker for a tree.
@@ -60,6 +65,8 @@ func New(t *resolve.Tree) *Checker {
 		Refs:      map[*syntax.Node]*resolve.Node{},
 		FlagRefs:  map[*syntax.Token]*resolve.Node{},
 		variants:  map[*resolve.Node][]UnionVariant{},
+
+		bindingParams: map[*resolve.Node][]Param{},
 	}
 }
 
@@ -126,6 +133,11 @@ func (c *Checker) errorf(file *resolve.File, at *syntax.Node, code, format strin
 // own checks what a node's own sites say: its kind slot, arguments, flags,
 // annotations, value, prose and code.
 func (c *Checker) own(n *resolve.Node) {
+	// Its arguments see the names its enclosing nodes bind, its text and
+	// code its own too.
+	saved := c.bound
+	c.bound = c.boundAt(n.Parent)
+	defer func() { c.bound = saved }()
 	if n.Shape == resolve.ShapeMounted && n.Decl.N != nil && n.Origin != nil && n.Decl.N == n.Origin.Decl.N {
 		// Checked in its package; only amends made here are checked here.
 		c.sites(n, false)
@@ -169,6 +181,7 @@ func (c *Checker) own(n *resolve.Node) {
 	}
 	c.bodyContent(n)
 	c.insteadStrength(n)
+	c.bound = c.boundAt(n)
 	c.sites(n, true)
 }
 
@@ -335,7 +348,18 @@ func (c *Checker) bodyContentAs(n, k *resolve.Node) {
 			at = n.Parent.Decl
 		}
 	}
-	prose := len(n.Prose) > 0
+	prose := false
+	for _, p := range n.Prose {
+		if n.Shape == resolve.ShapeElement && p.N == n.Decl.N && p.N != nil && p.N.Kind == syntax.Tag {
+			// An element's own text is its tag: prose only where its content
+			// holds text, its nested elements and blank lines aside.
+			if c.tagContent(p.N) {
+				prose = true
+			}
+			continue
+		}
+		prose = true
+	}
 	if n.Shape == resolve.ShapeValue {
 		switch n.Value.(type) {
 		case ast.ProseLines, ast.ProseBlock:
@@ -349,8 +373,14 @@ func (c *Checker) bodyContentAs(n, k *resolve.Node) {
 	if len(n.Code) > 0 && !c.acceptsMode(k, "code") {
 		c.errorf(at.File, pathNode(at.N), "accept", "%s takes no do block", k.Name)
 	}
-	counts := map[*acceptEntry]int{}
-	list := c.acceptList(k)
+	// Counted per body: the node's own, or that of the element around a
+	// child in the node's text.
+	type count struct {
+		in *syntax.Node
+		at *acceptEntry
+	}
+	counts := map[count]int{}
+	own := c.acceptList(k)
 	for _, ch := range n.Children {
 		if ch.Shape != resolve.ShapeAnon && ch.Shape != resolve.ShapeDeclared && ch.Shape != resolve.ShapeHeading && ch.Shape != resolve.ShapeElement {
 			continue
@@ -364,23 +394,25 @@ func (c *Checker) bodyContentAs(n, k *resolve.Node) {
 				continue
 			}
 		}
-		var hit *acceptEntry
-		for i := range list {
-			a := &list[i]
-			if a.bindingText != "" {
-				continue // an entry's value, never a child
-			}
-			if a.kind == x || (a.category != nil && c.Fits(x, []*resolve.Node{a.category})) {
-				hit = a
-				break
-			}
+		// An element inside an element of n's text that declares no node
+		// stands in that element's body: where its kind takes child kinds,
+		// it decides what it accepts. The node stays n's child.
+		in, by := (*syntax.Node)(nil), k
+		if w, wk := c.enclosingTag(n, ch, x); wk != nil {
+			in, by = w, wk
 		}
+		list := own
+		if by != k {
+			list = c.acceptList(by)
+		}
+		hit := c.acceptEntryFor(list, x)
 		if hit == nil {
-			c.errorf(ch.Decl.File, pathNode(ch.Decl.N), "accept", "%s doesn't accept %s%s", k.Name, x.Name, c.acceptHint(list))
+			c.errorf(ch.Decl.File, pathNode(ch.Decl.N), "accept", "%s doesn't accept %s%s", by.Name, x.Name, c.acceptHint(list))
 			continue
 		}
-		counts[hit]++
-		if hit.max > 0 && counts[hit] == hit.max+1 {
+		key := count{in, hit}
+		counts[key]++
+		if hit.max > 0 && counts[key] == hit.max+1 {
 			what := x.Name
 			if hit.category != nil {
 				// A bound on a category counts all its kinds together.
@@ -389,9 +421,135 @@ func (c *Checker) bodyContentAs(n, k *resolve.Node) {
 					what += "s"
 				}
 			}
-			c.errorf(ch.Decl.File, pathNode(ch.Decl.N), "accept", "%s accepts at most %d %s", k.Name, hit.max, what)
+			c.errorf(ch.Decl.File, pathNode(ch.Decl.N), "accept", "%s accepts at most %d %s", by.Name, hit.max, what)
 		}
 	}
+}
+
+// acceptEntryFor is the entry of an accept list a child kind fits, or nil.
+func (c *Checker) acceptEntryFor(list []acceptEntry, x *resolve.Node) *acceptEntry {
+	for i := range list {
+		a := &list[i]
+		if a.bindingText != "" {
+			continue // an entry's value, never a child
+		}
+		if a.kind == x || (a.category != nil && c.Fits(x, []*resolve.Node{a.category})) {
+			return a
+		}
+	}
+	return nil
+}
+
+// takesChildren reports whether an accept list names any child kind.
+func takesChildren(list []acceptEntry) bool {
+	for _, a := range list {
+		if a.bindingText == "" && (a.kind != nil || a.category != nil) {
+			return true
+		}
+	}
+	return false
+}
+
+// enclosingTag returns the element of n's text that immediately holds the
+// element ch, of kind x, where that element declares no node of its own,
+// and the kind it names, where that kind takes child kinds. Of the kinds
+// its name could mean, one that accepts x wins, then one n accepts. It
+// returns nil where ch stands directly in n's text or in a node's element,
+// or where the element around it only formats its content, so n decides.
+func (c *Checker) enclosingTag(n, ch, x *resolve.Node) (*syntax.Node, *resolve.Node) {
+	if ch.Shape != resolve.ShapeElement || ch.Decl.N == nil || ch.Decl.N.Kind != syntax.Tag {
+		return nil, nil
+	}
+	var w *syntax.Node
+	for p := ch.Decl.N.Parent; p != nil && p != n.Decl.N; p = p.Parent {
+		if p.Kind != syntax.Tag {
+			continue
+		}
+		if c.Tree.ElementNode(p) != nil {
+			return nil, nil // the element of a node, whose body ch is in
+		}
+		w = p
+		break
+	}
+	if w == nil {
+		return nil, nil
+	}
+	segs := resolve.PathSegs(ast.Tag{N: w}.Path().N)
+	if len(segs) == 0 {
+		return nil, nil
+	}
+	sc, file := ch.Decl.Scope, ch.Decl.File
+	var wk *resolve.Node
+	for _, pred := range []func(*resolve.Node) bool{
+		func(y *resolve.Node) bool { return c.IsKind(y) && c.acceptEntryFor(c.acceptList(y), x) != nil },
+		func(y *resolve.Node) bool { return c.IsKind(y) && c.Accepts(n, y) },
+		c.IsKind,
+	} {
+		if y := c.lookupPath(sc, file, -1, segs, pred); y != nil && pred(y) {
+			wk = y
+			break
+		}
+	}
+	if wk == nil || !takesChildren(c.acceptList(wk)) {
+		return nil, nil
+	}
+	return w, wk
+}
+
+// tagContent reports whether an element's content holds prose: text,
+// inserts, links or elements that render in place. Blank lines, line
+// prefixes, comments and elements that declare nodes aren't prose, and a
+// self-closing element has no content.
+func (c *Checker) tagContent(tag *syntax.Node) bool {
+	inside := false
+	for _, e := range tag.Children {
+		switch e := e.(type) {
+		case *syntax.Token:
+			if e.Kind == syntax.TagEnd {
+				inside = true
+				continue
+			}
+			if inside && proseToken(e) {
+				return true
+			}
+		case *syntax.Node:
+			if inside && e.Kind != syntax.TagClose && c.holdsProse(e) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// holdsProse reports whether a part of a text holds prose, elements that
+// declare nodes aside.
+func (c *Checker) holdsProse(x *syntax.Node) bool {
+	if x.Kind == syntax.Tag {
+		return c.Tree.ElementNode(x) == nil
+	}
+	for _, e := range x.Children {
+		switch e := e.(type) {
+		case *syntax.Token:
+			if proseToken(e) {
+				return true
+			}
+		case *syntax.Node:
+			if c.holdsProse(e) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// proseToken reports whether a token of a text is written content rather
+// than space, a line break, a comment or a line's prefix.
+func proseToken(t *syntax.Token) bool {
+	switch t.Kind {
+	case syntax.Whitespace, syntax.Newline, syntax.Comment, syntax.Pipe, syntax.DocPrefix:
+		return false
+	}
+	return strings.TrimSpace(t.Text) != ""
 }
 
 func (c *Checker) acceptHint(list []acceptEntry) string {

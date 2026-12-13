@@ -262,6 +262,109 @@ func (c *Checker) elementArgs(tag ast.Tag, params []Param, sc *resolve.Scope, fi
 	return ast.Args{N: args}
 }
 
+// --- names a `<binds>` parameter makes visible ---
+
+// boundAt returns the names that n and the nodes around it bind with
+// their kinds' `<binds>` parameters, or nil where none does.
+func (c *Checker) boundAt(n *resolve.Node) map[string]bool {
+	var out map[string]bool
+	for x := n; x != nil; x = x.Parent {
+		k := c.KindOf(x)
+		if k == nil {
+			continue
+		}
+		ps := c.kindBinds(k, x)
+		if len(ps) == 0 {
+			continue
+		}
+		if out == nil {
+			out = map[string]bool{}
+		}
+		if x.Shape == resolve.ShapeElement && x.Decl.N != nil && x.Decl.N.Kind == syntax.Tag {
+			tagBinds(ast.Tag{N: x.Decl.N}, ps, out)
+			continue
+		}
+		for _, p := range ps {
+			if e := c.KindArgExpr(x, k, p.Name); e != nil {
+				if name := boundName(p, e.Syntax()); name != "" {
+					out[name] = true
+				}
+			}
+		}
+	}
+	return out
+}
+
+// kindBinds returns the `<binds>` parameters of a kind, read once per kind.
+func (c *Checker) kindBinds(k, instance *resolve.Node) []Param {
+	if ps, ok := c.bindingParams[k]; ok {
+		return ps
+	}
+	var out []Param
+	for _, p := range c.KindParams(k, instance) {
+		if p.Binds {
+			out = append(out, p)
+		}
+	}
+	c.bindingParams[k] = out
+	return out
+}
+
+// tagBinds adds the names a tag's attributes bind for the `<binds>`
+// parameters of its kind.
+func tagBinds(t ast.Tag, params []Param, names map[string]bool) {
+	for _, a := range t.TagAttrs() {
+		if a.At() != nil || a.Ident() == nil {
+			continue
+		}
+		p := findParam(params, a.Ident().Text)
+		if p == nil || !p.Binds {
+			continue
+		}
+		v := a.StringLit().N
+		if v == nil && a.Expr() != nil {
+			v = a.Expr().Syntax()
+		}
+		if name := boundName(*p, v); name != "" {
+			names[name] = true
+		}
+	}
+}
+
+// boundName is the name an argument of a `<binds>` parameter binds: the
+// text of a `String` parameter's argument, and any other's own name.
+func boundName(p Param, v *syntax.Node) string {
+	if d := p.Type.decl; d != nil && resolve.IsBuiltin(d) && d.Name == "String" {
+		s, _ := resolve.StringValue(v)
+		return s
+	}
+	return p.Name
+}
+
+// withTagBinds returns the names bound around a tag's content: those bound
+// already and those its own attributes bind, or the names bound already
+// where it binds none.
+func (c *Checker) withTagBinds(t ast.Tag) map[string]bool {
+	d := c.Refs[t.Path().N]
+	if d == nil || !c.IsKind(d) {
+		return c.bound
+	}
+	ps := c.kindBinds(d, nil)
+	if len(ps) == 0 {
+		return c.bound
+	}
+	out := map[string]bool{}
+	for k := range c.bound {
+		out[k] = true
+	}
+	tagBinds(t, ps, out)
+	return out
+}
+
+// isBound reports whether a name is bound by a `<binds>` parameter around
+// what's being checked.
+func (c *Checker) isBound(name string) bool { return c.bound[name] }
+
 // literal reads a quoted attribute as a literal of a parameter's type: a
 // number or a boolean as written, an enum member by its name, and a
 // reference as the path it names; ok is false where it stays a string.

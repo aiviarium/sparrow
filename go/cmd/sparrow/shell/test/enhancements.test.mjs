@@ -63,11 +63,15 @@ test('a stack within a stack chooses its own enhancement, and its body where the
   assert.deepEqual(kinds(drawn(v, only())[0].body), ['inner plain'])
 })
 
-test('a view with no enhancements plans as it did, whatever the renderer draws', () => {
+test('a view with no enhancements plans as it did where the renderer draws it, and as its core expansion where it draws only the core', () => {
   const v = { body: [{ grid: { body: [text('tile')] } }, { stack: { body: [{ divider: {} }] } }] }
-  const plain = planView(m, f, v).body
-  assert.deepEqual(planView(m, f, v, undefined, undefined, undefined, only()).body, plain)
-  assert.deepEqual(kinds(plain), ['grid', 'stack'])
+  const rich = planView(m, f, v).body
+  assert.deepEqual(kinds(rich), ['grid', 'stack'])
+  assert.deepEqual(kinds(rich[1].body), ['divider'])
+  const core = planView(m, f, v, undefined, undefined, undefined, only()).body
+  assert.deepEqual(core.map((n) => [n.t, n.axis, n.wrap]), [['stack', 'horizontal', true], ['stack', 'vertical', false]])
+  assert.deepEqual(kinds(core[0].body), ['tile'])
+  assert.deepEqual(core[1].body.map((n) => [n.t, n.role]), [['text', 'caption']])
 })
 
 test('conditions hold of the stack and of the elements of the branch chosen', () => {
@@ -132,8 +136,9 @@ test('a baseline is portable by the bodies of the stacks it holds, not their enh
   const chosen = (base) => resolveView({ body: [stack(base, [{ requires: [], body: [text('branch')] }])] }, only()).body[0].stack.body
   assert.deepEqual(chosen([stack([text('x')], [{ requires: ['grid'], body: [{ grid: { body: [text('y')] } }] }])]), [text('branch')])
   assert.deepEqual(chosen([{ stack: { body: [] } }]), [{ stack: { body: [] } }])
-  const result = { result: { each: [{ divider: {} }] } }
-  assert.deepEqual(chosen([{ form: { call: { method: ARCHIVE }, ...result } }]), [{ form: { call: { method: ARCHIVE }, ...result } }])
+  // A baseline whose form's result holds a divider isn't portable: its body is drawn, the divider as its expansion.
+  const form = (el) => ({ form: { call: { method: ARCHIVE }, result: { each: [el] } } })
+  assert.deepEqual(chosen([form({ divider: {} })]), [form({ text: { text: '—', role: 'caption' } })])
 })
 
 test('stacks nested deep, each with branches, resolve in time with their size', { timeout: 5000 }, () => {

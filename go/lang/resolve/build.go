@@ -979,6 +979,7 @@ func (b *builder) pkg(spec string, from *File, site Site) *Package {
 		if isPackageNode(c) {
 			p.Node = c
 			p.Sealed = KindArg(c, "sealed") == "true"
+			p.Reexports = reexports(c, t.Imports)
 			break
 		}
 	}
@@ -1100,6 +1101,43 @@ func KindArg(n *Node, name string) string {
 		}
 	}
 	return ""
+}
+
+// reexports are the packages a package node names in `reexports`, as
+// "std/reactive@1", among those its tree imports; an entry it doesn't
+// import names nothing.
+func reexports(n *Node, imported []*Package) []*Package {
+	if n.Decl.N == nil || n.Decl.N.Kind != syntax.Declare {
+		return nil
+	}
+	t, ok := (ast.Declare{N: n.Decl.N}).Type().(ast.NamedType)
+	if !ok {
+		return nil
+	}
+	var out []*Package
+	for _, a := range t.Args().Args() {
+		na, ok := a.(ast.NamedArg)
+		if !ok || na.Ident() == nil || na.Ident().Text != "reexports" {
+			continue
+		}
+		arr, ok := na.Expr().(ast.ArrayExpr)
+		if !ok {
+			continue
+		}
+		for _, x := range arr.Exprs() {
+			s, ok := StringValue(x.Syntax())
+			if !ok {
+				continue
+			}
+			for _, q := range imported {
+				if q.Name+"@"+strconv.Itoa(q.Major) == s {
+					out = append(out, q)
+					break
+				}
+			}
+		}
+	}
+	return out
 }
 
 // --- prose files ---

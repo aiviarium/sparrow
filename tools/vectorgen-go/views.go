@@ -95,10 +95,13 @@ const (
 	vFollow
 	vParameters
 	vEnhancement
+	vRead
+	vExpression
+	vArgument
 )
 
 // viewsIface is the interface document the library generates from the
-// spec's contract: 76 types and the sigils of its enums.
+// spec's contract: 79 types and the sigils of its enums.
 func viewsIface() []any {
 	opt := ffOptional
 	types := list(
@@ -113,6 +116,7 @@ func viewsIface() []any {
 			field(7, "width", vWidth, opt, nil),
 			field(8, "fill", tBool, opt, nil),
 			field(9, "rest", tString, opt, nil),
+			field(10, "reads", tList(vRead), opt, nil),
 		), 0, nil),
 		structDef(vState, "State", list(
 			field(0, "name", tString, 0, nil),
@@ -162,6 +166,7 @@ func viewsIface() []any {
 			field(1, "when", vCondition, opt, nil),
 			field(2, "text", tString, 0, nil),
 			field(3, "role", vTextRole, opt, nil),
+			field(4, "parts", tList(vSource), opt, nil),
 		), 0, nil),
 		enumDef(vTextRole, "TextRole", list(67, 68, 69, 70, 71), nil),
 		structDef(vCall, "Call", list(
@@ -178,6 +183,8 @@ func viewsIface() []any {
 			variant(1, "input", vPath, 0, nil),
 			variant(2, "value", vLiteral, 0, nil),
 			variant(3, "state", vStateRef, 0, nil),
+			variant(4, "read", vStateRef, 0, nil),
+			variant(5, "compute", vExpression, 0, nil),
 		), nil),
 		structDef(vStateRef, "StateRef", list(
 			field(0, "name", tString, 0, nil),
@@ -206,6 +213,7 @@ func viewsIface() []any {
 			field(3, "each", tList(vElement), opt, nil),
 			field(4, "key", vPath, opt, nil),
 			field(5, "remove", vPath, opt, nil),
+			field(6, "template", tBool, opt, nil),
 		), 0, nil),
 		enumDef(vEmphasis, "Emphasis", list(72, 73, 74, 75), nil),
 		enumDef(vPresent, "Present", list(76, 77, 78, 79), nil),
@@ -223,6 +231,8 @@ func viewsIface() []any {
 			field(10, "then", vViewLink, opt, nil),
 			field(11, "write", tList(vWrite), opt, nil),
 			field(12, "undo", vCall, opt, nil),
+			field(13, "refresh", tList(tString), opt, nil),
+			field(14, "failure", tList(vWrite), opt, nil),
 		), 0, nil),
 		structDef(vForm, "Form", list(
 			field(0, "id", tString, opt, nil),
@@ -244,6 +254,8 @@ func viewsIface() []any {
 			field(16, "steps", tList(vStep), opt, nil),
 			field(17, "summary", tString, opt, nil),
 			field(18, "submit", tString, opt, nil),
+			field(19, "refresh", tList(tString), opt, nil),
+			field(20, "failure", tList(vWrite), opt, nil),
 		), 0, nil),
 		structDef(vStep, "Step", list(
 			field(0, "title", tString, opt, nil),
@@ -280,6 +292,7 @@ func viewsIface() []any {
 			field(8, "menu", tBool, opt, nil),
 			field(9, "present", vPresent, opt, nil),
 			field(10, "url", vSource, opt, nil),
+			field(11, "parts", tList(vSource), opt, nil),
 		), 0, nil),
 		structDef(vViewInput, "ViewInput", list(
 			field(0, "type", tUint, opt, nil),
@@ -324,6 +337,8 @@ func viewsIface() []any {
 			field(6, "density", vDensity, opt, nil),
 			field(7, "body", tList(vElement), 0, nil),
 			field(8, "enhancements", tList(vEnhancement), opt, nil),
+			field(9, "capability", tString, opt, nil),
+			field(10, "arguments", tList(vArgument), opt, nil),
 		), 0, nil),
 		structDef(vGrid, "Grid", list(
 			field(0, "id", tString, opt, nil),
@@ -428,6 +443,7 @@ func viewsIface() []any {
 			field(24, "search", tBool, opt, nil),
 			field(25, "density", vDensity, opt, nil),
 			field(26, "follow", vFollow, opt, nil),
+			field(27, "from", vSource, opt, nil),
 		), 0, nil),
 		structDef(vSelection, "Selection", list(
 			field(0, "state", tString, 0, nil),
@@ -460,6 +476,7 @@ func viewsIface() []any {
 			field(4, "item", vItem, opt, nil),
 			field(5, "groups", tList(vFieldGroup), opt, nil),
 			field(6, "actions", tList(vElement), opt, nil),
+			field(7, "from", vSource, opt, nil),
 		), 0, nil),
 		structDef(vFieldGroup, "FieldGroup", list(
 			field(0, "title", tString, opt, nil),
@@ -473,6 +490,7 @@ func viewsIface() []any {
 			field(3, "path", vPath, opt, nil),
 			field(4, "mediaType", tString, opt, nil),
 			field(5, "actions", tList(vElement), opt, nil),
+			field(6, "from", vSource, opt, nil),
 		), 0, nil),
 		structDef(vMetric, "Metric", list(
 			field(0, "id", tString, opt, nil),
@@ -481,6 +499,7 @@ func viewsIface() []any {
 			field(3, "path", vPath, opt, nil),
 			field(4, "label", tString, opt, nil),
 			field(5, "of", vPath, opt, nil),
+			field(6, "from", vSource, opt, nil),
 		), 0, nil),
 		enumDef(vTone, "Tone", list(123, 124, 125, 126, 127), nil),
 		structDef(vNotice, "Notice", list(
@@ -578,6 +597,18 @@ func viewsIface() []any {
 			field(0, "requires", tList(tString), 0, nil),
 			field(1, "body", tList(vElement), 0, nil),
 		), 0, nil),
+		structDef(vRead, "Read", list(
+			field(0, "name", tString, 0, nil),
+			field(1, "call", vCall, 0, nil),
+		), 0, nil),
+		structDef(vExpression, "Expression", list(
+			field(0, "op", tString, 0, nil),
+			field(1, "args", tList(vSource), 0, nil),
+		), 0, nil),
+		structDef(vArgument, "Argument", list(
+			field(0, "name", tString, 0, nil),
+			field(1, "source", vSource, 0, nil),
+		), 0, nil),
 	)
 	sigils := list(
 		sigil(64, "CompareOp.equals", 0, nil),
@@ -658,12 +689,12 @@ func viewsIface() []any {
 	)
 	open := method(0, "open", vOpenView, tStream(vViewUpdate), nil, fOutputEnd, nil)
 	navigation := method(1, "navigation", vOpenNavigation, tStream(vNavigation), nil, fOutputEnd, nil)
-	return ifaceDoc("sparrow.views", "3.5.0", types, list(service(0, "Views", list(open, navigation), nil)), sigils)
+	return ifaceDoc("sparrow.views", "3.6.0", types, list(service(0, "Views", list(open, navigation), nil)), sigils)
 }
 
 func viewsFacet(id int) []any {
 	i := viewsIface()
-	return facetDoc(id, "sparrow.views", "3.5.0", i[2].([]any), i[3].([]any), i[4].([]any), ifaceHash(i), nil, nil)
+	return facetDoc(id, "sparrow.views", "3.6.0", i[2].([]any), i[3].([]any), i[4].([]any), ifaceHash(i), nil, nil)
 }
 
 // view is a View from its JSON form, as the values it encodes to: a struct
@@ -1589,8 +1620,8 @@ func watchedVectors() []any {
 
 func viewsVectors() O {
 	vs := hubfacetVectors("views", viewsIface(), viewsFacet(22),
-		"The canonical interface document of sparrow.views 3.5, which the library generates from the spec's contract: the 76 types View (64) to Enhancement (139), the sigils 64 to 138 of the enums, named Enum.value as in Control.dateTime, and service 0 Views with two methods, 0 open, which takes an OpenView and returns a stream of ViewUpdate, and 1 navigation, which takes an OpenNavigation and returns a stream of Navigation; the flags of both are 0x10 (output end) and no other. The document is named sparrow.views, version \"3.5.0\", carries no annotations, and its methods list no errors, since every error they use is a core code.",
-		"A hub's sparrow.views facet under facet ID 22 (the hub's choice): name sparrow.views, version 3.5.0, the interface's types, service and sigils, and implements the interface hash. It implements views/interface.",
+		"The canonical interface document of sparrow.views 3.6, which the library generates from the spec's contract: the 79 types View (64) to Argument (142), the sigils 64 to 138 of the enums, named Enum.value as in Control.dateTime, and service 0 Views with two methods, 0 open, which takes an OpenView and returns a stream of ViewUpdate, and 1 navigation, which takes an OpenNavigation and returns a stream of Navigation; the flags of both are 0x10 (output end) and no other. The document is named sparrow.views, version \"3.6.0\", carries no annotations, and its methods list no errors, since every error they use is a core code.",
+		"A hub's sparrow.views facet under facet ID 22 (the hub's choice): name sparrow.views, version 3.6.0, the interface's types, service and sigils, and implements the interface hash. It implements views/interface.",
 		"views.contract, schema.interfaces, schema.canonical_form", "views.serving.hub_facet.views_facet, schema.interfaces")
 	for _, c := range derivedCases() {
 		vs = append(vs, derivedVector(c.name, c.spec, c.desc, c.facet(), c.level, "", nil, view(c.want)))

@@ -120,6 +120,11 @@ code: section {
       example {{ `String?`; `A | B`; `Comparable & Listable` }}
     }
 
+    optional_values: rule(system.parser) {
+      must {{ read `?` directly after a value, with a `,` or a closing bracket after it, as that value made an optional type: a `UnaryExpr` that ends with the `?` }}
+      then {{ a type passed as an argument, as `state(ReadingId?)`, is optional as a type after `:` is, and the evaluator reports one where a value is computed }}
+    }
+
     type_arguments: rule(system.parser) {
       must {{ read type arguments as an ordinary argument list after the type's name, never in `< >` }}
       then {{ `< >` after a type holds flags only }}
@@ -156,7 +161,7 @@ code: section {
     CastExpr: production {{ LParen Type RParen Expr }}
     /// Two operands. The operator is the token between them.
     BinaryExpr: production(language.grammar.code.expressions.operator_continues_line, language.grammar.code.expressions.operator_precedence, language.grammar.code.expressions.unspaced_operators, language.grammar.code.expressions.word_logic) {{ lhs:Expr rhs:Expr }}
-    UnaryExpr: production(language.grammar.code.expressions.unary_operators) {{ KwNot? Minus? Expr }}
+    UnaryExpr: production(language.grammar.code.expressions.unary_operators, language.grammar.code.types.optional_values) {{ KwNot? Minus? Expr Question? }}
     IfExpr: production(language.grammar.code.statements.else_placement) {{ KwIf cond:Expr then:Code KwElse? else:Code? elseIf:IfExpr? }}
     ForExpr: production(language.grammar.code.statements.for_loops) {{ KwFor Ident KwIn Expr Code }}
     Type: production(language.grammar.code.types.type_operators) {{ NamedType | OptionalType | UnionType | IntersectionType | ErrorNode }}

@@ -180,3 +180,35 @@ func TestServedNestedPage(t *testing.T) {
 		t.Fatalf("page %+v, want %+v", got, want)
 	}
 }
+
+func TestReactiveReads(t *testing.T) {
+	read := func(name string) Source { return Source{Tag: SourceRead, Read: StateRef{Name: name}} }
+	size := Source{Tag: SourceCompute, Compute: &Expression{Op: "size", Args: []Source{read("rows")}}}
+	v := &View{Reads: []Read{
+		{Name: "detail", Call: Call{Method: 1, Set: []Assign{{To: []uint64{0}, From: read("rows")}}}},
+		{Name: "rows", Call: Call{Method: 0}},
+		{Name: "unsafe", Call: Call{Method: 2}},
+		{Name: "missing", Call: Call{Method: 100}},
+	}, Body: []Element{El(Stack{Body: []Element{
+		El(Text{Parts: []Source{size}}), El(Text{Parts: []Source{read("detail")}}), El(Text{Text: "Still here"}),
+	}})}}
+	encoded, err := Encode(v)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := Decode(encoded)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(got, v) {
+		t.Fatal("reactive view changed in transit")
+	}
+	full := Served(machines(), got, useOnly)
+	if len(full.Reads) != 2 || len(full.Body[0].Stack.Body) != 3 {
+		t.Fatal("unsafe or unknown read survived, or a valid read was lost")
+	}
+	limited := Served(machines(), v, func(m *schema.Method) bool { return m.ID != 0 })
+	if len(limited.Reads) != 0 || len(limited.Body) != 1 || len(limited.Body[0].Stack.Body) != 1 || limited.Body[0].Stack.Body[0].Text.Text != "Still here" {
+		t.Fatal("denied read leaked or independent content was lost")
+	}
+}

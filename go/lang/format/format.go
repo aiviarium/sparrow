@@ -209,6 +209,10 @@ func (f *fmter) node(n *syntax.Node) {
 		// fenced code included.
 		f.push(frame{kind: frameVerbatim})
 		pushed++
+	case n.Kind == syntax.Tag && f.top() != nil && f.top().kind == frameRelative:
+		// An element in {{ }} prose is prose: its attribute, content and
+		// closing lines keep their indentation relative to the block, so
+		// nested elements keep their nesting.
 	case isMember(n.Kind):
 		f.push(frame{kind: frameSame, indent: f.cur})
 		pushed++
@@ -280,23 +284,41 @@ func (f *fmter) endsLine(n *syntax.Node, i int) bool {
 }
 
 // minIndent returns the common indentation of a {{ }} block's content
-// lines, ignoring blank lines and the closing line.
+// lines, ignoring blank lines, the closing line and the lines of a braced
+// expression in an element's attribute or an insert, which are laid out as
+// code rather than kept.
 func (f *fmter) minIndent(n *syntax.Node) int {
 	min := -1
 	afterNL, ws := false, 0
-	n.Tokens(func(t *syntax.Token) {
-		switch {
-		case t.Kind == syntax.Newline:
-			afterNL, ws = true, 0
-		case afterNL && t.Kind == syntax.Whitespace:
-			ws = len(t.Text)
-		case afterNL:
-			if t.Kind != syntax.RBrace2 && (min < 0 || ws < min) {
-				min = ws
-			}
-			afterNL = false
+	// lead is the first token of the attribute or insert being walked: the
+	// only token in it whose line is prose.
+	var lead *syntax.Token
+	var walk func(n *syntax.Node, code bool)
+	walk = func(n *syntax.Node, code bool) {
+		if !code && (n.Kind == syntax.TagAttr || n.Kind == syntax.Insert) {
+			lead, code = firstToken(n), true
 		}
-	})
+		for _, c := range n.Children {
+			switch c := c.(type) {
+			case *syntax.Node:
+				walk(c, code)
+			case *syntax.Token:
+				switch {
+				case c.Kind == syntax.Newline:
+					afterNL, ws = true, 0
+				case afterNL && c.Kind == syntax.Whitespace:
+					ws = len(c.Text)
+				case afterNL:
+					kept := !code || c == lead
+					if kept && c.Kind != syntax.RBrace2 && (min < 0 || ws < min) {
+						min = ws
+					}
+					afterNL = false
+				}
+			}
+		}
+	}
+	walk(n, false)
 	if min < 0 {
 		return 0
 	}

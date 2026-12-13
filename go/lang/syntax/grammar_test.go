@@ -153,6 +153,9 @@ func TestCode(t *testing.T) {
 		{"x = not a == b", "File(Set(Path UnaryExpr(BinaryExpr(PathExpr(Path) PathExpr(Path)))))", nil},
 		{"x = -a.b", "File(Set(Path UnaryExpr(PathExpr(Path))))", nil},
 		{"x = -f(a).b", "File(Set(Path UnaryExpr(FieldExpr(CallExpr(PathExpr(Path) Args(PositionalArg(PathExpr(Path))))))))", nil},
+		// optional_values
+		{"x = f(T?)", "File(Set(Path CallExpr(PathExpr(Path) Args(PositionalArg(UnaryExpr(PathExpr(Path)))))))", nil},
+		{"x = f(List(T)?, b = a.T?)", "File(Set(Path CallExpr(PathExpr(Path) Args(PositionalArg(UnaryExpr(CallExpr(PathExpr(Path) Args(PositionalArg(PathExpr(Path)))))) NamedArg(UnaryExpr(PathExpr(Path)))))))", nil},
 		// postfix_binds_tightest
 		{"x = f(a).b", "File(Set(Path FieldExpr(CallExpr(PathExpr(Path) Args(PositionalArg(PathExpr(Path)))))))", nil},
 		// entry_block

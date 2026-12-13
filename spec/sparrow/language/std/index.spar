@@ -11,6 +11,8 @@ include(
   "./proto.spar",
   "./jsonrpc.spar",
   "./sparrow.spar",
+  "./reactive.spar",
+  "./views.spar",
   "./apis.spar",
   "./env.spar",
   "./process.spar",
@@ -30,6 +32,7 @@ include(
 | | ---------------------- | -------------------------------------------------------------- |
 | | Prelude                | `std/core`, `std/types`, `std/doc`                             |
 | | Protocols and APIs     | `std/apis`, `std/http`, `std/jsonrpc`, `std/proto`, `std/sparrow` |
+| | Views                  | `std/views`, `std/reactive`                                    |
 | | Data formats           | `std/json`, `std/csv`, `std/cbor`                              |
 | | Scripting and I/O      | `std/files`, `std/process`, `std/env`                          |
 | | Extensions             | `std/grammar`, `std/schema`                                    |

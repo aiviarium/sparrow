@@ -215,6 +215,12 @@ imports: section {
       then {{ a tree that imports the package can't change what it states, and a change to it is made in the package first }}
     }
 
+    reexported_packages: rule(system.checker) {
+      while {{ a package node names packages it imports in `reexports`, as `views: package(version = "1.0", reexports = ["std/reactive@1"])` }}
+      must {{ make their names visible wherever the package is imported, after the package's own names, and an entry it doesn't import name nothing }}
+      then {{ a tree that imports `std/views@1` writes `state(…)` and `<for>` without importing `std/reactive@1` }}
+    }
+
     imports_add_nothing: rule {
       must_not {{ render, count or lint the nodes of an imported package as the importing tree's own }}
       then {{ importing a package changes nothing in a tree until the tree links its nodes or invokes a macro it exports }}

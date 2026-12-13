@@ -986,9 +986,10 @@ func (n UnaryExpr) Syntax() *syntax.Node { return n.N }
 
 func (UnaryExpr) isExpr() {}
 
-func (n UnaryExpr) KwNot() *syntax.Token { return token(n.N, syntax.KwNot, 0) }
-func (n UnaryExpr) Minus() *syntax.Token { return token(n.N, syntax.Minus, 0) }
-func (n UnaryExpr) Expr() Expr           { return AsExpr(child(n.N, IsExprKind, 0)) }
+func (n UnaryExpr) KwNot() *syntax.Token    { return token(n.N, syntax.KwNot, 0) }
+func (n UnaryExpr) Minus() *syntax.Token    { return token(n.N, syntax.Minus, 0) }
+func (n UnaryExpr) Expr() Expr              { return AsExpr(child(n.N, IsExprKind, 0)) }
+func (n UnaryExpr) Question() *syntax.Token { return token(n.N, syntax.Question, 0) }
 
 // IfExpr is a typed view of a syntax.IfExpr node.
 type IfExpr struct{ N *syntax.Node }

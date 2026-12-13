@@ -41,6 +41,8 @@ const (
 	SourceInput
 	SourceValue
 	SourceState
+	SourceRead
+	SourceCompute
 )
 
 const (
@@ -227,7 +229,8 @@ type View struct {
 	// Rest is the title of the section the hub's views facet appends with what
 	// a derived main view has for the methods the view names nowhere
 	// (sparrow.views.serving.authored_served.rest_appended); none when empty.
-	Rest string `sp:"9"`
+	Rest  string `sp:"9"`
+	Reads []Read `sp:"10"`
 }
 
 // State is a value a view keeps while it is shown (sparrow.views.state).
@@ -293,8 +296,9 @@ type Comparison struct {
 // Text is a paragraph of a view.
 type Text struct {
 	Common
-	Text string   `sp:"2,req"`
-	Role TextRole `sp:"3"`
+	Text  string   `sp:"2,req"`
+	Role  TextRole `sp:"3"`
+	Parts []Source `sp:"4"`
 }
 
 // Call is a call of a method of the facet, with the parts of its input the
@@ -312,11 +316,25 @@ type Assign struct {
 
 // Source is a value at hand: Tag names the variant.
 type Source struct {
-	Tag   uint64
-	Item  []uint64 `sp:"0"`
-	Input []uint64 `sp:"1"`
-	Value Literal  `sp:"2"`
-	State StateRef `sp:"3"`
+	Tag     uint64
+	Item    []uint64    `sp:"0"`
+	Input   []uint64    `sp:"1"`
+	Value   Literal     `sp:"2"`
+	State   StateRef    `sp:"3"`
+	Read    StateRef    `sp:"4"`
+	Compute *Expression `sp:"5"`
+}
+
+// Read is a shared call scoped to one open view (sparrow.views.reactive.dependencies).
+type Read struct {
+	Name string `sp:"0,req"`
+	Call Call   `sp:"1,req"`
+}
+
+// Expression is one typed value operation (sparrow.views.reactive.operations).
+type Expression struct {
+	Op   string   `sp:"0,req"`
+	Args []Source `sp:"1,req"`
 }
 
 // StateRef is the part of a view's state its path reaches.
@@ -349,12 +367,13 @@ type Show struct {
 
 // Display is how a value is shown.
 type Display struct {
-	Path   []uint64   `sp:"0"`
-	Fields [][]uint64 `sp:"1"`
-	Latest bool       `sp:"2"`
-	Each   []Element  `sp:"3"`
-	Key    []uint64   `sp:"4"` // a stream's items are kept by the part it reaches; none when nil
-	Remove []uint64   `sp:"5"` // the part of an item that holds the key to drop; none when nil
+	Path     []uint64   `sp:"0"`
+	Fields   [][]uint64 `sp:"1"`
+	Latest   bool       `sp:"2"`
+	Each     []Element  `sp:"3"`
+	Key      []uint64   `sp:"4"` // a stream's items are kept by the part it reaches; none when nil
+	Remove   []uint64   `sp:"5"` // the part of an item that holds the key to drop; none when nil
+	Template bool       `sp:"6"`
 }
 
 // Command is what an action and a form share.
@@ -375,7 +394,9 @@ type Command struct {
 // Action is a command a person makes by pressing one button.
 type Action struct {
 	Command
-	Undo *Call `sp:"12"`
+	Undo    *Call    `sp:"12"`
+	Refresh []string `sp:"13"`
+	Failure []Write  `sp:"14"`
 }
 
 // Form is a command whose input a person fills in.
@@ -388,6 +409,8 @@ type Form struct {
 	Steps   []Step      `sp:"16"`
 	Summary string      `sp:"17"`
 	Submit  string      `sp:"18"`
+	Refresh []string    `sp:"19"`
+	Failure []Write     `sp:"20"`
 }
 
 // Step is one step of a form filled in steps.
@@ -439,6 +462,7 @@ type ViewLink struct {
 	Menu     bool       `sp:"8"`
 	Present  Present    `sp:"9"`
 	URL      *Source    `sp:"10"`
+	Parts    []Source   `sp:"11"`
 }
 
 // ViewInput is the input a link opens a view with: Type is its TypeId, none
@@ -490,6 +514,14 @@ type Stack struct {
 	// Enhancements are other ways to draw Body, the one to prefer first
 	// (sparrow.views.model.enhancements).
 	Enhancements []Enhancement `sp:"8"`
+	Capability   string        `sp:"9"`
+	Arguments    []Argument    `sp:"10"`
+}
+
+// Argument supplies a value to a custom presentation.
+type Argument struct {
+	Name   string `sp:"0,req"`
+	Source Source `sp:"1,req"`
 }
 
 // Enhancement is a way to draw a stack's elements with the variants it
@@ -609,6 +641,7 @@ type Collection struct {
 	Search       bool        `sp:"24"`
 	Density      Density     `sp:"25"`
 	Follow       *Follow     `sp:"26"`
+	From         *Source     `sp:"27"`
 }
 
 // Follow resumes a read-only log from the last entry's key. After is
@@ -660,6 +693,7 @@ type Record struct {
 	Item    *Item        `sp:"4"`
 	Groups  []FieldGroup `sp:"5"`
 	Actions []Element    `sp:"6"`
+	From    *Source      `sp:"7"`
 }
 
 // FieldGroup is fields of a record that belong together.
@@ -676,6 +710,7 @@ type Content struct {
 	Path      []uint64  `sp:"3"`
 	MediaType string    `sp:"4"`
 	Actions   []Element `sp:"5"`
+	From      *Source   `sp:"6"`
 }
 
 // Metric is one value drawn large.
@@ -685,6 +720,7 @@ type Metric struct {
 	Path  []uint64 `sp:"3"`
 	Label string   `sp:"4"`
 	Of    []uint64 `sp:"5"`
+	From  *Source  `sp:"6"`
 }
 
 // Notice is something to tell a person.

@@ -273,6 +273,7 @@ func TestAuthoredEveryMember(t *testing.T) {
 	}
 	ann := m.Facets[0].Def.Annotations
 	got := map[string]bool{}
+	observeMarkup(t, got)
 	for name, raw := range viewsiface.Authored(ann) {
 		v, err := viewsiface.Decode(raw)
 		if err != nil {

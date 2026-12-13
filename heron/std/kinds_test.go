@@ -438,6 +438,41 @@ include("./guide.spar.md")
 	}
 }
 
+// std/site's tabs, conditions and repetition extend std/reactive's and
+// keep their names, and a for's `as` names the item inside it alone.
+func TestSiteSharesReactive(t *testing.T) {
+	c, ds := checkDir(t, map[string]string{"index.spar": `import("std/site@2")
+
+guide: section {
+  | <for each={[1, 2]} as="n">Item $n.</for>
+  | <if test={true}>Shown.<else>Hidden.</else></if>
+  | <tabs>
+  |   <tab title="Go">Plain.</tab>
+  | </tabs>
+}
+
+after: section {
+  | Not $n.
+}
+`})
+	wantMessages(t, msgs(ds), "unknown name n")
+	var site *resolve.Node
+	for _, p := range c.Tree.Imports {
+		if p.Name == "std/site" {
+			site = p.Node
+		}
+	}
+	if site == nil {
+		t.Fatal("std/site isn't imported")
+	}
+	for _, name := range []string{"if", "else", "for", "tabs", "tab"} {
+		k := site.Child(name)
+		if x := c.Extends(k); !types.IsStd(x, "reactive", "reactive."+name) {
+			t.Errorf("site.%s extends %v, want reactive.%s", name, x, name)
+		}
+	}
+}
+
 // A flag of the prelude sits beside a kind of the same name, and each
 // resolves where it's written: std/core's <command> beside std/spec's
 // command kind.

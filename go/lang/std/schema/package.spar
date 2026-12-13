@@ -7,12 +7,14 @@
 // resolve lazily.
 import("std/types@3")
 
-schema: package(version = "1.1") {
+schema: package(version = "1.2") {
   /// The root of a schema file, with its version and the packages it
   /// requires. A package's body holds anything a file can. A sealed
   /// package, such as a spec published for implementers, is locked:
   /// importers refer to its nodes but can't amend, scope or set into them.
-  package(version?: String, requires?: List(String), sealed?: Bool): kind
+  /// `reexports` names packages it imports, as "std/reactive@1", whose
+  /// names a tree that imports it sees too, after its own.
+  package(version?: String, requires?: List(String), sealed?: Bool, reexports?: List(String)): kind
 
   /// An open set of kinds that bodies accept.
   category: kind
@@ -28,7 +30,11 @@ schema: package(version = "1.1") {
   /// are then named after members of the node that argument references, of
   /// the kinds its `accept(binding = …)` lines list, and checked and
   /// highlighted as references to them, as a binding's entries name its
-  /// service's calls.
+  /// service's calls. With `value`, each node of the kind stands for a value
+  /// its package computes, as a view's state does: a path past the node
+  /// reaches that value's members, which its package checks. A kind that
+  /// extends `kind` declares kinds itself: a node of it is a kind, in the
+  /// categories it lists in `in`.
   kind(
     in?: List(Ref(category)),
     heading?: Bool,
@@ -40,6 +46,7 @@ schema: package(version = "1.1") {
     layer?: Layer,
     references?: List(Ref(Any)),
     extends?: Ref(kind),
+    value?: Bool,
   ): kind {
     accept(kind = accept)
   }
@@ -137,6 +144,13 @@ schema: package(version = "1.1") {
   /// positional values, one form per call, as `enum(low = 1, high = 9)`
   /// and `enum("info", "warning")` do.
   named: flag
+
+  /// On a parameter of a kind: the argument makes a name visible in the
+  /// body of the node that passes it, its content as a tag included. A
+  /// `String` parameter's argument is the name, as
+  /// `<for each={xs} as="x">` binds `x`; any other parameter binds its own name, as a
+  /// view's `input`.
+  binds: flag
 
   /// An annotation that may stand several times on one node.
   repeatable: flag(on = [annotation])

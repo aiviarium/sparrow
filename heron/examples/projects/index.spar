@@ -4,9 +4,10 @@
 // and authors its views and places; acme.builds keeps builds and stands its
 // places under each project of acme.projects, by the project's key. The hub
 // derives the rest: the view of a project, of a task and of a build.
-// `heron generate sparrow` writes them as the facets `acme.projects` and
-// `acme.builds`.
+// `sparrow generate sparrow`, run in this directory, writes them as the
+// facets `acme.projects` and `acme.builds`.
 import(
+  "std/views@1",
   "std/apis@3",
   "std/sparrow@3",
 )
@@ -148,200 +149,298 @@ acme_projects: sparrow.facet("acme.projects", version = "1.0.0", case = camel) {
   // The landing page: the projects beside the one picked, its numbers,
   // activity, tasks and readme, a wizard for a new one, and what to do with
   // the one picked.
-  view("overview", {
-    title = "Overview",
-    summary = "What moves across your projects.",
+  @display("Overview")
+  overview: view(
+    name = "overview",
     icon = "layout-dashboard",
+    summary = "What moves across your projects.",
     width = wide,
     fill = true,
-    state = [
-      {name = "picked", type = ProjectId},
-      {name = "query", type = String, initial = ""},
-      {name = "tab", type = String, initial = "activity"},
-      {name = "chosen", type = TaskId, many = true},
-    ],
-    actions = [
-      {form = {
-        id = "new-project", call = {method = create_project}, label = "New project", icon = "plus", emphasis = primary,
-        present = dialog, summary = "A project starts with a name; its cover can wait.", submit = "Create",
-        steps = [
-          {title = "Name it", fields = [
-            {path = [name], placeholder = "Garden planner"},
-            {path = [summary], control = multiline, help = "One sentence on what it's for."},
-          ]},
-          {title = "Cover", summary = "An image drawn at the head of its card.", fields = [
-            {path = [cover], placeholder = "https://example.com/cover.png"},
-          ]},
-        ],
-        write = [{state = "picked", from = {item = [id]}}],
-      }},
-      {menu = {id = "more", label = "More", icon = "ellipsis", items = [
-        {link = {id = "workspace", view = "workspace", label = "Workspace", icon = "folder-tree"}},
-        {link = {id = "docs", url = "https://example.com/docs/projects", label = "Docs", icon = "book-open"}},
-      ]}},
-    ],
-    body = [
-      {notice = {
-        id = "pick", tone = info, title = "Pick a project", text = "Its numbers, activity and tasks show here.",
-        when = {not = {holds = {state = {name = "picked"}}}},
-      }},
-      {split = {id = "main", panes = [
-        {id = "list", title = "Projects", width = narrow, body = [
-          {input = {id = "search", state = "query", placeholder = "Find a project", control = text}},
-          {collection = {
-            id = "projects",
-            call = {method = list_projects, set = [{to = [query], from = {state = {name = "query"}}}]},
-            select = {state = "picked"},
-            item = {title = [name], subtitle = [summary], status = [state], image = [cover], time = [updated_at]},
-            sort = [{path = [updated_at], label = "Recently updated", descending = true}, {path = [name], label = "Name"}],
-            empty = "No projects yet: make the first.",
-            density = compact,
-          }},
-        ]},
-        {id = "detail", when = {holds = {state = {name = "picked"}}}, body = [
-          {show = {
-            id = "head",
-            call = {method = get_project, set = [{to = [id], from = {state = {name = "picked"}}}]},
-            display = {fields = [], each = [
-              {card = {
-                id = "project-card", icon = "folder-kanban",
-                open = {view = "project", input = {type = ProjectId, set = [{to = [], from = {item = [id]}}]}, label = "Open"},
-                actions = [
-                  {link = {id = "settings", view = "settings", input = {type = ProjectId, set = [{to = [], from = {item = [id]}}]}, label = "Settings", icon = "settings", present = sheet}},
-                  {action = {
-                    id = "archive", call = {method = archive_project, set = [{to = [id], from = {item = [id]}}]}, label = "Archive", icon = "archive",
-                    menu = true, enabled = {not = {compare = {source = {item = [state]}, value = "archived"}}},
-                    undo = {method = restore_project, set = [{to = [id], from = {item = [id]}}]},
-                  }},
-                  {action = {
-                    id = "delete", call = {method = delete_project, set = [{to = [id], from = {item = [id]}}]}, label = "Delete", icon = "trash-2",
-                    emphasis = danger, menu = true, confirm = "Delete this project and all its tasks?", write = [{state = "picked"}],
-                  }},
-                ],
-                body = [
-                  {record = {id = "facts", item = {title = [name], subtitle = [summary], time = [updated_at]}, groups = []}},
-                  {grid = {id = "numbers", columns = 3, tile = narrow, body = [
-                    {metric = {id = "open", path = [open_tasks], label = "Open tasks"}},
-                    {metric = {id = "done", path = [done_tasks], label = "Done", of = [open_tasks]}},
-                    {metric = {id = "members", path = [members], label = "Members"}},
-                  ]}},
-                ],
-              }},
-            ]},
-          }},
-          {divider = {id = "cut", label = "This week"}},
-          {tabs = {id = "detail-tabs", state = "tab", tabs = [
-            {id = "activity", title = "Activity", icon = "activity", body = [
-              {collection = {
-                id = "activity-log",
-                call = {method = watch_activity, set = [{to = [project], from = {state = {name = "picked"}}}]},
-                key = [id], layout = timeline, item = {title = [what], person = [who], time = [at]},
-                empty = "Nothing has happened yet.",
-              }},
-            ]},
-            {id = "tasks", title = "Tasks", icon = "square-check", body = [
-              {collection = {
-                id = "task-tree",
-                call = {method = list_tasks, set = [{to = [project], from = {state = {name = "picked"}}}]},
-                query = [query], search = true, layout = tree, parent = [parent],
-                columns = [[title], [state], [assignee]],
-                select = {state = "chosen", many = true},
-                bulk = [
-                  {action = {id = "finish", call = {method = move_task, set = [{to = [id], from = {item = [id]}}, {to = [state], from = "done"}]}, label = "Mark done", icon = "check"}},
-                ],
-                open = {view = "task", input = {type = TaskId, set = [{to = [], from = {item = [id]}}]}},
-              }},
-            ]},
-            {id = "readme", title = "Readme", icon = "book-open", body = [
-              {content = {
-                id = "readme-text", call = {method = get_project, set = [{to = [id], from = {state = {name = "picked"}}}]},
-                path = [readme], media_type = "text/markdown",
-              }},
-              {embed = {id = "burndown", web = "burndown", height = 240, fallback = [
-                {text = {text = "The burndown chart draws where the facet's web assets run.", role = quote}},
-              ]}},
-            ]},
-          ]}},
-        ]},
-      ]}},
-    ],
-  })
+  ) {{
+    <state id="picked" type={ProjectId?} />
+    <state id="query" type={String} initial="" />
+    <state id="tab" type={String} initial="activity" />
+    <state id="chosen" type={List(TaskId)} />
+    <actions>
+      <form
+        method="create_project"
+        id="new-project"
+        label="New project"
+        emphasis="primary"
+        icon="plus"
+        present="dialog"
+        submit="Create"
+        summary="A project starts with a name; its cover can wait."
+      >
+        <views.step title="Name it">
+          <input field="name" placeholder="Garden planner" />
+          <input field="summary" control="multiline" help="One sentence on what it's for." />
+        </views.step>
+        <views.step title="Cover" summary="An image drawn at the head of its card.">
+          <input field="cover" placeholder="https://example.com/cover.png" />
+        </views.step>
+        <success>
+          <set target={picked} value={result.id} />
+        </success>
+      </form>
+      <menu id="more" label="More" icon="ellipsis">
+        <open view="workspace" id="workspace" label="Workspace" icon="folder-tree" />
+        <open id="docs" label="Docs" icon="book-open" url="https://example.com/docs/projects" />
+      </menu>
+    </actions>
+
+    <notice
+      id="pick"
+      title="Pick a project"
+      text="Its numbers, activity and tasks show here."
+      tone="info"
+      when={not holds(picked)}
+    />
+    <split id="main">
+      <pane id="list" title="Projects" width="narrow">
+        <input id="search" control="text" placeholder="Find a project" state={query} />
+        <collection
+          call={list_projects(query = query)}
+          id="projects"
+          density="compact"
+          empty="No projects yet: make the first."
+          select={picked}
+        >
+          <entry title="name" image="cover" status="state" subtitle="summary" time="updated_at" />
+          <sort field="updated_at" label="Recently updated" descending />
+          <sort field="name" label="Name" />
+        </collection>
+      </pane>
+      <pane id="detail" when={holds(picked)}>
+        <value call={get_project(id = picked)} id="head">
+          <display fields={[]}>
+            <each>
+              <card id="project-card" icon="folder-kanban">
+                <open view="project" input={item.id} type={ProjectId} label="Open" />
+                <actions>
+                  <open
+                    view="settings"
+                    input={item.id}
+                    id="settings"
+                    type={ProjectId}
+                    label="Settings"
+                    icon="settings"
+                    present="sheet"
+                  />
+                  <button
+                    call={archive_project(id = item.id)}
+                    id="archive"
+                    label="Archive"
+                    icon="archive"
+                    menu
+                    undo={restore_project(id = item.id)}
+                    enabled={not (item.state == "archived")}
+                  />
+                  <button
+                    call={delete_project(id = item.id)}
+                    id="delete"
+                    label="Delete"
+                    confirm="Delete this project and all its tasks?"
+                    emphasis="danger"
+                    icon="trash-2"
+                    menu
+                  >
+                    <success>
+                      <set target={picked} />
+                    </success>
+                  </button>
+                </actions>
+                <record id="facts" groups={[]}>
+                  <entry title="name" subtitle="summary" time="updated_at" />
+                </record>
+                <grid id="numbers" columns={3} tile="narrow">
+                  <metric id="open" label="Open tasks" path="open_tasks" />
+                  <metric id="done" label="Done" of="open_tasks" path="done_tasks" />
+                  <metric id="members" label="Members" path="members" />
+                </grid>
+              </card>
+            </each>
+          </display>
+        </value>
+        <views.divider id="cut" label="This week" />
+        <reactive.tabs id="detail-tabs" state={tab}>
+          <reactive.tab id="activity" title="Activity" icon="activity">
+            <collection
+              call={watch_activity(project = picked)}
+              id="activity-log"
+              empty="Nothing has happened yet."
+              key="id"
+              layout="timeline"
+            >
+              <entry title="what" person="who" time="at" />
+            </collection>
+          </reactive.tab>
+          <reactive.tab id="tasks" title="Tasks" icon="square-check">
+            <collection
+              call={list_tasks(project = picked)}
+              id="task-tree"
+              columns={["title", "state", "assignee"]}
+              layout="tree"
+              parent="parent"
+              query="query"
+              search
+              select={chosen}
+              many
+            >
+              <open view="task" input={item.id} type={TaskId} />
+              <bulk>
+                <button
+                  call={move_task(id = item.id, state = "done")}
+                  id="finish"
+                  label="Mark done"
+                  icon="check"
+                />
+              </bulk>
+            </collection>
+          </reactive.tab>
+          <reactive.tab id="readme" title="Readme" icon="book-open">
+            <content
+              call={get_project(id = picked)}
+              id="readme-text"
+              media_type="text/markdown"
+              path="readme"
+            />
+            <embed id="burndown" height={240} web="burndown">
+              <fallback>
+                <text
+                  text="The burndown chart draws where the facet's web assets run."
+                  role="quote"
+                />
+              </fallback>
+            </embed>
+          </reactive.tab>
+        </reactive.tabs>
+      </pane>
+    </split>
+  }}
 
   // A project's tasks as a board, a column for each state.
-  view("board", {
-    title = "Board",
-    icon = "kanban",
-    input = ProjectId,
-    width = wide,
-    body = [
-      {collection = {
-        id = "board",
-        call = {method = list_tasks, set = [{to = [project], from = {input = []}}]},
-        query = [query], search = true, key = [id], layout = board, group = [state],
-        item = {title = [title], person = [assignee], status = [state], time = [updated_at]},
-        actions = [
-          {form = {id = "move", call = {method = move_task, set = [{to = [id], from = {item = [id]}}]}, label = "Move", icon = "move-right", present = sheet,
-            fields = [{path = [state], control = choice, choices = [
-              {value = "todo", label = "To do", icon = "circle"},
-              {value = "doing", label = "Doing", icon = "circle-dot"},
-              {value = "done", label = "Done", icon = "circle-check"},
-            ]}]}},
-          {action = {id = "delete-task", call = {method = delete_task, set = [{to = [id], from = {item = [id]}}]}, label = "Delete", icon = "trash-2",
-            emphasis = danger, menu = true, undo = {method = restore_task, set = [{to = [id], from = {item = [id]}}]}}},
-        ],
-        group_actions = [
-          {form = {id = "add-here", call = {method = create_task, set = [{to = [project], from = {input = []}}, {to = [state], from = {item = []}}]},
-            label = "Add", icon = "plus", emphasis = quiet, fields = [{path = [title]}, {path = [assignee]}]}},
-        ],
-        commands = [
-          {link = {id = "to-overview", view = "overview", label = "Overview", icon = "layout-dashboard", emphasis = secondary}},
-        ],
-        add = {id = "new-task", call = {method = create_task, set = [{to = [project], from = {input = []}}]}, label = "New task",
-          fields = [{path = [title]}, {path = [assignee], label = "Who does it"},
-            {path = [parent], label = "Under", options = {call = {method = list_tasks, set = [{to = [project], from = {input = []}}]}}}]},
-        empty = "No tasks: add one to a column.",
-      }},
-    ],
-  })
+  @display("Board")
+  board: view(name = "board", icon = "kanban", input = ProjectId, width = wide) {{
+    <collection
+      call={list_tasks(project = input)}
+      id="board"
+      empty="No tasks: add one to a column."
+      group="state"
+      key="id"
+      layout="board"
+      query="query"
+      search
+    >
+      <entry title="title" person="assignee" status="state" time="updated_at" />
+      <add method="create_task" id="new-task" label="New task">
+        <bind field="project" value={input} />
+        <input field="title" />
+        <input field="assignee" label="Who does it" />
+        <input field="parent" label="Under">
+          <options call={list_tasks(project = input)} />
+        </input>
+      </add>
+      <actions>
+        <form method="move_task" id="move" label="Move" icon="move-right" present="sheet">
+          <bind field="id" value={item.id} />
+          <input field="state" control="choice">
+            <choice value="todo" label="To do" icon="circle" />
+            <choice value="doing" label="Doing" icon="circle-dot" />
+            <choice value="done" label="Done" icon="circle-check" />
+          </input>
+        </form>
+        <button
+          call={delete_task(id = item.id)}
+          id="delete-task"
+          label="Delete"
+          emphasis="danger"
+          icon="trash-2"
+          menu
+          undo={restore_task(id = item.id)}
+        />
+      </actions>
+      <group_actions>
+        <form method="create_task" id="add-here" label="Add" emphasis="quiet" icon="plus">
+          <bind field="project" value={input} />
+          <bind field="state" value={item} />
+          <input field="title" />
+          <input field="assignee" />
+        </form>
+      </group_actions>
+      <commands>
+        <open
+          view="overview"
+          id="to-overview"
+          label="Overview"
+          emphasis="secondary"
+          icon="layout-dashboard"
+        />
+      </commands>
+    </collection>
+  }}
 
   // A project's settings: its own fields, loaded first.
-  view("settings", {
-    title = "Settings",
-    icon = "settings",
-    input = ProjectId,
-    width = narrow,
-    body = [
-      {form = {
-        id = "edit", call = {method = update_project, set = [{to = [id], from = {input = []}}]},
-        load = {method = get_project, set = [{to = [id], from = {input = []}}]},
-        present = inline, submit = "Save",
-        fields = [
-          {path = [name]},
-          {path = [summary], control = multiline},
-          {path = [readme], control = markdown, help = "Shown on the project's Readme tab."},
-        ],
-        result = {fields = [[name], [updated_at]]},
-      }},
-      {section = {id = "danger", title = "Danger zone", icon = "triangle-alert", emphasis = danger, collapsed = true, body = [
-        {action = {id = "delete", call = {method = delete_project, set = [{to = [id], from = {input = []}}]}, label = "Delete project",
-          emphasis = danger, confirm = "Delete this project and all its tasks?", then = {view = "overview"}}},
-      ]}},
-    ],
-  })
+  @display("Settings")
+  settings: view(name = "settings", icon = "settings", input = ProjectId, width = narrow) {{
+    <form
+      method="update_project"
+      id="edit"
+      load={get_project(id = input)}
+      present="inline"
+      submit="Save"
+    >
+      <bind field="id" value={input} />
+      <input field="name" />
+      <input field="summary" control="multiline" />
+      <input field="readme" control="markdown" help="Shown on the project's Readme tab." />
+      <result fields={["name", "updated_at"]} />
+    </form>
+    <views.section
+      id="danger"
+      title="Danger zone"
+      collapsed
+      emphasis="danger"
+      icon="triangle-alert"
+    >
+      <button
+        call={delete_project(id = input)}
+        id="delete"
+        label="Delete project"
+        confirm="Delete this project and all its tasks?"
+        emphasis="danger"
+      >
+        <success>
+          <open view="overview" />
+        </success>
+      </button>
+    </views.section>
+  }}
 
   // The files shared by every project, opened beside the page.
-  view("workspace", {
-    title = "Workspace",
-    icon = "folder-tree",
-    state = [{name = "zoom", type = Int, initial = 2}],
-    body = [
-      {text = {text = "Shared files", role = heading}},
-      {text = {text = "Templates and assets every project starts from.", role = subheading}},
-      {input = {id = "zoom", state = "zoom", label = "Thumbnail size", control = slider, min = 1, max = 4, step = 1}},
-      {media = {id = "banner", url = "https://example.com/workspace.png", alt = "The shared workspace", size = banner,
-        when = {compare = {source = {state = {name = "zoom"}}, op = greater, value = 2}}}},
-    ],
-  })
+  @display("Workspace")
+  workspace: view(name = "workspace", icon = "folder-tree") {{
+    <state id="zoom" type={Int} initial={2} />
+
+    <text text="Shared files" role="heading" />
+    <text text="Templates and assets every project starts from." role="subheading" />
+    <input
+      id="zoom-control"
+      label="Thumbnail size"
+      control="slider"
+      max={4}
+      min={1}
+      state={zoom}
+      step={1}
+    />
+    <media
+      id="banner"
+      alt="The shared workspace"
+      size="banner"
+      url="https://example.com/workspace.png"
+      when={zoom > 2}
+    />
+  }}
 
   nav("home", {kind = page, title = "Overview", icon = "layout-dashboard", purpose = home,
     open = {view = "overview"}, keywords = ["dashboard", "summary"]})

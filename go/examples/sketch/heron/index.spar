@@ -3,6 +3,7 @@
 // sparrow.module that adds a command to VS Code (sparrow.views.code).
 // `heron generate sparrow` writes it as ../acme.sketch.sparrow.
 import(
+  "std/views@1",
   "std/apis@3",
   "std/sparrow@3",
 )
@@ -54,28 +55,28 @@ acme_sketch: sparrow.facet("acme.sketch", version = "1.0.0", case = camel) {
   }
 
   // The boards, each opening in the board view.
-  view("", {
-    body = [{collection = {
-      call = {method = list_boards},
-      item = {title = [title], time = [updated_at]},
-      open = {view = "board", input = {type = BoardId, set = [{to = [], from = {item = [id]}}]}},
-      actions = [{action = {call = {method = delete_board, set = [{to = [id], from = {item = [id]}}]}, emphasis = danger}}],
-      add = {call = {method = create_board}, label = "New board"},
-      empty = "No boards yet.",
-    }}],
-  })
+  main: view(name = "") {{
+    <collection call={list_boards()} empty="No boards yet.">
+      <entry title="title" time="updated_at" />
+      <open view="board" input={item.id} type={BoardId} />
+      <add method="create_board" label="New board" />
+      <actions>
+        <button call={delete_board(id = item.id)} emphasis="danger" />
+      </actions>
+    </collection>
+  }}
 
   // A board opens in the facet's own editor; a client that runs no code
   // shows its record.
-  view("board", {
-    input = BoardId,
-    body = [{embed = {web = "board", height = 520, fallback = [
-      {text = "Its strokes are drawn by the board's own editor."},
-      {record = {
-        call = {method = get_board, set = [{to = [id], from = {input = []}}]},
-        item = {title = [title], time = [updated_at]},
-        groups = [{fields = [[id], [updated_at]]}],
-      }},
-    ]}}],
-  })
+  board: view(name = "board", input = BoardId) {{
+    <embed height={520} web="board">
+      <fallback>
+        <text text="Its strokes are drawn by the board's own editor." />
+        <record call={get_board(id = input)}>
+          <entry title="title" time="updated_at" />
+          <views.group fields={["id", "updated_at"]} />
+        </record>
+      </fallback>
+    </embed>
+  }}
 }

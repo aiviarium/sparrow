@@ -24,6 +24,7 @@ import (
 	"github.com/aiviarium/sparrow/go/lang/ast"
 	"github.com/aiviarium/sparrow/go/lang/bind"
 	"github.com/aiviarium/sparrow/go/lang/resolve"
+	"github.com/aiviarium/sparrow/go/lang/syntax"
 	"github.com/aiviarium/sparrow/go/names"
 	"github.com/aiviarium/sparrow/go/schema"
 	"github.com/aiviarium/sparrow/go/viewsiface"
@@ -40,12 +41,12 @@ func (m *Model) viewStmt(f *SparrowFacet, s *bind.Stmt) {
 	has := func(what string) {
 		m.errorf(s.Site(), "sparrow", "%s has %s already: a facet has its own views, each named once, or one facet that provides them", f.Name, what)
 	}
-	name := s.Args.String(0, "name")
+	name := viewName(s)
 	switch {
 	case s.Kind == "views_from" && f.viewsFrom != nil:
 		has("views_from(" + strconv.Quote(f.viewsFrom.Args.String(0, "name")) + ")")
 	case s.Kind == "views_from" && len(f.views) > 0:
-		has("view(" + strconv.Quote(f.views[0].Args.String(0, "name")) + ", …)")
+		has("view(" + strconv.Quote(viewName(f.views[0])) + ", …)")
 	case s.Kind == "views_from":
 		if !names.IsFacetName(name) {
 			m.errorf(s.Site(), "sparrow", "%s isn't a facet name: views_from(…) names the facet of the same node that provides the views", name)
@@ -54,11 +55,13 @@ func (m *Model) viewStmt(f *SparrowFacet, s *bind.Stmt) {
 		f.viewsFrom = s
 	case f.viewsFrom != nil:
 		has("views_from(" + strconv.Quote(f.viewsFrom.Args.String(0, "name")) + ")")
+	case isReactive(s) && s.Node.Name == "" && viewNameArg(s) == nil:
+		m.errorf(s.Site(), "sparrow", "a view written in place gives its name: view(name = \"…\"), or declare it as name: view(…)")
 	case !viewsiface.ValidName(name):
 		m.errorf(s.Site(), "sparrow", "%s isn't a view name: it's empty for the main view, or in the grammar of facet names", strconv.Quote(name))
 	default:
 		for _, x := range f.views {
-			if x.Args.String(0, "name") == name {
+			if viewName(x) == name {
 				has("a view named " + strconv.Quote(name))
 				return
 			}
@@ -82,8 +85,14 @@ func (m *Model) viewsAnnotation(f *SparrowFacet) (string, cbor.Raw) {
 	authored := map[string]*viewsiface.View{}
 	for _, s := range f.views {
 		v := m.newCompiler(f, s.Args)
-		if view := v.view(s.Args.Get(1, "value")); view != nil && !v.failed {
-			authored[s.Args.String(0, "name")] = view
+		var view *viewsiface.View
+		if isReactive(s) {
+			view = v.reactiveView(s)
+		} else {
+			view = v.view(s.Args.Get(1, "value"))
+		}
+		if view != nil && !v.failed {
+			authored[viewName(s)] = view
 		}
 	}
 	if len(authored) == 0 {
@@ -189,6 +198,17 @@ func (v *viewCompiler) errorf(e ast.Expr, format string, args ...any) {
 	v.m.errorf(v.args.SiteOf(e), "sparrow", format, args...)
 }
 
+// errorAt reports what is wrong at a node of the view's syntax, the
+// statement's own place where it is nil.
+func (v *viewCompiler) errorAt(n *syntax.Node, format string, args ...any) {
+	v.failed = true
+	site := v.args.Site
+	if n != nil {
+		site = resolve.Site{File: site.File, N: n, Scope: site.Scope}
+	}
+	v.m.errorf(site, "sparrow", format, args...)
+}
+
 func (v *viewCompiler) list(e ast.Expr, what string) []ast.Expr {
 	a, ok := e.(ast.ArrayExpr)
 	if !ok {
@@ -216,12 +236,12 @@ var (
 
 // elementID takes an element's id, reporting one that breaks the grammar or
 // that another element of the view has (sparrow.views.model.ids.unique_ids).
-func (v *viewCompiler) elementID(e ast.Expr, id string) {
+func (v *viewCompiler) elementID(site *syntax.Node, id string) {
 	switch {
 	case !idGrammar.MatchString(id):
-		v.errorf(e, "%s isn't an element id: it has 1 to 64 of the characters A-Z, a-z, 0-9, _, . and -", strconv.Quote(id))
+		v.errorAt(site, "%s isn't an element id: it has 1 to 64 of the characters A-Z, a-z, 0-9, _, . and -", strconv.Quote(id))
 	case v.ids[id]:
-		v.errorf(e, "two elements of the view have the id %s", strconv.Quote(id))
+		v.errorAt(site, "two elements of the view have the id %s", strconv.Quote(id))
 	default:
 		v.ids[id] = true
 	}
@@ -489,6 +509,8 @@ func (v *viewCompiler) source(e ast.Expr, item atHand) (viewsiface.Source, atHan
 		}
 	case "value":
 		out.Value = v.literal(x)
+	case "read", "compute":
+		v.errorf(x, "%s requires a markup declaration in a named view", m.name)
 	case "state":
 		out.State, end = v.stateRef(x)
 	}
@@ -1062,7 +1084,16 @@ func (v *viewCompiler) method(e ast.Expr) *SparrowMethod {
 		v.errorf(e, "a method is written as its call")
 		return nil
 	}
-	segs := resolve.PathSegs(pe.Path().N)
+	return v.methodNamed(e.Syntax(), resolve.PathSegs(pe.Path().N))
+}
+
+// methodNamed finds the method of the facet a call's name names, written
+// at site.
+func (v *viewCompiler) methodNamed(site *syntax.Node, segs []string) *SparrowMethod {
+	if len(segs) == 0 || len(segs) > 2 {
+		v.errorAt(site, "a call is named as method or service.method")
+		return nil
+	}
 	var found []*SparrowMethod
 	for _, svc := range v.f.Services {
 		if len(segs) > 1 && svc.API.Name != segs[0] && svc.Name != segs[0] {
@@ -1076,12 +1107,12 @@ func (v *viewCompiler) method(e ast.Expr) *SparrowMethod {
 	}
 	switch len(found) {
 	case 0:
-		v.errorf(e, "%s has no call %s", v.f.Name, strings.Join(segs, "."))
+		v.errorAt(site, "%s has no call %s", v.f.Name, strings.Join(segs, "."))
 		return nil
 	case 1:
 		return found[0]
 	}
-	v.errorf(e, "%s is a call of several services: write it as service.%s", last(segs), last(segs))
+	v.errorAt(site, "%s is a call of several services: write it as service.%s", last(segs), last(segs))
 	return nil
 }
 
@@ -1128,28 +1159,36 @@ func (v *viewCompiler) path(e ast.Expr, from atHand, what string) ([]uint64, atH
 			v.errorf(s, "a member of a path is written as its name")
 			return out, atHand{}
 		}
-		name := resolve.PathText(pe.Path().N)
-		if !cur.set {
-			v.errorf(s, "%s has no member %s: there is no value to follow it from", what, name)
+		tag, next, ok := v.step(s.Syntax(), cur, resolve.PathText(pe.Path().N), what)
+		if !ok {
 			return out, atHand{}
 		}
-		if cur.unknown {
-			v.errorf(s, "%s is of another facet, and only its key is known here: write it whole, as []", what)
-			return out, atHand{}
-		}
-		t := through(cur.ref)
-		var x *SparrowField
-		if t != nil && (t.Kind == schema.KindStruct || t.Kind == schema.KindUnion) {
-			x = v.m.memberNamed(t, name)
-		}
-		if x == nil {
-			v.errorf(s, "%s has no member %s", cur.ref, name)
-			return out, atHand{}
-		}
-		out = append(out, x.Tag)
-		cur = at(x.Type)
+		out, cur = append(out, tag), next
 	}
 	return out, cur
+}
+
+// step follows one member, by its name, from a value of type cur, written
+// at site, and returns its tag and type.
+func (v *viewCompiler) step(site *syntax.Node, cur atHand, name, what string) (uint64, atHand, bool) {
+	if !cur.set {
+		v.errorAt(site, "%s has no member %s: there is no value to follow it from", what, name)
+		return 0, atHand{}, false
+	}
+	if cur.unknown {
+		v.errorAt(site, "%s is of another facet, and only its key is known here: use it whole", what)
+		return 0, atHand{}, false
+	}
+	t := through(cur.ref)
+	var x *SparrowField
+	if t != nil && (t.Kind == schema.KindStruct || t.Kind == schema.KindUnion) {
+		x = v.m.memberNamed(t, name)
+	}
+	if x == nil {
+		v.errorAt(site, "%s has no member %s", cur.ref, name)
+		return 0, atHand{}, false
+	}
+	return x.Tag, at(x.Type), true
 }
 
 // memberNamed is the field or variant of a struct or union with a name, by

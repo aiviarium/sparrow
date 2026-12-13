@@ -333,7 +333,10 @@ module.exports = grammar({
         prec.left(PREC.union, seq($._expression, field('operator', alias($._union_bar, '|')), $._expression)),
       ),
 
-    unary: ($) => prec(PREC.unary, seq(choice('not', '-'), $._expression)),
+    unary: ($) => prec(PREC.unary, choice(
+      seq(choice('not', '-'), $._expression),
+      seq(choice($.path_expression, $.call), '?'),
+    )),
 
     if_expression: ($) =>
       prec.right(seq('if', field('condition', $._expression), $.code, optional(seq('else', choice($.code, $.if_expression))))),

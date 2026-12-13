@@ -4,12 +4,12 @@
 // A part is {el, update(node), dispose(), keep()}: `update` is told the node of the next plan where its `slot` and `sig` are the same (a state
 // change reaches it so), `keep` gives what a part of the same slot starts from where it is drawn again (what was entered, folded or scrolled).
 import {
-  applyWrites, beginForm, carryState, checkForm, explorer, formInput, initialState, lostAccess, navigationRoute, onReopen, openBody, patchView, planView, problem, reopening, thenLink, viewsRoute, writeState,
+  ViewReads, applyWrites, beginForm, carryState, checkForm, explorer, formInput, initialState, lostAccess, navigationRoute, onReopen, openBody, patchView, planView, plainText, problem, reopening, thenLink, viewsRoute, writeState,
 } from './view.js'
 import { confirm, el, env, failed, focusFirst, icon, menu, modal, note, put, sheet, skeleton, toast, toneIcon } from './dom.js'
 import { parameterField } from './parameters.js'
 import { entry, row } from './forms.js'
-import { failure, save } from './values.js'
+import { body, failure, save } from './values.js'
 import { DATA, blocksFor } from './data.js'
 import { embedPart } from './embed.js'
 
@@ -144,7 +144,10 @@ const failureText = (n, e) => {
   return `${n.label} failed: ${p ? p.detail || p.title : e.message}`
 }
 
-/** What follows a call that succeeded (rendering.calls): its writes, the view it opens, a way to undo it, and the calls of the view made again. */
+/**
+ * What follows a call that succeeded (rendering.calls, sparrow.views.reactive.dependencies): its writes together, the view it
+ * opens, a way to undo it, and the reads it names made again, or the calls of the view where it names none.
+ */
 function succeeded(n, cx, result, { say = true } = {}) {
   const at = { ...n.at, item: n.me ? { schema: n.me.output, value: result } : n.at.item }
   if (!cx.apply(n.write, at)) return
@@ -156,10 +159,15 @@ function succeeded(n, cx, result, { say = true } = {}) {
   const undo = undos.length ? async () => {
     if (caller.aborted) return
     for (const u of undos) await env.call(u.me, u.input, caller)
-    cx.afterCall()
+    cx.afterCall(n.refresh)
   } : undefined
   if (say && !done) toast(DONE[n.me?.effect] ?? 'Done', { tone: 'positive', undo })
-  cx.afterCall()
+  cx.afterCall(n.refresh)
+}
+
+/** A command that failed writes what it says it writes on failure, and only then (sparrow.views.reactive.dependencies); what was entered stays. */
+function failedWrites(n, cx) {
+  if (n.failure?.length && !cx.signal.aborted) cx.apply(n.failure, n.at)
 }
 
 function partial(completed, n) {
@@ -182,7 +190,9 @@ async function doAction(n, cx, signal) {
     if (n.me.download && result.bytes) save({ type: result.type, bytes: true, data: result.bytes }, n.label)
     succeeded(n, cx, n.me.download ? undefined : result)
   } catch (e) {
-    if (e.name !== 'AbortError') toast((completed ? partial(completed, n) + ' ' : '') + failureText(n, e), { tone: 'critical', ms: 9000 })
+    if (e.name === 'AbortError' || signal.aborted) return
+    failedWrites(n, cx)
+    toast((completed ? partial(completed, n) + ' ' : '') + failureText(n, e), { tone: 'critical', ms: 9000 })
   }
 }
 
@@ -228,9 +238,9 @@ function formView(n, cx, { life, memo, done, cancel, mode, key }) {
       const r = row(e.label, e.help, input, e.required, { on: was !== undefined })
       if (e.state !== undefined) {
         let t
-        const write = () => { try { cx.set(e.state, r.get()) } catch { /* what is entered isn't a value yet */ } }
+        const write = () => { clearTimeout(t); r.typing = false; try { cx.set(e.state, r.get()) } catch { /* what is entered isn't a value yet */ } }
         r.el.addEventListener('change', write)
-        r.el.addEventListener('input', () => { clearTimeout(t); t = setTimeout(write, 200) })
+        r.el.addEventListener('input', () => { clearTimeout(t); r.typing = true; t = setTimeout(write, 200) })
       }
       rows.set(e.name, r)
     }
@@ -258,7 +268,7 @@ function formView(n, cx, { life, memo, done, cancel, mode, key }) {
   const box = el('form', { novalidate: true, class: `form ${mode ?? ''}${single ? ' prompt' : ''}`, 'aria-label': n.label },
     n.summary && mode !== 'inline' && el('p', { class: 'summary' }, n.summary), progress, fields, out,
     el('div', { class: 'buttons' }, help, cancelButton, back, submit))
-  const lock = (on) => { submit.disabled = on || !loaded; back.disabled = on; box.toggleAttribute('aria-busy', on) }
+  const lock = (on) => { submit.disabled = on || !loaded || n.enabled === false; back.disabled = on; box.toggleAttribute('aria-busy', on) }
 
   const start = () => {
     buildRows()
@@ -328,7 +338,9 @@ function formView(n, cx, { life, memo, done, cancel, mode, key }) {
       else if (mode !== 'inline') cancelButton?.replaceChildren('Close')
     } catch (e) {
       lock(false)
-      if (e.name !== 'AbortError') put(out, completed > 0 && note(partial(completed, n)), failure(n.f, e))
+      if (e.name === 'AbortError' || life.signal.aborted) return
+      put(out, completed > 0 && note(partial(completed, n)), failure(n.f, e))
+      failedWrites(n, cx)
     }
   })
 
@@ -339,7 +351,7 @@ function formView(n, cx, { life, memo, done, cancel, mode, key }) {
       n = x
       for (const e of n.entries) { // an entry bound to the state shows what it holds, whoever wrote it
         const r = rows.get(e.name)
-        if (!r || e.state === undefined || !r.hasSet) continue
+        if (!r || e.state === undefined || !r.hasSet || r.typing) continue // what is being typed isn't written yet, and stays
         let now
         try { now = r.get() } catch { continue }
         if (JSON.stringify(now) !== JSON.stringify(e.stateValue) && e.stateValue !== undefined) r.set(e.stateValue)
@@ -413,10 +425,13 @@ function linkPart(n, cx, ctx) {
 
 // -- Elements.
 
-const text = (n) => ({
-  el: { heading: () => el('h2', { class: 'text-heading' }, n.text), subheading: () => el('h3', { class: 'text-subheading' }, n.text), caption: () => el('p', { class: 'caption' }, n.text),
-    quote: () => el('blockquote', {}, n.text) }[n.role]?.() ?? el('p', {}, n.text),
-})
+// Text made of parts is Markdown: a body draws it so, other roles its text alone.
+const text = (n) => {
+  if (n.markdown && n.role === 'body') return { el: body({ kind: 'markdown', text: n.text }) }
+  const s = n.markdown ? plainText(n.text) : n.text
+  return { el: { heading: () => el('h2', { class: 'text-heading' }, s), subheading: () => el('h3', { class: 'text-subheading' }, s), caption: () => el('p', { class: 'caption' }, s),
+    quote: () => el('blockquote', {}, s) }[n.role]?.() ?? el('p', {}, s) }
+}
 
 function noticePart(n, cx, ctx) {
   const bar = el('div', { class: 'acts' })
@@ -499,6 +514,7 @@ function tabsPart(n, cx, ctx) {
   const panels = el('div', { class: 'panels' })
   let tabs = []
   const pick = (i, focus) => {
+    if (!tabs[i]) return
     cur = i
     tabs.forEach((x, j) => {
       x.tab.setAttribute('aria-selected', String(j === i))
@@ -564,13 +580,15 @@ function inputPart(n, cx) {
   const r = row(n.label, n.help, e, true, { star: false }) // it holds a value always, and asks for none
   if (n.label === undefined) e.control?.setAttribute('aria-label', n.placeholder)
   let t
-  const write = () => { try { cx.set(n.name, e.get()) } catch { /* not a value yet */ } }
+  let typing = false // what is being typed isn't written yet, and a plan drawn meanwhile leaves it be
+  const write = () => { clearTimeout(t); typing = false; try { cx.set(n.name, e.get()) } catch { /* not a value yet */ } }
   r.el.addEventListener('change', write)
-  r.el.addEventListener('input', () => { clearTimeout(t); t = setTimeout(write, 200) })
+  r.el.addEventListener('input', () => { clearTimeout(t); typing = true; t = setTimeout(write, 200) })
   return {
     el: el('div', { class: 'input-el' }, r.el),
     update: (x) => {
       n = x
+      if (typing) return
       let now
       try { now = e.get() } catch { return }
       if (e.set && JSON.stringify(now) !== JSON.stringify(x.value) && x.value !== undefined) e.set(x.value)
@@ -658,6 +676,7 @@ export class Page {
     this.opened = { facet, view, input }
     this.memo.clear()
     this.state = undefined
+    this.forgetReads()
     if (!this.body.hasChildNodes()) firstPaint(this.body)
     put(this.body, skeleton('lines', 4))
     this.heading({ title: label ?? '', summary: undefined, actions: [] })
@@ -753,11 +772,32 @@ export class Page {
     this.draw()
   }
 
+  /**
+   * The named reads of the view open now (sparrow.views.reactive.dependencies): one set while it stays open, shared by
+   * every plan of it, which plans the view again once a read answers. Answers arrive together in one drawing.
+   */
+  get reads() {
+    this._reads ??= new ViewReads((me, input, signal) => env.call(me, input, signal), () => {
+      if (this.redraw || this.signal.aborted) return
+      this.redraw = true
+      queueMicrotask(() => {
+        this.redraw = false
+        if (!this.signal.aborted && this.view && !this.fatal) this.draw()
+      })
+    })
+    return this._reads
+  }
+
+  forgetReads() {
+    this._reads?.dispose()
+    this._reads = undefined
+  }
+
   draw() {
     this.fatal = false
     let p
     try {
-      p = planView(env.model, this.f, this.view, this.input, this.state, this.item)
+      p = planView(env.model, this.f, this.view, this.input, this.state, this.item, undefined, this.signal.aborted ? undefined : this.reads)
     } catch (e) {
       return this.fail(e)
     }
@@ -789,6 +829,7 @@ export class Page {
     this.taken?.remove()
     this.taken = this.plan = this.view = undefined
     this.head.hidden = this.body.hidden = false
+    this.forgetReads() // what was read is no longer the caller's to see
     release(this.live, this)
     this.body._parts = []
     this.cmds._parts = []
@@ -819,17 +860,25 @@ export class Page {
     return true
   }
 
-  /** The calls of the view made again, where what they answer may have changed. */
-  reload(include = () => true) {
-    const calls = [...this.reloaders].filter(([, node]) => include(node))
+  /**
+   * The calls of the view made again, where what they answer may have changed: those `include` picks, or, where it picks
+   * none, all of them and the view's named reads. A read answering never comes back here, so reads don't refresh in a loop.
+   */
+  reload(include) {
+    if (!include) this._reads?.refresh()
+    const calls = [...this.reloaders].filter(([, node]) => !include || include(node))
     const displays = calls.filter(([, node]) => node.n.t === 'show').map(([, node]) => node.box)
     for (const [run, { box }] of calls) if (!displays.some((p) => p !== box && p.contains(box))) run()
   }
 
-  /** After changing a thing, refresh the list or record that opened it too. */
-  afterCall() {
+  /**
+   * After changing a thing (sparrow.views.reactive.dependencies): the reads the command names made again, or where it names
+   * none, the calls of the view; and the list or record that opened it too.
+   */
+  afterCall(names) {
     if (this.signal.aborted) return
-    if (!this.inline) this.reload()
+    if (names?.length) this._reads?.refresh(names)
+    else if (!this.inline) this.reload()
     this.parent?.afterCall()
     if (!this.parent) env.afterCall?.(this.facet)
   }
@@ -851,6 +900,7 @@ export class Page {
 
   dispose() {
     this.abort.abort()
+    this.forgetReads()
     release(this.live, this)
     this.reloaders.clear()
   }

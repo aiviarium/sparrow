@@ -202,8 +202,42 @@ func (c *Checker) metaIs(n *resolve.Node, pkg, path string) bool {
 	return n != nil && IsStd(c.metaOf(n).decl, pkg, path)
 }
 
-// IsKind reports whether n declares a kind.
-func (c *Checker) IsKind(n *resolve.Node) bool { return c.metaIs(n, "schema", "schema.kind") }
+// IsKind reports whether n declares a kind: with std/schema's kind, or
+// with a kind that extends it, as a user's element declared with std/views'
+// element.
+func (c *Checker) IsKind(n *resolve.Node) bool {
+	if n == nil {
+		return false
+	}
+	return c.metaIs(n, "schema", "schema.kind") || c.declaresKinds(c.metaOf(n).decl)
+}
+
+// declaresKinds reports whether k is a kind that extends std/schema's kind,
+// so each node of it declares a kind.
+func (c *Checker) declaresKinds(k *resolve.Node) bool {
+	if k == nil || !c.metaIs(k, "schema", "schema.kind") || namedArg(k, "extends") == nil {
+		return false
+	}
+	return IsStd(c.Extends(k), "schema", "schema.kind")
+}
+
+// ValueKind reports whether nodes of kind k stand for values their package
+// computes, as `kind(value = true)` says, itself or through the kind it
+// extends: a path past such a node reaches the value's members.
+func (c *Checker) ValueKind(k *resolve.Node) bool {
+	for i := 0; k != nil && i < 8; i++ {
+		if c.kindArgBool(k, "value") {
+			return true
+		}
+		k = c.Extends(k)
+	}
+	return false
+}
+
+// valueNode reports whether n is a node of a value kind.
+func (c *Checker) valueNode(n *resolve.Node) bool {
+	return n != nil && c.ValueKind(c.KindOf(n))
+}
 
 // IsFlag reports whether n declares a flag.
 func (c *Checker) IsFlag(n *resolve.Node) bool { return c.metaIs(n, "schema", "schema.flag") }
@@ -469,8 +503,18 @@ func (c *Checker) refArg(decl *resolve.Node, name string) *resolve.Node {
 	return nil
 }
 
-// Categories returns the categories a kind joins with `in`.
-func (c *Checker) Categories(k *resolve.Node) []*resolve.Node { return c.refList(k, "in") }
+// Categories returns the categories a kind joins with `in`; a kind declared
+// with a kind that extends std/schema's kind, and that lists none of its
+// own, joins those that kind lists.
+func (c *Checker) Categories(k *resolve.Node) []*resolve.Node {
+	if cs := c.refList(k, "in"); len(cs) > 0 || k == nil {
+		return cs
+	}
+	if m := c.metaOf(k).decl; c.declaresKinds(m) {
+		return c.refList(m, "in")
+	}
+	return nil
+}
 
 // Fits reports whether a kind is one of, or in a category of, the targets
 // an `on` or `accept` list names.
@@ -505,6 +549,9 @@ type Param struct {
 	// Named marks a variadic parameter that also takes name = value
 	// pairs, as `enum(low = 1, high = 9)` passes them.
 	Named bool
+	// Binds marks a parameter whose argument makes a name visible in the
+	// body of the node that passes it, as `<binds>` says.
+	Binds bool
 	N     *syntax.Node
 	std   string // the standard package declaring it, or ""
 }
@@ -543,6 +590,8 @@ func (c *Checker) Params(n *resolve.Node) []Param {
 				pp.Variadic = true
 			case "named":
 				pp.Named = true
+			case "binds":
+				pp.Binds = true
 			}
 		}
 		if t := p.Type(); t != nil {

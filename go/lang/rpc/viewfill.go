@@ -160,7 +160,7 @@ func (v *viewCompiler) member(f reflect.Value, name string, x ast.Expr, s scope)
 		*p = v.text(x, name)
 		switch name {
 		case "id":
-			v.elementID(x, *p)
+			v.elementID(x.Syntax(), *p)
 		case "state":
 			v.declared(x, *p)
 		}
@@ -220,6 +220,8 @@ func (v *viewCompiler) member(f reflect.Value, name string, x ast.Expr, s scope)
 		*p = listOf[viewsiface.FieldGroup](v, x, s)
 	case *[]viewsiface.FileRoot:
 		*p = listOf[viewsiface.FileRoot](v, x, s)
+	case *[]viewsiface.Argument, *[]viewsiface.Read, *[]viewsiface.Source, *[]viewsiface.Write:
+		v.errorf(x, "%s requires a markup declaration in a named view", name)
 	case *[]viewsiface.Enhancement:
 		*p = listOf[viewsiface.Enhancement](v, x, s)
 	case **viewsiface.Item:

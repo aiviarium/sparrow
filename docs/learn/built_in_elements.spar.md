@@ -1,256 +1,238 @@
 <guide id="built_in_elements" @display="Built-in view enhancements">
 [Open the live journal](https://aiviarium.github.io/sparrow/examples/elements/)
 and choose **All elements**. Follow a reading from **Tonight** through **Atlas** to
-**Reading**. Each example below pairs a built-in element with a way to keep the task
-available using the [seven core elements](#learn.view_elements).
+**Reading**. Then choose **Core only** and do the same. Each example below is markup,
+often trimmed, from the [journal source](https://github.com/aiviarium/sparrow/blob/main/heron/examples/elements/index.spar)
+that a renderer draws richly where it can and through the
+[seven core elements](#learn.view_elements) everywhere else.
 
 | Task | Elements |
 | --- | --- |
-| [Choose a presentation](#learn.built_in_elements.fallback) | [stack](#learn.view_elements.stack) with `enhancements` |
+| [Define your own](#learn.built_in_elements.fallback) | an `element` with a `fallback` |
 | Browse data | [collection](#learn.built_in_elements.collection), [record](#learn.built_in_elements.record), [metric](#learn.built_in_elements.metric), [content](#learn.built_in_elements.content) |
-| Group related items | [section](#learn.built_in_elements.section), [card](#learn.built_in_elements.card), [grid](#learn.built_in_elements.grid) |
+| Group related items | [section](#learn.built_in_elements.section), [card](#learn.built_in_elements.card), [grid](#learn.built_in_elements.grid), [details](#learn.built_in_elements.details) |
 | Divide a view | [split](#learn.built_in_elements.split), [tabs](#learn.built_in_elements.tabs), [divider](#learn.built_in_elements.divider) |
-| Guide the reader | [notice](#learn.built_in_elements.notice), [icon](#learn.built_in_elements.icon), [menu](#learn.built_in_elements.menu) |
+| Guide the reader | [warning](#learn.built_in_elements.warning), [icon](#learn.built_in_elements.icon), [menu](#learn.built_in_elements.menu) |
 | Include media or code | [media](#learn.built_in_elements.media), [embed](#learn.built_in_elements.embed) |
 
-**How selection works.** Use exact [element names](#sparrow.views.model.enhancements)
-in `requires`. The renderer takes the first nonempty version whose requirements
-and elements it supports, including nested elements. If none qualifies, it draws
-the ordinary body. Earlier readers can draw that body too.
+**How selection works.** Each richer element in markup comes with a finite
+[portable expansion](#sparrow.views.reactive.expansion) into core elements. The facet
+publishes both in a [stack with enhancements](#sparrow.views.model.enhancements).
+A renderer picks the presentation it supports before it starts any reads, and an
+earlier renderer draws the expansion.
 
-- Keep the fallback nonempty and core throughout, including elements in `display.each`. Give nested stacks their own core bodies. The renderer picks a version for each.
-- Keep the same data and calls available. Use distinct element IDs across all versions. Only the selected version can make calls, write state or run an embedded asset.
-- Alternatives are optional on a plain stack. A renderer can skip an unknown standalone element, so give essential work an explicit fallback.
+- Write the element once. Its expansion keeps the same data and commands available.
+- Give each element a distinct `id` where you give one. A renderer keeps an element by its id and a repeated item by its `key`.
+- Only the chosen presentation makes calls, writes state or runs an embedded asset.
 
-The first example upgrades the core log. The other snippets fit in element lists in the
-[journal source](https://github.com/aiviarium/sparrow/blob/main/heron/examples/elements/index.spar).
-For an example that uses a reading directly, put the snippet inside the
-`display.each` of a `show` on `list_readings`. There, `[count]` reaches the current
-reading’s count.
+In the snippets, `readings` is a read of `journal.list_readings()` and `reading` a read
+of `journal.get_reading(id = input)` in the view that opens one reading.
 
-<example id="fallback" @display="Give the log three presentations">
-Replace the first `show` in the [core journal’s log](#learn.view_elements.journal)
-with this stack. Put a complete core version in `body`. List the other
-versions in order of preference in `enhancements`.
+<example id="fallback" @display="element · Define your own">
+Declare an element with its parameters, the capability a renderer may support, and
+a fallback in markup. The fallback may use other elements. The checker follows each expansion
+and rejects cycles. **Tonight** shows the count as progress.
 
 ```spar
-{stack = {
-  body = [
-    {text = {role = heading, text = "Observations"}},
-    {show = {call = {method = list_readings}}},
-  ],
-  enhancements = [
-    {requires = ["section", "collection"], body = [
-      {section = {title = "Observations", body = [
-        {collection = {
-          call = {method = list_readings},
-          item = {title = [name]}, search = true,
-          layout = table, columns = [[name], [count], [notes], [id]],
-        }},
-      ]}},
-    ]},
-    {requires = ["section"], body = [
-      {section = {title = "Observations", body = [
-        {show = {call = {method = list_readings}}},
-      ]}},
-    ]},
-  ],
-}}
+progress(label: String, current: Int, total: Int): element {
+  capability = "progress"
+  fallback {{
+    <metric label={label} value={current} />
+    Out of $total.
+  }}
+}
+```
+
+Use it as any other tag.
+
+```spar
+<progress label="Meteors" current={count} total={100} />
 ```
 
 | Supported beyond core | What appears |
 | --- | --- |
-| Both `section` and `collection` | A searchable collection under Observations |
-| `section` alone | A section containing the list |
-| `collection` alone or neither | A heading followed by the list |
-
-Each version calls `list_readings` once when opened. Only the chosen version runs.
+| `progress` | A native progress bar |
+| `metric` | A labelled count followed by its goal |
+| neither | The label and count as text, then the goal |
 </example>
 
 <example id="collection" @display="collection · Find a reading">
-On **Atlas**, type part of a name. With `search`, the renderer filters titles
-locally. A `query` path sends the search to the service. In core, use a `show`
-with `display.fields` and add a `link` in `display.each` to open each reading.
+On **Atlas**, type part of a name. `searchable` lets the renderer filter the
+entries locally. `select={picked}` writes the chosen reading's key to state, and the
+picked side follows. `<item>` describes one entry, with the entry in scope by the
+name in `as`.
 
 ```spar
-{collection = {
-  call = {method = list_readings},
-  item = {title = [name], summary = [notes]},
-  search = true, empty = "No readings yet.",
-}}
+<collection of={readings} key="id" select={picked} searchable>
+  <item as="entry">**$entry.name** · $entry.count</item>
+</collection>
 ```
 
-Supported [layouts](#sparrow.views.rendering.collections) are `list`, `table`,
-`grid`, `tree`, `timeline`, `board` and `log`. A renderer can use a list when
-it lacks the requested layout.
+Add `layout="table"` to read the readings as rows. Supported
+[layouts](#sparrow.views.rendering.collections) are `list`, `table`, `grid`, `tree`,
+`timeline`, `board` and `log`. A renderer can use a list when it lacks the requested layout.
 </example>
 
 <example id="record" @display="record · Read one observation">
-Use the object’s name as the heading and group its fields by purpose. In core,
-`show` can display the same reading’s fields in order.
+On **Reading**, the record shows the reading's fields under its name.
 
 ```spar
-{record = {
-  item = {title = [name]},
-  groups = [{title = "Observation", fields = [[count], [notes]]}],
-}}
+<record of={reading} />
 ```
 </example>
 
 <example id="metric" @display="metric · Highlight one count">
-Give the number a label. In core, put `{text = {text = "Count"}}` before
-`{show = {from = {item = [count]}}}`.
+Give the number a label someone can read aloud.
 
 ```spar
-{metric = {path = [count], label = "Count"}}
+<metric label="Count" value={reading.count} />
 ```
 </example>
 
 <example id="content" @display="content · Read the notes">
-The full journal declares Markdown notes. Draw the field according to its media
-type. In core, use `show` with the same path to read the words.
+The journal declares its notes as Markdown. `content` draws a field by its media type.
 
 ```spar
-{content = {path = [notes], media_type = "text/markdown"}}
+<content of={reading.notes} />
 ```
 </example>
 
 <example id="section" @display="section · Group a heading and its entries">
-Keep a list and its commands under one heading. In core, start a stack with
-`text` of role `heading`.
+Keep a list and its commands under one heading. The `id` keeps the section in place
+as the view updates, and `@display` gives its title.
 
 ```spar
-{section = {title = "Tonight", body = [
-  {show = {call = {method = list_readings}}},
-]}}
+<section id="history" @display="Readings">
+  <for each={readings} as="entry" key="id">
+    <open view="detail" input={entry.id}>**$entry.name** · $entry.count</open>
+  </for>
+</section>
 ```
 </example>
 
 <example id="card" @display="card · Keep one reading together">
-Place the name and count on a shared surface. A card can also carry commands or
-open a view. In core, use a stack and an explicit link for the destination.
+Place related values on a shared surface.
 
 ```spar
-{card = {title = "Observation", body = [
-  {show = {from = {item = [name]}}},
-  {show = {from = {item = [count]}}},
-]}}
+<card @display="Details">
+  $reading.name
+  <metric label="Count" value={reading.count} />
+</card>
 ```
 </example>
 
 <example id="grid" @display="grid · Compare values side by side">
-Lay out one tile per child. Here the label and number share a row where they fit.
-A horizontal stack with wrapping keeps the same reading order in core.
+Lay out one tile per child. Here the name and count share a row where they fit.
 
 ```spar
-{grid = {columns = 2, tile = narrow, body = [
-  {show = {from = {item = [name]}}},
-  {show = {from = {item = [count]}}},
-]}}
+<grid>
+  <stack axis="horizontal"><icon name="star" label="Observed" /> $reading.name</stack>
+  <metric label="Count" value={reading.count} />
+</grid>
+```
+</example>
+
+<example id="details" @display="details · Hide help until it's wanted">
+`@display` names what opens. **Tonight** keeps its counting advice here.
+
+```spar
+<details @display="How to count">
+  Face the darkest part of the sky. Add one for each streak, however faint.
+</details>
 ```
 </example>
 
 <example id="split" @display="split · Keep two tasks in view">
-A split contains panes. Each pane has a body, and its title can identify the task
-when the panes move onto separate lines. In core, stack them in the same order.
+A split holds panes. A pane's title identifies its task when the panes move onto
+separate lines.
 
 ```spar
-{split = {panes = [
-  {title = "Log", body = [{show = {call = {method = list_readings}}}]},
-  {title = "New", body = [{form = {
-    call = {method = add_reading}, present = inline,
-  }}]},
-]}}
+<split>
+  <pane @display="Readings" width="narrow">
+    <collection of={readings} key="id" select={picked} searchable>
+      <item as="entry">**$entry.name**</item>
+    </collection>
+  </pane>
+  <pane @display="Picked reading">
+    <metric label="Count" value={reading.count} />
+  </pane>
+</split>
 ```
 </example>
 
 <example id="tabs" @display="tabs · Switch between details">
-Each tab is a section. Give it a stable ID to keep the selection in a string state
-when you set `tabs.state`. In core, stack both bodies under text headings.
+Each tab is a section. Give it a stable `id` to keep the selection during updates.
 
 ```spar
-{tabs = {tabs = [
-  {id = "count", title = "Count", body = [
-    {show = {from = {item = [count]}}},
-  ]},
-  {id = "notes", title = "Notes", body = [
-    {show = {from = {item = [notes]}}},
-  ]},
-]}}
+<tabs>
+  <tab id="notes" title="Notes"><content of={reading.notes} /></tab>
+  <tab id="count" title="Count"><metric label="Count" value={reading.count} /></tab>
+</tabs>
 ```
 </example>
 
 <example id="divider" @display="divider · Mark a change of topic">
-A label names what follows the line. In core, use the same words as a subheading.
+A break separates the commands below it from the content above. **Atlas** labels
+it, so a renderer without `divider` still shows a caption where the line would be.
 
 ```spar
-{divider = {label = "Details"}}
+<divider label="Elsewhere in the journal" />
 ```
 </example>
 
-<example id="notice" @display="notice · Explain a condition">
-In **Atlas**, change **Sky** to **Cloudy**. The words explain why the count may
-be low even when a renderer ignores tone. In core, use `text` with the same `when`
-condition on the view’s `sky` state.
+<example id="warning" @display="warning · Explain a condition">
+In **Atlas**, change **Sky** to **Cloudy**. The words explain why the count may run
+low even where a renderer ignores tone. `cloudy` is derived from the view's `sky` state.
 
 ```spar
-{notice = {
-  tone = caution, title = "Cloud cover",
-  text = "Counts taken tonight may run low.",
-  when = {compare = {source = {state = {name = "sky"}}, value = "cloudy"}},
-}}
+<if test={cloudy}>
+  <warning>Cloud cover: counts taken tonight may run low.</warning>
+</if>
 ```
 </example>
 
 <example id="icon" @display="icon · Name a status">
-Give the symbol a label someone can hear. Keep important status visible in words
-as well. The core equivalent is `{text = {text = "Observed"}}`.
+Give the symbol a label someone can hear. Keep important status visible in words as well.
 
 ```spar
-{icon = {name = "star", label = "Observed", tone = info}}
+<icon name="star" label="Observed" />
 ```
 </example>
 
 <example id="menu" @display="menu · Offer related commands">
-In **Reading**, open **More**. The reading’s input is its ID, so **Check count**
-can call `get_reading` directly. In core, place the action and link in a stack.
+On **Reading**, open **More**. **Check count** calls `get_reading` and refreshes
+`reading`. The record shows the current count.
 
 ```spar
-{menu = {label = "More", items = [
-  {action = {
-    label = "Check count",
-    call = {method = get_reading, set = [{to = [id], from = {input = []}}]},
-    result = {fields = [[count]]},
-  }},
-  {link = {view = "", label = "Tonight"}},
-]}}
+<menu label="More">
+  <button call={journal.get_reading(id = input)}>Check count<success><refresh source={reading} /></success></button>
+  <open view="atlas">Atlas</open>
+  <open view="">Tonight</open>
+</menu>
 ```
 </example>
 
 <example id="media" @display="media · Describe a picture">
 Use an HTTPS or data URL for an image, sound or video. Replace this example address
-with your image. In core, include the description as text and link to the image.
+with your image. Renderers can use the description in place of the picture.
 
 ```spar
-{media = {
-  url = "https://example.com/sky.png", size = medium,
-  alt = "A single bright star above the northern ridge",
-}}
+<media url="https://example.com/sky.png" alt="A single bright star above the northern ridge" size="medium" />
 ```
 </example>
 
 <example id="embed" @display="embed · Offer an interactive sky chart">
-Name a [web asset](#sparrow.views.code.web_asset) in the facet’s manifest.
-Supporting `embed` and [approving the code](#sparrow.views.code.approval) are
-separate decisions. A renderer without `embed` can use the enclosing stack’s core
-body. One that selects `embed` but can’t run the asset, or whose user declines
-it, displays the embed’s own `fallback`. Give both paths useful data.
+Name a [web asset](#sparrow.views.code.web_asset) in the facet's manifest and give
+the embed an explicit fallback as its body. Supporting `embed` and
+[approving the code](#sparrow.views.code.approval) are separate decisions. A
+renderer without `embed`, or one whose user declines the asset, draws the fallback.
+Give it useful data.
 
 ```spar
-{embed = {web = "sky-chart", height = 240, fallback = [
-  {show = {from = {item = [name]}}},
-  {show = {from = {item = [count]}}},
-]}}
+<embed web="sky-chart" height={240}>
+  The sky chart draws where the facet's web assets run.
+  <value of={reading} />
+</embed>
 ```
 </example>
 </guide>

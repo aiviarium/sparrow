@@ -100,10 +100,14 @@ func (c *Checker) value(e ast.Expr, want ty, sc *resolve.Scope, file *resolve.Fi
 	if a := c.aliasTy(want); a.decl != nil {
 		d, want = a.decl, a
 	}
-	if IsStd(d, "sparrow", "sparrow.View") || IsStd(d, "sparrow", "sparrow.NavNode") {
+	if IsStd(d, "reactive", "reactive.Expression") || IsStd(d, "sparrow", "sparrow.View") || IsStd(d, "sparrow", "sparrow.NavNode") {
 		// A view and a navigation node name the facet's calls, types and
 		// members as themselves, which the Sparrow projection resolves
-		// against the facet.
+		// against the facet. A literal is still checked against the type
+		// of an Expression(T).
+		if t := c.argType(want, 0); !t.any && literalKind(e) != "" {
+			c.value(e, t, sc, file, nil)
+		}
 		return
 	}
 	if IsStd(d, "schema", "schema.Name") {
@@ -516,7 +520,7 @@ func (c *Checker) pathRef(p *syntax.Node, sc *resolve.Scope, file *resolve.File,
 	if len(segs) == 0 || sc == nil {
 		return nil
 	}
-	if loc.has(segs[0]) {
+	if loc.has(segs[0]) || c.isBound(segs[0]) {
 		return nil
 	}
 	switch segs[0] {
@@ -549,6 +553,11 @@ func (c *Checker) pathRef(p *syntax.Node, sc *resolve.Scope, file *resolve.File,
 		if ch := n.Child(s); ch != nil {
 			n = ch
 			continue
+		}
+		if c.valueNode(n) {
+			// The rest are members of the value the node stands for,
+			// which its package checks.
+			return nil
 		}
 		if _, ok := c.Field(n, s); ok {
 			return nil
@@ -583,7 +592,7 @@ func (c *Checker) insert(ins ast.Insert, sc *resolve.Scope, file *resolve.File, 
 // a page stops checking once the fact it inserts is gone.
 func (c *Checker) factPath(p *syntax.Node, sc *resolve.Scope, file *resolve.File, loc *locals) {
 	segs := resolve.PathSegs(p)
-	if len(segs) < 2 || sc == nil || loc.has(segs[0]) {
+	if len(segs) < 2 || sc == nil || loc.has(segs[0]) || c.isBound(segs[0]) {
 		return
 	}
 	var heads []*resolve.Node
@@ -617,6 +626,11 @@ func (c *Checker) factPath(p *syntax.Node, sc *resolve.Scope, file *resolve.File
 		}
 	}
 	n := best
+	if c.valueNode(n) {
+		// Past a node that stands for a value: its members, which its
+		// package checks.
+		return
+	}
 	if bestAt == 0 {
 		bestAt = 1
 	}
@@ -684,7 +698,11 @@ func (c *Checker) proseChildren(n *syntax.Node, sc *resolve.Scope, file *resolve
 				continue
 			}
 			c.tag(ast.Tag{N: ch}, sc, file)
+			// Its content sees the names its `<binds>` attributes bind.
+			saved := c.bound
+			c.bound = c.withTagBinds(ast.Tag{N: ch})
 			c.proseChildren(ch, sc, file)
+			c.bound = saved
 		case syntax.Fence:
 		default:
 			c.proseChildren(ch, sc, file)

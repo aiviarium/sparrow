@@ -61,6 +61,7 @@ productions: section {
     |            | expr op expr | ("not" | "-") expr
     |            | "if" expr code "else" code | "for" name "in" expr code
     |            | "(" type ")" expr                              // cast or tag
+    |            | expr "?"                                       // an optional type, before `,` or a closing bracket
     | op         = "==" | "!=" | "<" | "<=" | ">" | ">=" | "+" | "-" | "*" | "/" | "%"
     |            | "and" | "or" | "in" | "is"
     | type       = path args? | type "|" type | type "&" type | type "?"

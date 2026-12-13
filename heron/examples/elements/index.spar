@@ -1,13 +1,12 @@
 // An observatory field journal: a facet whose views between them use every
-// element of sparrow.views. Each view is drawn by stacks whose bodies use only
-// core elements (text, show, input, action, form, link and stack), so every
-// renderer can draw all of it and reach every view. A stack's enhancements are
-// richer versions of the same body, and a renderer draws the first one whose
-// elements it all supports. `heron generate sparrow` writes it as the facet
-// `example.journal`.
+// element of sparrow.views, written as Sparrow markup. Each enhancement it
+// uses has a portable expansion into the core elements, so every renderer can
+// draw all of it and reach every view. `heron generate sparrow` writes it as
+// the facet `example.journal`.
 import(
   "std/apis@3",
   "std/sparrow@3",
+  "std/views@1",
 )
 
 /// Readings taken at the eyepiece, one for each thing observed.
@@ -20,9 +19,10 @@ journal: service {
   add_reading(name: String, count: Int, notes?: String): call(Reading)
 }
 
-/// One reading: what was observed and how many were counted.
+/// The key of a reading.
 ReadingId = String
 
+/// One reading: what was observed and how many were counted.
 Reading: type {
   id: ReadingId
   name: String
@@ -40,258 +40,138 @@ example_journal: sparrow.facet("example.journal", version = "1.0.0", case = came
     add_reading = method()
   }
 
-  // The main view: tonight's readings, each opening its own view, and the
-  // commands to add one or go to the atlas in one row beneath them.
-  view("", {
-    title = "Tonight",
-    icon = "telescope",
-    body = [
-      {stack = {
-        id = "tonight",
-        body = [
-          {show = {call = {method = list_readings}, display = {fields = [[name], [count]], each = [
-            {link = {view = "reading", label = "Open reading", icon = "star",
-              input = {type = ReadingId, set = [{to = [], from = {item = [id]}}]}}},
-          ]}}},
-          {stack = {axis = horizontal, wrap = true, body = [
-            {form = {call = {method = add_reading}, label = "Add reading", icon = "plus", emphasis = primary}},
-            {link = {view = "atlas", label = "Atlas", icon = "map"}},
-          ]}},
-        ],
-        enhancements = [
-          // Each reading as a tile that opens it, its count as a badge.
-          {requires = ["collection"], body = [
-            {collection = {
-              call = {method = list_readings},
-              key = [id],
-              layout = grid,
-              item = {title = [name], badges = [[count]]},
-              open = {view = "reading", label = "Open reading",
-                input = {type = ReadingId, set = [{to = [], from = {item = [id]}}]}},
-              empty = "No readings yet.",
-            }},
-            {stack = {axis = horizontal, wrap = true, body = [
-              {form = {call = {method = add_reading}, label = "Add reading", icon = "plus", emphasis = primary}},
-              {link = {view = "atlas", label = "Atlas", icon = "map"}},
-            ]}},
-          ]},
-          // The core body, grouped under a section's title.
-          {requires = ["section"], body = [
-            {section = {title = "Readings", icon = "telescope", body = [
-              {show = {call = {method = list_readings}, display = {fields = [[name], [count]], each = [
-                {link = {view = "reading", label = "Open reading", icon = "star",
-                  input = {type = ReadingId, set = [{to = [], from = {item = [id]}}]}}},
-              ]}}},
-              {stack = {axis = horizontal, wrap = true, body = [
-                {form = {call = {method = add_reading}, label = "Add reading", icon = "plus", emphasis = primary}},
-                {link = {view = "atlas", label = "Atlas", icon = "map"}},
-              ]}},
-            ]}},
-          ]},
-        ],
-      }},
-    ],
-  })
+  /// How far a count has come towards its goal. A renderer without
+  /// `progress` draws the fallback, whose metric expands to core in turn.
+  progress(label: String, current: Int, total: Int): element {
+    capability = "progress"
+    fallback {{
+      <metric label={label} value={current} />
+      Out of $total.
+    }}
+  }
 
-  // The readings beside the one picked, with the sky's conditions. The first
-  // reading starts picked, so the picked side is never blank.
-  view("atlas", {
-    title = "Atlas",
-    icon = "map",
-    width = wide,
-    state = [
-      {name = "picked", type = ReadingId, initial = "r1"},
-      {name = "sky", type = String, initial = "clear"},
-    ],
-    body = [
-      {input = {state = "sky", label = "Sky", control = choice, choices = [
-        {value = "clear", label = "Clear"},
-        {value = "hazy", label = "Hazy"},
-        {value = "cloudy", label = "Cloudy"},
-      ]}},
-      // A warning under cloud cover: a notice where it can be drawn, text
-      // otherwise.
-      {stack = {
-        id = "sky-warning",
-        when = {compare = {source = {state = {name = "sky"}}, value = "cloudy"}},
-        body = [
-          {text = {text = "**Cloud cover.** Counts taken tonight may run low.", role = caption}},
-        ],
-        enhancements = [
-          {requires = ["notice"], body = [
-            {notice = {tone = caution, title = "Cloud cover", text = "Counts taken tonight may run low."}},
-          ]},
-        ],
-      }},
-      {stack = {
-        id = "atlas",
-        body = [
-          {text = {text = "Readings", role = heading}},
-          {show = {call = {method = list_readings}, display = {fields = [[name], [count]], each = [
-            {action = {label = "Pick", icon = "check", emphasis = quiet,
-              write = [{state = "picked", from = {item = [id]}}]}},
-            {link = {view = "reading", label = "Open reading", icon = "star",
-              input = {type = ReadingId, set = [{to = [], from = {item = [id]}}]}}},
-          ]}}},
-          {stack = {when = {holds = {state = {name = "picked"}}}, body = [
-            {text = {text = "Picked reading", role = subheading}},
-            {show = {
-              call = {method = get_reading, set = [{to = [id], from = {state = {name = "picked"}}}]},
-              display = {fields = [[name], [count]]},
-            }},
-            {link = {view = "reading", label = "Open picked reading", icon = "star", emphasis = primary,
-              input = {type = ReadingId, set = [{to = [], from = {state = {name = "picked"}}}]}}},
-          ]}},
-          {link = {view = "", label = "Tonight", icon = "telescope"}},
-        ],
-        enhancements = [
-          // A searchable list beside the reading picked from it.
-          {requires = ["split", "collection", "icon", "divider"], body = [
-            {split = {panes = [
-              {title = "Readings", width = narrow, body = [
-                {collection = {
-                  call = {method = list_readings},
-                  key = [id],
-                  select = {state = "picked"},
-                  item = {title = [name]},
-                  search = true,
-                  empty = "No readings yet.",
-                }},
-              ]},
-              {title = "Picked reading", when = {holds = {state = {name = "picked"}}}, body = [
-                // The picked reading's details: its name and count as text,
-                // or a card with the count drawn large beside the name.
-                {stack = {
-                  id = "atlas-picked",
-                  body = [
-                    {show = {
-                      call = {method = get_reading, set = [{to = [id], from = {state = {name = "picked"}}}]},
-                      display = {fields = [[name], [count]]},
-                    }},
-                  ],
-                  enhancements = [
-                    {requires = ["card", "grid", "metric", "icon"], body = [
-                      {card = {title = "Details", body = [
-                        {grid = {columns = 2, body = [
-                          {stack = {axis = horizontal, body = [
-                            {icon = {name = "star", tone = info, label = "Observed"}},
-                            {show = {
-                              call = {method = get_reading, set = [{to = [id], from = {state = {name = "picked"}}}]},
-                              display = {path = [name]},
-                            }},
-                          ]}},
-                          {metric = {
-                            call = {method = get_reading, set = [{to = [id], from = {state = {name = "picked"}}}]},
-                            path = [count], label = "Count",
-                          }},
-                        ]}},
-                      ]}},
-                    ]},
-                  ],
-                }},
-                {divider = {label = "Go to"}},
-                {stack = {axis = horizontal, wrap = true, body = [
-                  {link = {view = "reading", label = "Open reading", icon = "star", emphasis = primary,
-                    input = {type = ReadingId, set = [{to = [], from = {state = {name = "picked"}}}]}}},
-                  {link = {view = "", label = "Tonight", icon = "telescope"}},
-                ]}},
-              ]},
-            ]}},
-          ]},
-        ],
-      }},
-    ],
-  })
+  @display("Tonight")
+  tonight: view(name = "", icon = "telescope") {
+    count: state(Int, initial = 0)
+    saved: state(ReadingId?)
+    readings: read(journal.list_readings())
+    total: derived(readings.size)
 
-  // One reading: its facts, its notes and the sky it was taken under, then
-  // its commands beneath them: behind a More menu where a renderer draws one,
-  // in a row otherwise.
-  view("reading", {
-    title = "Reading",
-    icon = "star",
-    input = ReadingId,
-    body = [
-      {stack = {
-        id = "reading",
-        body = [
-          {show = {
-            call = {method = get_reading, set = [{to = [id], from = {input = []}}]},
-            display = {fields = [[name], [count]]},
-          }},
-          {text = {text = "Notes", role = subheading}},
-          {show = {
-            call = {method = get_reading, set = [{to = [id], from = {input = []}}]},
-            display = {path = [notes]},
-          }},
-        ],
-        enhancements = [
-          // Its heading and count, then its notes and its sky in tabs.
-          {requires = ["record", "tabs", "content", "media", "embed"], body = [
-            {record = {
-              call = {method = get_reading, set = [{to = [id], from = {input = []}}]},
-              item = {title = [name]},
-              groups = [{fields = [[count]]}],
-            }},
-            {tabs = {tabs = [
-              {id = "notes", title = "Notes", body = [
-                {content = {call = {method = get_reading, set = [{to = [id], from = {input = []}}]}, path = [notes]}},
-              ]},
-              {id = "sky", title = "Sky", body = [
-                // A data URL, so the picture is drawn without fetching anything.
-                {media = {
-                  url = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8'%3E%3Crect width='8' height='8' fill='%23123'/%3E%3Ccircle cx='4' cy='4' r='1.5' fill='%23fd6'/%3E%3C/svg%3E",
-                  alt = "A star on the night sky", size = medium,
-                }},
-                // A sky chart from the facet's web asset `sky-chart`, and core
-                // elements to draw wherever it doesn't run.
-                {embed = {web = "sky-chart", height = 240, fallback = [
-                  {text = {text = "The sky chart draws where the facet's web assets run.", role = caption}},
-                  {show = {call = {method = get_reading, set = [{to = [id], from = {input = []}}]}, display = {fields = [[name], [count]]}}},
-                ]}},
-              ]},
-            ]}},
-          ]},
-          // Its heading and count, then its notes, for a renderer without
-          // tabs or embeds.
-          {requires = ["record", "content"], body = [
-            {record = {
-              call = {method = get_reading, set = [{to = [id], from = {input = []}}]},
-              item = {title = [name]},
-              groups = [{fields = [[count]]}],
-            }},
-            {content = {call = {method = get_reading, set = [{to = [id], from = {input = []}}]}, path = [notes]}},
-          ]},
-        ],
-      }},
-      // Its commands: a More menu where a renderer draws one, a row of them
-      // otherwise, whichever body the reading above is drawn with.
-      {stack = {
-        id = "reading-commands",
-        axis = horizontal,
-        wrap = true,
-        body = [
-          {action = {
-            label = "Check count", icon = "refresh-cw",
-            call = {method = get_reading, set = [{to = [id], from = {input = []}}]},
-            result = {fields = [[count]]},
-          }},
-          {link = {view = "atlas", label = "Atlas", icon = "map"}},
-          {link = {view = "", label = "Tonight", icon = "telescope"}},
-        ],
-        enhancements = [
-          {requires = ["menu"], body = [
-            {menu = {label = "More", icon = "ellipsis", items = [
-              {action = {
-                label = "Check count", icon = "refresh-cw",
-                call = {method = get_reading, set = [{to = [id], from = {input = []}}]},
-                result = {fields = [[count]]},
-              }},
-              {link = {view = "atlas", label = "Atlas", icon = "map"}},
-              {link = {view = "", label = "Tonight", icon = "telescope"}},
-            ]}},
-          ]},
-        ],
-      }},
-    ],
-  })
+    | Count meteors for ten minutes, then save what you saw.
+    |
+    | <details @display="How to count">
+    |   Face the darkest part of the sky. Add one for each streak, however faint.
+    | </details>
+    |
+    | <stack axis="horizontal" wrap>
+    |   <input bind={count} label="Meteors" control="slider" min={0} max={100} step={1} />
+    |   <button set={count} value={count + 1}>Add one</button>
+    |   <button set={count} value={0} enabled={count > 0} confirm="Reset the count?">Reset</button>
+    | </stack>
+    |
+    | <progress label="Meteors" current={count} total={100} />
+    |
+    | <form method="journal.add_reading" submit="Add reading" present="inline">
+    |   <input field="name" label="Object observed" />
+    |   <bind field="count" value={count} />
+    |   <input field="notes" label="Notes" control="multiline" />
+    |   <success as="created">
+    |     <set target={saved} value={created.id} />
+    |     <set target={count} value={0} />
+    |     <refresh source={readings} />
+    |   </success>
+    |   <failure>
+    |     <set target={saved} value={null} />
+    |   </failure>
+    | </form>
+    |
+    | <if test={saved != null}>
+    |   <open view="detail" input={saved}>Open the saved reading</open>
+    | </if>
+    |
+    | <section id="history" @display="Readings">
+    |   $total ${if total == 1 { "reading" } else { "readings" }} tonight.
+    |   <if test={total == 0}>
+    |     No readings yet.
+    |   <else>
+    |     <for each={readings} as="entry" key="id">
+    |       <open view="detail" input={entry.id}>**$entry.name** · $entry.count</open>
+    |     </for>
+    |   </else>
+    |   </if>
+    | </section>
+    |
+    | <open view="atlas">Atlas</open>
+  }
+
+  @display("Atlas")
+  atlas: view(icon = "map", width = wide) {
+    picked: state(ReadingId?, initial = "r1")
+    sky: state(String, initial = "clear")
+    readings: read(journal.list_readings())
+    reading: read(journal.get_reading(id = picked))
+    cloudy: derived(sky == "cloudy")
+
+    | <input bind={sky} label="Sky" control="choice">
+    |   <option value="clear">Clear</option>
+    |   <option value="hazy">Hazy</option>
+    |   <option value="cloudy">Cloudy</option>
+    | </input>
+    |
+    | <if test={cloudy}>
+    |   <warning>Cloud cover: counts taken tonight may run low.</warning>
+    | </if>
+    |
+    | <split>
+    |   <pane @display="Readings" width="narrow">
+    |     <collection of={readings} key="id" select={picked} searchable>
+    |       <item as="entry">**$entry.name** · $entry.count</item>
+    |     </collection>
+    |   </pane>
+    |   <pane @display="Picked reading">
+    |     <if test={picked != null}>
+    |       <card @display="Details">
+    |         <grid>
+    |           <stack axis="horizontal"><icon name="star" label="Observed" /> $reading.name</stack>
+    |           <metric label="Count" value={reading.count} />
+    |         </grid>
+    |       </card>
+    |       <open view="detail" input={picked}>Open picked reading</open>
+    |     <else>
+    |       Pick a reading to see its details.
+    |     </else>
+    |     </if>
+    |   </pane>
+    | </split>
+    |
+    | <divider label="Elsewhere in the journal" />
+    |
+    | <open view="">Tonight</open>
+  }
+
+  @display("Reading")
+  detail: view(input = ReadingId, icon = "star") {
+    reading: read(journal.get_reading(id = input))
+
+    | <record of={reading} />
+    |
+    | <tabs>
+    |   <tab id="notes" title="Notes">
+    |     <content of={reading.notes} />
+    |   </tab>
+    |   <tab id="sky" title="Sky">
+    |     <media url="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 160 90'%3E%3Crect width='160' height='90' fill='%23123'/%3E%3Cg fill='%23cde'%3E%3Ccircle cx='22' cy='18' r='1'/%3E%3Ccircle cx='58' cy='66' r='.8'/%3E%3Ccircle cx='104' cy='20' r='1.1'/%3E%3Ccircle cx='134' cy='60' r='.9'/%3E%3Ccircle cx='144' cy='14' r='.7'/%3E%3Ccircle cx='36' cy='78' r='.7'/%3E%3Ccircle cx='118' cy='80' r='.6'/%3E%3C/g%3E%3Ccircle cx='80' cy='44' r='2.4' fill='%23fd6'/%3E%3C/svg%3E" alt="A single bright star among faint ones on the night sky" size="medium" />
+    |     <embed web="sky-chart" height={240}>
+    |       The sky chart draws where the facet's web assets run.
+    |       <value of={reading} />
+    |     </embed>
+    |   </tab>
+    | </tabs>
+    |
+    | <menu label="More">
+    |   <button call={journal.get_reading(id = input)}>Check count<success><refresh source={reading} /></success></button>
+    |   <open view="atlas">Atlas</open>
+    |   <open view="">Tonight</open>
+    | </menu>
+  }
 }

@@ -617,7 +617,10 @@ export class FormPart extends Part<FormNode> {
       this.busy = false;
       s.succeeded(n, this.scope, got.kind === "done" ? got.result : undefined, { say: !shows || !!n.then, close: this.o.presented && !shows ? this.id : undefined });
     } catch (e) {
-      if (!this.ac.signal.aborted) this.out = { kind: "error", problem: problemV(this.model, n.f, e) };
+      if (!this.ac.signal.aborted) {
+        this.out = { kind: "error", problem: problemV(this.model, n.f, e) };
+        s.failure(n, this.scope);
+      }
     } finally {
       this.busy = false;
       this.changed();
@@ -739,6 +742,7 @@ export class SubviewPart extends Part<LinkNode> {
   }
   dispose() {
     this.ac.abort();
+    this.child.dispose();
   }
   handle(m: FromWebview) {
     if (m.t === "retry") {

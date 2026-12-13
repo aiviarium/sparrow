@@ -63,6 +63,9 @@ func (m *Machine) expr(ctx context.Context, f *frame, e ast.Expr) (Value, error)
 	case ast.BinaryExpr:
 		return m.binary(ctx, f, e)
 	case ast.UnaryExpr:
+		if e.Question() != nil {
+			return nil, m.errAt(f, e.N, "%s is an optional type, which stands only where a type is read", strings.TrimSpace(e.N.Text()))
+		}
 		v, err := m.expr(ctx, f, e.Expr())
 		if err != nil {
 			return nil, err
