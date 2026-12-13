@@ -113,6 +113,7 @@ lane_ts() {
   js
   step "the shell's generated module is current"; scripts/shell-native --check
   step "Theia browser workbench"; bun run --cwd heron/editors/theia test; bun run --cwd heron/editors/theia build
+  step "Theia workspace IDE"; bun run --cwd heron/editors/theia build:workspace
   step "typecheck"; bun run typecheck
   step "test (the core's tests run the Go side too)"; bun run test
 }

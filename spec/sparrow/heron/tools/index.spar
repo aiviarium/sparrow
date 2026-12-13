@@ -5,6 +5,8 @@ include(
   "./lsp_api/",
   "./vscode/",
   "./theia.spar.md",
+  "./virtual.spar.md",
+  "./theia_languages.spar.md",
   "./docs/",
   "./prose.spar",
   "./agents.spar.md",

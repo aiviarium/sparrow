@@ -7779,6 +7779,7 @@ async function pump(call, form, m, sink, signal) {
   }
 }
 export {
+  connectBrowserTransport,
   createHubConnection,
   openChannel
 };

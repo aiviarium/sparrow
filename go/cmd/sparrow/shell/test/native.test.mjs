@@ -8,5 +8,5 @@ test('the native module imports nothing and exports what the shell uses', async 
   const source = await readFile(new URL('../native.js', import.meta.url), 'utf8')
   assert.doesNotMatch(source, /^\s*import\b/m)
   const native = await import('../native.js')
-  assert.deepEqual(Object.keys(native).sort(), ['createHubConnection', 'openChannel'])
+  assert.deepEqual(Object.keys(native).sort(), ['connectBrowserTransport', 'createHubConnection', 'openChannel'])
 })

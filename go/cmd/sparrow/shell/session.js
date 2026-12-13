@@ -21,8 +21,8 @@ class Problem extends Error {
 
 // -- Calls over the bridge.
 
-async function post(path, body, signal, type = 'application/json') {
-  const res = await authorized(() => fetch(path, { method: 'POST', headers: { Authorization: 'Bearer ' + token, 'Content-Type': type }, body, signal }))
+async function post(path, body, signal, type = 'application/json', send = fetch) {
+  const res = await authorized(() => send(path, { method: 'POST', headers: { Authorization: 'Bearer ' + token, 'Content-Type': type }, body, signal }))
   if (!res.ok) {
     const problem = await res.json().catch(() => ({ code: res.status === 401 ? 'unauthenticated' : 'error', detail: res.statusText }))
     throw new Problem({ ...problem, status: res.status })
@@ -61,7 +61,7 @@ async function call(me, input, signal, reopen = false) {
   const open = async () => {
     const q = request(model, me, typeof reopen === 'function' ? reopen() : input)
     used = token || undefined
-    return post(q.path, q.body, signal, q.type)
+    return post(q.path, q.body, signal, q.type, me.outStream ? host.stream : undefined)
   }
   if (me.outStream) {
     const again = renewing(() => used, async (was) => token !== was || (await renew())) // one renewal serves every call refused
@@ -189,9 +189,10 @@ function renew() {
 // ends with the sign-in.
 let native = null
 function connection() {
-  native ??= import('./native.js').then(({ createHubConnection, openChannel }) => {
+  native ??= import('./native.js').then(({ createHubConnection, openChannel, connectBrowserTransport }) => {
     const hub = createHubConnection({
       baseUrl: location.origin,
+      connectTransport: host.transport?.(connectBrowserTransport),
       fetch: (url, init) => authorized(() => fetch(url, { ...init, headers: { ...init?.headers, Authorization: 'Bearer ' + token } })),
     })
     void hub.start()
@@ -201,6 +202,10 @@ function connection() {
 }
 
 async function signIn(t) {
+  if (token) {
+    if (host.beforeSignOut && !await host.beforeSignOut()) return
+    forget()
+  }
   token = t
   try {
     await load()
@@ -225,6 +230,7 @@ async function signIn(t) {
 // Signing out forgets the tokens. After a sign-in with the issuer it ends the
 // issuer's session too, which sends the person back here.
 async function signOut() {
+  if (host.beforeSignOut && !await host.beforeSignOut()) return
   const s = kept('session')
   forget('Signed out. Sign in to use the hub.', false)
   const end = s && issuer && endSession(issuer, await issuerEndpoints().catch(() => ({})), s.idToken, here())
@@ -275,7 +281,9 @@ function listen() {
 // The page starts: it offers the issuer's sign-in when the hub names one,
 // finishes a sign-in the issuer sends back, or signs in with a token.
 async function begin() {
-  issuer = (await fetch('/sparrow/auth').then((r) => (r.ok ? r.json() : null)).catch(() => null))?.oidc ?? null
+  const auth = await fetch('/sparrow/auth').then((r) => (r.ok ? r.json() : null)).catch(() => null)
+  host.hubAvailable?.(auth !== null)
+  issuer = auth?.oidc ?? null
   if (issuer) Object.assign($('oidc'), { textContent: `Sign in with ${issuer.id}`, hidden: false })
   const pending = kept('pending')
   const back = returned(location.search, pending)

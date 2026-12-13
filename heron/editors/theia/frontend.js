@@ -1,0 +1,35 @@
+// sparrow.heron.tools.theia.ide
+import { ContainerModule, injectable } from '@theia/core/shared/inversify'
+import { FrontendApplicationContribution } from '@theia/core/lib/browser/frontend-application-contribution'
+import { ApplicationShellOptions } from '@theia/core/lib/browser/shell/application-shell'
+import { TerminalFrontendContribution } from '@theia/terminal/lib/browser/terminal-frontend-contribution'
+import { TerminalWidget } from '@theia/terminal/lib/browser/base/terminal-widget'
+import { bindProjectWorkspace } from './virtual.js'
+import { start } from './workbench.js'
+
+// The default terminal starts hidden behind Problems. Activating only the
+// child leaves keyboard input in the editor on the first toggle.
+class WorkspaceTerminals extends TerminalFrontendContribution {
+  toggleTerminal() {
+    if (!this.shell.isExpanded('bottom')) {
+      const terminal = this.shell.getWidgets('bottom').find(widget => widget instanceof TerminalWidget)
+      if (terminal) return this.shell.activateWidget(terminal.id)
+    }
+    return super.toggleTerminal()
+  }
+}
+injectable()(WorkspaceTerminals)
+
+export default new ContainerModule((bind, unbind, isBound, rebind) => {
+  if (document.body.dataset.mode === 'workspace') {
+    rebind(TerminalFrontendContribution).to(WorkspaceTerminals).inSingletonScope()
+  }
+  bindProjectWorkspace(rebind)
+  const width = Math.min(380, Math.max(300, window.innerWidth * 0.255))
+  rebind(ApplicationShellOptions).toConstantValue({
+    leftPanel: { initialSizeRatio: Math.min(0.82, width / window.innerWidth) },
+  })
+  bind(FrontendApplicationContribution).toDynamicValue(({ container }) => ({
+    onDidInitializeLayout: app => start(container, app.shell),
+  })).inSingletonScope()
+})

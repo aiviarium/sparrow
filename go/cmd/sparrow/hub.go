@@ -129,6 +129,8 @@ type Config struct {
 	// build, for people who open the hub in a browser. "" serves the
 	// built-in shell, which signs in, lists the facets and draws their views.
 	WebDir string `json:"webDir"`
+	// WebIsolated opts a custom web build into cross-origin isolation.
+	WebIsolated bool `json:"webIsolated"`
 	// ConnectTimeoutMs bounds how long a call waits for a node that is not
 	// connected (sparrow.hub.offline; default 10000).
 	ConnectTimeoutMs uint64 `json:"connectTimeoutMs"`
@@ -687,7 +689,7 @@ func Run(ctx context.Context, c *Config, log *slog.Logger, ready func(Addrs)) er
 			if webSrv != nil {
 				webSrv.Mount(mux)
 				if c.WebDir != "" {
-					mux.Handle("/", static(os.DirFS(c.WebDir)))
+					mux.Handle("/", webBuild(os.DirFS(c.WebDir), c.WebIsolated))
 				} else {
 					mux.Handle("/", static(shellFiles))
 				}
@@ -793,6 +795,18 @@ func originChecker(allowed []string) func(*http.Request) bool {
 		u, err := url.Parse(o)
 		return err == nil && u.Host == r.Host
 	}
+}
+
+func webBuild(fsys fs.FS, isolated bool) http.Handler {
+	files := static(fsys)
+	if !isolated {
+		return files
+	}
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cross-Origin-Opener-Policy", "same-origin")
+		w.Header().Set("Cross-Origin-Embedder-Policy", "require-corp")
+		files.ServeHTTP(w, r)
+	})
 }
 
 // static serves a client's web build (Config.WebDir) or the built-in shell:

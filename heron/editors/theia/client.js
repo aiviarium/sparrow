@@ -1,7 +1,11 @@
+import { WebSocketConnectionProvider } from '@theia/core/lib/browser/messaging'
+import { streamFetch, streamPath } from './streams.js'
+import { forwardedTransport } from './transport.js'
+import { createVirtualWorkspace } from './virtual.js'
 // Native Theia workbench, fed exclusively by the hub's filtered navigation
 // (sparrow.heron.tools.theia.sidebar, sparrow.heron.tools.theia.workbench).
 import { BaseWidget } from '@theia/core/lib/browser/widgets'
-import { createContainer, shell } from './workbench.js'
+import { createContainer, shell, container } from './workbench.js'
 import { picker } from './picker.js'
 import { Part } from './part.js'
 import { installTabMenu } from './tab-menu.js'
@@ -10,9 +14,10 @@ import { connect, nav, model } from '../../../go/cmd/sparrow/shell/session.js'
 import { areas, heldUnder, opens, projects, titleOf } from '../../../go/cmd/sparrow/shell/nav.js'
 import { watchSection } from '../../../go/cmd/sparrow/shell/sections.js'
 import { listed } from '../../../go/cmd/sparrow/shell/view.js'
-import { closeOverlays, el, env, icon, menu, mod, put, toast } from '../../../go/cmd/sparrow/shell/dom.js'
+import { closeOverlays, confirm, el, env, icon, menu, mod, put, toast } from '../../../go/cmd/sparrow/shell/dom.js'
 import { Page } from '../../../go/cmd/sparrow/shell/draw.js'
 
+const files = createVirtualWorkspace(container, env)
 const glyphs = new Map()
 const icons = document.head.appendChild(el('style'))
 // Only known icons from the shell's local set become CSS, never publisher markup.
@@ -49,6 +54,20 @@ const accountMenu = menu(account, [{ label: 'Sign out', icon: 'log-out', run: ()
 accountMenu.list.classList.add('hub-account')
 accountMenu.list.prepend(el('div', { role: 'presentation' }, icon('server'), hub))
 const bar = el('header', { class: 'hub-bar' }, switcher, find, el('div', { class: 'hub-tools' }, tools, account))
+const gate = document.getElementById('gate')
+const login = button('Connect to hub', 'log-in', () => {
+  gate.hidden = false
+  document.getElementById('token').focus()
+})
+login.hidden = true
+const dismiss = button('Return to editor', 'arrow-left', () => { gate.hidden = true })
+dismiss.className = 'btn'
+gate.querySelector('.gate-card').append(dismiss)
+gate.hidden = true
+gate.addEventListener('keydown', event => { if (event.key === 'Escape') dismiss.click() })
+const mode = document.body.dataset.mode
+const badge = el('span', { class: 'hub-mode' }, icon(mode === 'workspace' ? 'terminal' : 'globe'), mode === 'workspace' ? 'Workspace' : 'Browser')
+bar.append(login, badge)
 const toolbar = new BaseWidget()
 toolbar.addClass('hub-toolbar')
 toolbar.node.append(bar)
@@ -60,7 +79,7 @@ const apis = picker(tools, 'hub-apis', 'Search APIs', () => listed(model).map(f 
   run: () => editor({ api: f.name }, f.title, f.icon),
 })), 'right')
 document.addEventListener('keydown', event => {
-  if (!model || event.key.toLowerCase() !== 'k' || !(event.metaKey || event.ctrlKey) || event.altKey || event.shiftKey ||
+  if (event.target.closest('.monaco-editor,.xterm') || !model || event.key.toLowerCase() !== 'k' || !(event.metaKey || event.ctrlKey) || event.altKey || event.shiftKey ||
     document.querySelector('dialog[open]')) return
   event.preventDefault()
   find.click()
@@ -162,6 +181,7 @@ function scopeItems() {
 }
 
 function choices() {
+  files.select(selected)
   const title = selected ? selected.entry?.title ?? 'Choose a project…' : 'All resources'
   const name = selected?.node.icon ?? (selected ? 'folder' : 'layers')
   if (switcher.dataset.name !== name || switcher.querySelector('span').textContent !== title) {
@@ -235,12 +255,16 @@ function reset(keepScope = false) {
   if (accountMenu.list.matches(':popover-open')) accountMenu.list.hidePopover()
   hub.textContent = ''
   document.title = 'Sparrow · Theia'
-  if (!keepScope) previous.clear()
+  if (!keepScope) {
+    previous.clear()
+    files.reset()
+  }
   selected = keepScope && selected ? { id: selected.id, node: selected.node } : undefined
   choices()
 }
 
 function mount() {
+  gate.hidden = true
   hub.textContent = model.title
   document.title = model.title + ' · Theia'
   for (const path of projects(model, nav)) {
@@ -267,7 +291,7 @@ function mount() {
     })
   }
   choices()
-  void layout(!location.hash)
+  void layout(!location.hash && !shell.mainAreaTabBars.some(b => b.titles.length))
 }
 
 let activeNav
@@ -294,6 +318,13 @@ Object.assign(env, {
   },
 })
 connect({
+  stream: mode === 'workspace' ? streamFetch(WebSocketConnectionProvider.createProxy(container, streamPath)) : undefined,
+  transport: mode === 'workspace' ? connect => forwardedTransport(location.origin, connect) : undefined,
+  beforeSignOut() {
+    if (!files.hasChanges() && ![...tabs.values()].some(tab => tabMenu.dirty(tab))) return true
+    return confirm('Discard unsaved project files and form changes?', 'Discard and sign out', true)
+  },
+  hubAvailable(available) { login.hidden = !available },
   route, reset, invalidated() { reset(true) },
   refresh() {
     for (const { parts } of side.values()) for (const p of parts) p.title.label = titleOf(model, p.place)

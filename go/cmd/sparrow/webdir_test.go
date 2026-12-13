@@ -22,7 +22,7 @@ func TestHubServesWebDir(t *testing.T) {
 	}
 	data := t.TempDir()
 	seedHosting(t, data, 60, false)
-	cfg := &Config{WebSocket: "127.0.0.1:0", WebSocketPlain: true, DataDir: data, Anonymous: true, Enroll: true, WebDir: dir}
+	cfg := &Config{WebSocket: "127.0.0.1:0", WebSocketPlain: true, DataDir: data, Anonymous: true, Enroll: true, WebDir: dir, WebIsolated: true}
 	cfg.Web.Enabled = true
 	cfg.Bootstrap = []BootstrapAdmin{{Principal: "user:admin", Credential: "adm"}}
 	ctx, cancel := context.WithCancel(context.Background())
@@ -48,6 +48,12 @@ func TestHubServesWebDir(t *testing.T) {
 	resp, page := get("/")
 	if resp.StatusCode != 200 || string(page) != "<p>client</p>" || resp.Header.Get("Cache-Control") != "no-cache" {
 		t.Fatalf("/: %d %q %q", resp.StatusCode, page, resp.Header.Get("Cache-Control"))
+	}
+	for _, path := range []string{"/", "/app.js"} {
+		resp, _ = get(path)
+		if resp.Header.Get("Cross-Origin-Opener-Policy") != "same-origin" || resp.Header.Get("Cross-Origin-Embedder-Policy") != "require-corp" {
+			t.Fatalf("%s: missing isolation headers", path)
+		}
 	}
 	if resp, _ := get("/app.js"); resp.StatusCode != 200 || resp.Header.Get("Cache-Control") != "public, max-age=300" {
 		t.Fatalf("app.js: %d %q", resp.StatusCode, resp.Header.Get("Cache-Control"))
