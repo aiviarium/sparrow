@@ -225,6 +225,11 @@ rendering: section {
       should {{ show a table inside a collection cell as its row count until the person expands it. Give a card containing a table the full grid row and place a field's table below its label. Where a table of values has many columns or little room, keep each row together with each value beside or below its column name. In this layout omit absent values but keep zero, false and empty text. Keep long bytes and hexadecimal values compact until expanded, with the full value available to read and copy }}
     }
 
+    collection_width: rule(parts.renderer) {
+      should {{ keep a collection's filters reachable when they are empty. Where a table is too wide, pair values with their column titles down each row. Keep its sorts, selection and actions available }}
+      then {{ a list filter offers its first addition, and a narrow table can be read without scrolling sideways }}
+    }
+
     collection_layouts: rule(parts.renderer) {
       should {{ lay a collection out as its `layout` says, where it can: a `tree` under the entries its `parent` key names, a thing whose parent isn't there at the top; a `timeline` along the entries' times; a `board` in a column for each value of its `group`, in the order of the enum's values, each with the `group_actions`; and a `log` as lines, the latest last, kept in view as they come }}
     }

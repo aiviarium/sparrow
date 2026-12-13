@@ -181,8 +181,14 @@ body { background:var(--frame) }
   .hub-bar .hub-find { background:none; border:0; width:30px; justify-content:center; padding:0 }
   .hub-find span, .hub-find kbd { display:none }
 }
-/* A checkbox controls the presence of its optional group. */
-.row .bare.unset, .row .bare.unset + .help { display:none }
+/* Only a visible inclusion checkbox can reveal a hidden group. Filters
+   have no such toggle and must stay editable even when empty. */
+.row > .head:has(> input[type=checkbox]:not([hidden])) ~ :is(.bare.unset,.bare.unset + .help) { display:none }
+.filters:not(.head) { align-items:flex-start }
+.filters .bare.unset { opacity:1 }
+.filters .row { flex:0 1 17rem; min-width:min(100%,10rem) }
+.search-box input { text-overflow:ellipsis }
+
 .row .head:has(input[type=checkbox]) { min-height:24px }
 .hub-page dl { grid-template-columns:fit-content(45%) minmax(0,1fr); column-gap:.8rem }
 @container (max-width: 24rem) { .hub-page dl.fields { grid-template-columns:minmax(0,1fr) } }

@@ -326,11 +326,13 @@ function collectionPart(n, cx, ctx) {
       }
       return el('th', { scope: 'col', 'aria-sort': at >= 0 ? dir : undefined }, at >= 0 ? el('button', { type: 'button', class: 'sort', onclick: click }, c.title, icon(dir === 'none' ? 'chevrons-up-down' : dir === 'ascending' ? 'arrow-up' : 'arrow-down')) : c.title)
     }
-    return el('div', { class: 'table-wrap' }, el('table', { class: 'data' },
+    return el('div', { class: 'table-wrap value-table collection-table' }, el('table', { class: 'data' },
       el('thead', {}, el('tr', {}, selectable() && el('th', { scope: 'col', class: 'pick' }, el('span', { class: 'sr' }, 'Choose')), n.columns.map(th), hasActs && el('th', { scope: 'col' }, el('span', { class: 'sr' }, 'Actions')))),
       el('tbody', {}, es2.map((e) => el('tr', { class: isIn(e) ? 'chosen' : '', 'aria-selected': selectable() || n.select ? String(isIn(e)) : undefined },
         selectable() && el('td', { class: 'pick' }, check(e, all)),
-        e.cells.map((x, i) => el('td', {}, i ? cell(x) : el('div', { class: 'first' }, e.image && el('img', { class: 'thumb', src: e.image, alt: '', loading: 'lazy' }), titledCell(e, x, all))) ),
+        e.cells.map((x, i) => el('td', { class: i && x.k === 'none' ? 'missing' : undefined },
+          el('span', { class: 'cell-label' }, n.columns[i].title),
+          i ? cell(x) : el('div', { class: 'first' }, e.image && el('img', { class: 'thumb', src: e.image, alt: '', loading: 'lazy' }), titledCell(e, x, all))) ),
         hasActs && el('td', { class: 'row-acts-cell' }, acts(e, idx(e))))))))
   }
   // The first cell of a table row is its title, which chooses or opens as the entry's does.
